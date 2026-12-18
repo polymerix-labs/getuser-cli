@@ -1,0 +1,16 @@
+// Barrel — one module per command lives in ./commands/. This file only
+// re-exports them so the entrypoint keeps a single import surface.
+
+export { login, logout } from "./commands/session.js";
+export { init } from "./commands/init.js";
+export { instrument } from "./commands/instrument.js";
+export { release } from "./commands/release.js";
+export { guide } from "./commands/guide.js";
+export { users, insights } from "./commands/users.js";
+export { plan } from "./commands/plan.js";
+export { launch } from "./commands/launch.js";
+export { live, report } from "./commands/live.js";
+export { credits, pause, resume } from "./commands/account.js";
+export { connect, connections } from "./commands/connect.js";
+export { validateCmd } from "./commands/validate.js";
+export { help } from "./commands/help.js";

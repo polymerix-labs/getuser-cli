@@ -1,0 +1,78 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { parse, parseDocument } from "yaml";
+
+export const FILE = "getuser.yaml";
+
+export interface GetuserYaml {
+  project?: string;
+  url?: string;
+  sdk?: { token?: string };
+  users?: { known?: { id: string; role?: string; problem?: string }[]; learn?: boolean };
+  distribution?: {
+    trigger?: "release" | "manual";
+    approval?: "required" | "auto";
+    budget?: { currency?: string; monthly?: number };
+    test?: boolean;
+    schedule?: { at?: string };
+  };
+  network?: { listed?: boolean; host?: boolean };
+  privacy?: { mode?: "anonymous" | "consented" };
+  [key: string]: unknown;
+}
+
+export function readConfig(): GetuserYaml | null {
+  if (!existsSync(FILE)) return null;
+  return parse(readFileSync(FILE, "utf8")) as GetuserYaml;
+}
+
+export function writeRaw(text: string): void {
+  writeFileSync(FILE, text);
+}
+
+// Edit one value in place — comments and layout of the file are preserved.
+export function setIn(path: string[], value: unknown): void {
+  const doc = parseDocument(readFileSync(FILE, "utf8"));
+  doc.setIn(path, value);
+  writeFileSync(FILE, String(doc));
+}
+
+export function projectId(): string | null {
+  return readConfig()?.project ?? null;
+}
+
+// Local validation: same rules as the service (keep in sync).
+export function validate(config: unknown): { path: string; message: string }[] {
+  const errors: { path: string; message: string }[] = [];
+  const c = config as Record<string, unknown> | null;
+  if (!c || typeof c !== "object") return [{ path: ".", message: "empty or invalid file" }];
+  if (!c.project || typeof c.project !== "string") {
+    errors.push({ path: "project", message: "required: the project id" });
+  }
+  if (c.url !== undefined && typeof c.url !== "string") {
+    errors.push({ path: "url", message: "expected a URL" });
+  }
+  const users = c.users as Record<string, unknown> | undefined;
+  if (users?.known && !Array.isArray(users.known)) {
+    errors.push({ path: "users.known", message: "expected a list of portraits" });
+  }
+  const dist = c.distribution as Record<string, unknown> | undefined;
+  if (dist?.approval && !["required", "auto"].includes(dist.approval as string)) {
+    errors.push({ path: "distribution.approval", message: "required or auto" });
+  }
+  if (dist?.test !== undefined && typeof dist.test !== "boolean") {
+    errors.push({ path: "distribution.test", message: "expected true or false" });
+  }
+  const monthly = (dist?.budget as Record<string, unknown> | undefined)?.monthly;
+  if (monthly !== undefined && (typeof monthly !== "number" || monthly < 0)) {
+    errors.push({ path: "distribution.budget.monthly", message: "expected a number ≥ 0 (EUR)" });
+  }
+  const at = (dist?.schedule as Record<string, unknown> | undefined)?.at;
+  if (at !== undefined && (typeof at !== "string" || isNaN(Date.parse(at)))) {
+    errors.push({ path: "distribution.schedule.at", message: "expected an ISO date" });
+  }
+  const priv = c.privacy as Record<string, unknown> | undefined;
+  if (priv?.mode && !["anonymous", "consented"].includes(priv.mode as string)) {
+    errors.push({ path: "privacy.mode", message: "anonymous or consented" });
+  }
+  return errors;
+}

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 214" role="img" aria-labelledby="title">
+  <title id="title">getuser — Distribution as Code</title>
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="1" fill="#99d8c2" opacity=".22"/>
+    </pattern>
+    <radialGradient id="glow">
+      <stop stop-color="#42ffc2" stop-opacity=".27"/>
+      <stop offset="1" stop-color="#42ffc2" stop-opacity="0"/>
+    </radialGradient>
+    <path id="thread" d="M445 107 C635 107 655 19 805 19 S998 180 1120 180"/>
+  </defs>
+  <rect width="1080" height="214" rx="16" fill="#071817"/>
+  <rect width="1080" height="214" rx="16" fill="url(#grid)"/>
+  <circle cx="868" cy="107" r="192" fill="url(#glow)"/>
+  <g fill="none" stroke="#6cefc3" stroke-width="1.4" opacity=".4">
+    <use href="#thread"/>
+    <use href="#thread" transform="translate(0 214) scale(1 -1)"/>
+    <use href="#thread" transform="translate(0 40) scale(1 .626)"/>
+    <use href="#thread" transform="translate(0 174) scale(1 -.626)"/>
+    <path d="M445 107Q695 107 774 -12M445 107Q695 107 774 226"/>
+  </g>
+  <path d="M445 107H868" stroke="#6effbe" stroke-width="3"/>
+  <g fill="#90bcb1">
+    <circle cx="805" cy="19" r="5"/><circle cx="805" cy="195" r="5"/>
+    <circle cx="970" cy="85" r="5"/><circle cx="724" cy="155" r="4"/>
+  </g>
+  <circle cx="868" cy="107" r="46" stroke="#68ffbf" stroke-dasharray="3 5" fill="#0b2f27"/>
+  <g fill="#6effbe">
+    <circle cx="868" cy="96" r="12"/>
+    <path d="M844 129a24 17 0 0 1 48 0Z"/>
+    <path d="m48 65 25 23-25 23" stroke="#6effbe" stroke-width="10" fill="none"/>
+  </g>
+  <text x="94" y="110" fill="#f5fff8" font-family="monospace" font-size="76" font-weight="bold" letter-spacing="-4">getuser</text>
+  <text x="48" y="164" fill="#6effbe" font-family="monospace" font-size="23" letter-spacing="3">DISTRIBUTION AS CODE</text>
+</svg>

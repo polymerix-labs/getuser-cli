@@ -1,0 +1,24 @@
+{
+  "name": "getuser-cli",
+  "version": "0.1.0",
+  "description": "A distribution tool for developers. Find your first users from the terminal.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dreynxt/getuser-cli.git"
+  },
+  "type": "module",
+  "bin": { "getuser": "dist/index.js" },
+  "files": ["dist", "docs"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/index.ts",
+    "prepare": "node scripts/prepare.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "keywords": ["getuser", "distribution", "cli", "devtools"],
+  "license": "MIT",
+  "dependencies": { "yaml": "^2.6.1" },
+  "devDependencies": {
+    "typescript": "^5.7.2", "tsx": "^4.19.2", "@types/node": "^22.10.2"
+  }
+}

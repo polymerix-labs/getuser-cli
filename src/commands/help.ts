@@ -1,0 +1,39 @@
+import { BASE } from "../api.js";
+import { info, head, note, next, banner } from "../out.js";
+
+// Usage — organized by the journey: start, ship, understand, control.
+
+export function help(): void {
+  banner();
+  head("Start");
+  next([
+    ["getuser", "where things stand and what to do next"],
+    ["getuser init", "set up this project (once)"],
+  ]);
+  head("Ship");
+  next([
+    ["getuser release <version>", "tell me you shipped — I study the product"],
+    ["getuser plan", "review the next move, the reasoning and the draft"],
+    ["getuser launch [plan]", "approve and publish"],
+    ["getuser live [--watch]", "what is out there right now"],
+    ["getuser report [--run id]", "what each launch brought"],
+  ]);
+  head("Understand");
+  next([
+    ["getuser users [--pin id]", "who uses the product"],
+    ["getuser insights", "what usage taught me"],
+    ["getuser instrument", "give me eyes (tracking SDK)"],
+  ]);
+  head("Control");
+  next([
+    ["getuser connect <channel>", "let me publish somewhere  [--key | --set k=v]"],
+    ["getuser connections", "where I may publish"],
+    ["getuser credits [add n]", "the wallet I can never exceed"],
+    ["getuser pause | resume", "stop or restart everything  [--run id]"],
+    ["getuser validate", "check getuser.yaml"],
+    ["getuser login | logout", "session"],
+  ]);
+  info("");
+  note(`Use --json on supported commands · GETUSER_API to target another server (now ${BASE})`);
+  info("");
+}
