@@ -2,7 +2,8 @@ import { existsSync } from "node:fs";
 import { api } from "../api.js";
 import { readToken } from "../creds.js";
 import { projectId, FILE } from "../yaml.js";
-import { isJson, printJson, info, speak, asks, next, banner } from "../out.js";
+import { isJson, printJson, info, say, speak, note, next, banner } from "../out.js";
+import { renderPhase, legend } from "./plan.js";
 import type { Plan, Run } from "../types.js";
 
 // Bare `getuser` — where things stand and what to do next.
@@ -21,32 +22,43 @@ export async function guide(argv: string[]): Promise<void> {
     info("");
     return;
   }
-  const [sdk, plans, runs, cx] = await Promise.all([
+  const [sdk, plans, runs] = await Promise.all([
     api(`/v1/projects/${pid}/sdk`) as Promise<{ state: string }>,
     api(`/v1/projects/${pid}/plans`) as Promise<{ plans: { id: string; state: string; payload?: Plan }[] }>,
     api(`/v1/projects/${pid}/runs`) as Promise<{ runs: Run[] }>,
-    api(`/v1/connections?project=${pid}`) as Promise<{ connections: { provider: string }[] }>,
   ]);
-  if (isJson(argv)) return printJson({ project: pid, sdk, plans, runs, connections: cx });
-  const ready = plans.plans.find((p) => p.state === "ready");
+  if (isJson(argv)) return printJson({ project: pid, sdk, plans, runs });
   const live = runs.runs.filter((r) => ["reserved", "active", "order_open", "scheduled"].includes(r.state));
+  const drafted = plans.plans.find((p) => p.payload?.strategy);
+  const accepted = plans.plans.find((p) => p.payload?.strategy && p.payload.accepted_at);
+  const publishable = plans.plans.find((p) => p.state === "ready" && p.payload?.providers?.length);
+  const threads = drafted?.payload?.threads?.length ?? 0;
   banner(pid);
   info("");
-  const bits: string[] = [];
-  bits.push(live.length
-    ? `Your launch${live.length > 1 ? "es" : ""} on ${live.map((r) => `${r.provider ?? "?"} (${r.state})`).join(" and ")} ${live.length > 1 ? "are" : "is"} ${live.some((r) => r.state === "active") ? "live" : "in motion"}.`
-    : "Nothing is out there yet.");
-  if (ready) bits.push(`A plan is waiting for your yes — ${ready.payload?.channel ?? ready.id}.`);
-  bits.push(cx.connections.length
-    ? `I can publish to ${cx.connections.map((c) => c.provider).join(", ")}.`
-    : "I have nowhere to publish yet — no channel is connected.");
-  if (sdk.state !== "receiving") bits.push("And I'm publishing blind — I can't see your users yet.");
-  await speak(bits.join(" "));
-  asks(ready?.payload?.needs ?? []);
+  const steps: [string, string][] = [];
+  if (accepted) {
+    const phases = accepted.payload!.strategy!.phases;
+    const week = Math.floor((Date.now() - Date.parse(accepted.payload!.accepted_at!)) / (7 * 86_400_000)) + 1;
+    const phase = phases[Math.min(week, phases.length) - 1];
+    say("Your plan, this week:");
+    info("");
+    note(legend(renderPhase(phase)), 4);
+    if (threads) steps.push(["getuser threads", `${threads} ${threads === 1 ? "reply" : "replies"} ready to post`]);
+    if (publishable) steps.push([`getuser launch ${publishable.id}`, "review what I can publish now"]);
+    steps.push(["getuser plan", "new threads and this week's drafts"]);
+  } else {
+    say(drafted ? "A plan is drafted, not accepted yet." : "No distribution plan yet.");
+    steps.push(["getuser plan", "your distribution plan"]);
+  }
+  if (live.length) {
+    info("");
+    say(`Out there now: ${live.map((r) => `${r.provider ?? "?"} (${r.state})`).join(", ")} — getuser live.`);
+  }
+  if (sdk.state !== "receiving") {
+    info("");
+    note("I can't see your users yet, so I can't tell which place works — getuser instrument.");
+  }
   info("");
-  next(ready ? [[`getuser launch ${ready.id}`, "read it once more, approve, publish"]]
-    : live.length ? [["getuser live", "follow what is running"], ["getuser report", "what it brought"]]
-    : !cx.connections.length ? [["getuser connect <channel>", "e.g. devto, bluesky, reddit, telegram"]]
-    : [["getuser plan", "ask me for my next move"]]);
+  next(steps);
   info("");
 }

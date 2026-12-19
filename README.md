@@ -146,14 +146,21 @@ $ getuser init
   example.org/backup-check and README.md — that is everything I need to work
   out who this is for. You never fill a form.
 
-  Done. You are prj_demo — registered with an empty wallet, so I can spend
-  nothing without you.
-  I wrote getuser.yaml. Open it: every line explains itself. The three choices
-  I made for you:
-  …
+  ✓ getuser.yaml written — your distribution rules, in Git with your code.
+
+    budget    EUR 0     free places only, until you raise it
+    approval  required  nothing goes out without your yes
+    test      off       one place at a time
+
+  Before I plan — tell me what already happened
+  Have you already distributed yourself — posts, listings, communities? [y/N]
+
+  Then we start from zero: the plan earns presence first, launches second.
+
+    getuser plan   your distribution plan
 ```
 
-The optional interview records previous distribution attempts. Press Enter to skip it. A second `init` leaves the existing file alone.
+The one question matters: a project nobody has heard of gets a different plan from one that was already shared somewhere. Answer `y` and Getuser records where under `distribution.history`. Press Enter to skip it. A second `init` leaves the existing file alone.
 
 <details>
 <summary><strong>Sign in and sign out</strong></summary>
@@ -179,71 +186,167 @@ $ getuser logout
 | Browser didn't open | Visit the printed URL and confirm the code there. Don't share the code. |
 | Switch accounts | `getuser logout` removes the local token, not your projects, runs or provider connections. Then sign in again. |
 
-### 2. Choose where to participate
+### 2. Get your distribution plan
 
-Start with the [guide for your channel](#channels). It gives you the provider ID and the exact connection command. The examples use `demo`, a fictional channel. For browser authorization, set `CHANNEL` to a real provider ID from its guide. For key-based channels, use the guide's `--key` or `--set` fields instead.
+`plan` needs no connected account. It syncs `getuser.yaml`, reads the product, looks for people who have the problem right now, and writes a plan: who needs this, where they are, what to do each week, and what to keep doing afterwards. Nothing is published.
 
 ```console
-$ getuser connect "$CHANNEL"
-  Authorize demo
-  Review the requested permissions in your browser before connecting demo.
+$ getuser plan
+  ▲ getuser
+  You build it. You run it. You distribute it.
+
+  ⠹ Looking for people asking for it 12s
+
+  backup-check
+  Restores your latest backup in isolation and tells you if the data is readable.
+
+  Where you stand  new project
+  Nobody knows this exists and your accounts have no standing yet. The plan
+  earns presence first, teaches second, and launches third.
+
+  Who needs it
+  The engineer on call who has backups but has never timed a restore.
+
+    Reddit · r/selfhosted   People who run their own databases ask here
+    Hacker News · Show HN   Builders who try tools the day they appear
+    DEV                     Where a reproducible walkthrough gets read
+
+  House rules  what gets a newcomer removed or ignored
+    Reddit        Each subreddit has its own rules; most remove promotion
+                  from accounts with no history there.
+    Hacker News   Show HN is for things people can try. Plain title, no
+                  superlatives, and stay to answer every comment.
+    DEV           Teach something reproducible; bare announcements sink.
+                  Disclose AI-assisted writing.
+
+  Asking for it right now  60 discussions read
+    1  Ask HN: How do you know your backups actually restore?
+       Hacker News · 5h ago · 14 comments
+
+    A reply is drafted: getuser threads
+
+  The plan  3 phases · free
+
+  Week 1  Earn presence
+  Three answers that help, no link.
+    ○ Hacker News  ·  1 reply this week
+      Answer the thread I bring you from Hacker News
+    ◇ Reddit · r/selfhosted  ·  2 replies this week
+      Answer the threads I bring you from r/selfhosted
+
+  Week 2  Teach
+  Publish the restore drill where you own the space.
+    ◇ DEV  ·  1 post this week
+      Write "Time your restore, not your backup" with the commands and the
+      expected output
+
+  Week 3  Launch
+  One launch, in the format the place expects.
+    ○ Hacker News · Show HN  ·  1 post this week
+      Submit Show HN: backup-check, with what it cannot verify yet
+
+    ◇ connect the account and I publish    ○ you post, I write it
+
+  Habits  what keeps it alive after the launch
+    every Monday    Run getuser plan: new threads, replies drafted, plan
+                    updated
+    every 2 weeks   Read getuser report and drop the place that brings
+                    nobody
+
+  How you'll know it works
+  People who run a restore to the end, seen in getuser report.
+
+  Before we start
+    getuser connect reddit   so I can find threads there and post the
+                             replies you approve
+    getuser instrument       so I can see which place brings users who stay
+
+  Accept this plan? [y/N] y
+
+  ✓ Plan accepted. Nothing was published.
+
+    getuser threads          1 reply ready to post
+    getuser connect reddit   so I can find threads there and post the replies you approve
+    getuser plan             next week — I pick up where we are
+```
+
+How to read it:
+
+| Part | What it tells you |
+| --- | --- |
+| **Where you stand** | The stage decides the plan. A new project earns presence before it launches. A project already shared (`distribution.history`) builds on those places. Once the SDK measures usage, the plan follows the places that brought users. |
+| **Who needs it** | The person, and the places they already use. Places depend on the audience: a consumer product is not sent to developer forums. |
+| **House rules** | The rule that matters in each place. These come from Getuser's own notes per network, not from the model. See [Channels](#channels). |
+| **Asking for it right now** | Discussions found during this run where someone has the problem. Getuser searches Hacker News without an account, and Reddit once you connect it. Finding none is common and is reported as such. |
+| **The plan** | Each step names its place and who acts. `●` Getuser publishes after your yes. `◇` Getuser publishes once you connect the account. `○` The place has no publishing API: you post, Getuser writes. |
+| **Habits** | What you repeat. Getuser does not run these on a timer: running `getuser plan` again is what finds new threads and moves the plan forward. |
+
+Accepting stores the plan. It doesn't publish, spend or connect anything. The next `getuser plan` continues the accepted plan ("week 2 of your plan") instead of starting over. Answer `n` and nothing changes. `--yes` accepts without the prompt, and `--json` prints the full plan.
+
+### 3. Answer the people asking
+
+`threads` shows each discussion found by the last plan, with the reply written for it. You never search.
+
+```console
+$ getuser threads
+  ▲ getuser
+  You build it. You run it. You distribute it.
+
+  1  Ask HN: How do you know your backups actually restore?
+     Hacker News · 5h ago · 14 comments
+     https://news.ycombinator.com/item?id=00000000
+     They have nightly backups and have never restored one.
+
+  ╭─ paste it there, as yourself ────────────────────────────────────────────╮
+  │ Start the timer before the download, not at the import. Restore into an  │
+  │ isolated instance and stop when the application can read a known record. │
+  │ I built backup-check, which runs that drill and reports the time.        │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  Found 2h ago. Edit anything that doesn't sound like you — getuser plan
+  looks for new ones.
+```
+
+A discussion is kept only when someone describes the problem or asks how to solve it. Launch posts by other builders are never used. Read the thread before you post: it may have been answered or closed since. Replies answer the question first and mention your product in one sentence that says you built it.
+
+### 4. Connect the accounts the plan needs
+
+Connect only what **Before we start** lists. The [guide for each channel](#channels) gives the provider ID, the fields and the limits. For key-based channels, use the guide's `--key` or `--set` fields.
+
+```console
+$ getuser connect reddit
+  Authorize reddit
+  Review the requested permissions in your browser before connecting reddit.
   https://example.org/authorize
 
 $ getuser connections
   ▲ getuser
   Where I'm allowed to publish.
 
-  ● demo  oauth
+  ● reddit  oauth
 ```
 
-Keep credentials out of YAML and shell history. Command arguments may be visible to other processes. The catalog, accounts you have connected and destinations eligible for a particular plan are three different things.
+Keep credentials out of YAML and shell history. Command arguments may be visible to other processes. Run `getuser plan` again after connecting: steps on that account move from `◇` to `●`, and Reddit is searched for threads.
 
-### 3. Review the decision
+### 5. Approve what goes out
 
-`plan` syncs your configuration, requests a decision and waits for the result. In this example, the right move is a reply to an existing question. With the default review policy, nothing has been sent.
-
-```console
-$ getuser plan
-  ▲ getuser
-  Let me think.
-
-  Reading your product…
-  I read README.md. You're building for developers; their first win is a
-  verified restore. 3 channels reach them. One is connected, and demo gets
-  this launch — for free.
-  Here's the draft for review.
-
-  There's an open question about recovery time. Answer it without a link.
-
-  What goes out  the moment you approve
-  ╭─ demo · free ────────────────────────────────────────────────────────────╮
-  │ Start the timer before the download. Restore in isolation and stop       │
-  │ when your app can read a known record.                                   │
-  ╰──────────────────────────────────────────────────────────────────────────╯
-
-  Say the word  nothing has been published
-    getuser launch pl_demo   approve and publish · costs nothing
-```
-
-### 4. Approve the exact plan
-
-Use the ID from the preview. Without an ID, `launch` selects the first ready plan. In an interactive terminal, press Enter to decline or type `y` to submit. Check the channel, content and maximum cost first.
+When a step is Getuser's to publish, `launch` shows the exact text and asks. It sends one reply or post per account per launch. If nothing in the plan is Getuser's to publish yet, it says so and publishes nothing.
 
 ```console
-$ getuser launch pl_demo
+$ getuser launch
   ▲ getuser
   One last look before the world sees it.
 
-  ╭─ demo ───────────────────────────────────────────────────────────────────╮
+  ╭─ reddit ─────────────────────────────────────────────────────────────────╮
   │ Start the timer before the download. Restore in isolation and stop       │
   │ when your app can read a known record.                                   │
   ╰──────────────────────────────────────────────────────────────────────────╯
   Cost: nothing.
 
-  Publish this to demo? [y/N] y
+  Publish this to reddit? [y/N] y
 
-  Publishing to demo…
-  ✓ demo        it's live
+  Publishing to reddit…
+  ✓ reddit      it's live
 
   Publication confirmed. Check the channel's response with getuser report.
 
@@ -253,11 +356,11 @@ $ getuser launch pl_demo
   You can close this terminal. I keep working.
 ```
 
-The preview can shorten long Markdown bodies. Use `getuser plan --json` when requesting a plan to inspect its full `contents` and `content_hash`. `launch --plan <id> --approve <hash>` supplies the reviewed hash instead of using the one fetched at launch.
+The preview can shorten long Markdown bodies. Use `getuser plan --json` to inspect the full `contents` and `content_hash`. `launch --plan <id> --approve <hash>` supplies the reviewed hash instead of using the one fetched at launch.
 
 > **Confirmation matters:** `--yes` or non-interactive stdin bypasses the prompt. `--json` hides the preview but does not turn a launch into a dry run.
 
-### 5. Follow delivery
+### 6. Follow delivery
 
 ```console
 $ getuser live --watch
@@ -499,8 +602,9 @@ $ getuser resume
 | Connect | `getuser connect <provider>` | Browser authorization or credential instructions |
 | Inspect access | `getuser connections` | Connected accounts by provider |
 | Record a version | `getuser release <version>` | Sync config and register a release |
-| Decide | `getuser plan` | Request a plan or see what's blocking it |
-| Approve | `getuser launch [plan-id]` | Submit the selected or first ready plan |
+| Plan | `getuser plan [--yes]` | Write the distribution plan, then accept or decline it |
+| Reply | `getuser threads` | Discussions found by the last plan, each with a drafted reply |
+| Approve | `getuser launch [plan-id]` | Publish what the plan lets Getuser publish, after your yes |
 | Monitor | `getuser live [--watch]` | Runs, ready plans, wallet and SDK status |
 | Measure | `getuser report [--run <id>]` | Results and costs by run |
 | Integrate | `getuser instrument` | Display SDK setup and signal status |

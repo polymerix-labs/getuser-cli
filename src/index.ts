@@ -15,6 +15,7 @@ const table: Record<string, (a: string[]) => Promise<void> | void> = {
   insights: cmd.insights,
   instrument: cmd.instrument,
   plan: cmd.plan,
+  threads: cmd.threads,
   launch: cmd.launch,
   live: cmd.live,
   report: cmd.report,
@@ -29,7 +30,7 @@ const table: Record<string, (a: string[]) => Promise<void> | void> = {
 if (name === "--help" || name === "-h" || name === "help") {
   cmd.help();
 } else if (name === "--version" || name === "-v") {
-  console.log("getuser 0.1.0");
+  console.log("getuser 0.2.0");
 } else if (!name || table[name]) {
   try {
     await (name ? table[name](argv) : cmd.guide(argv));

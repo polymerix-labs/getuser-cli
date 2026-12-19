@@ -5,7 +5,28 @@ import { execSync } from "node:child_process";
 export type Need = { type?: string; detail?: string };
 export type Content = { title?: string; text?: string; body_markdown?: string };
 
+// Who acts on a step: Getuser after the user's yes, Getuser once the
+// account is connected, or the user (no publishing API there).
+export type Owner = "getuser" | "connect" | "you";
+export type Thread = {
+  thread_id: string; provider: string; place: string; url: string; title: string;
+  num_comments: number; age_hours: number; why: string; reply: string; owner: Owner;
+  excerpt?: string; in_reply_to?: string;
+};
+export type Strategy = {
+  situation: string;
+  audience: { who: string; places: { channel: string; place: string; why: string; rule?: string }[] };
+  phases: { when: string; name: string; goal: string;
+    actions: { channel: string; place: string; what: string; cadence: string; owner: Owner }[] }[];
+  habits: { every: string; what: string }[];
+  measure: { signal: string; review: string };
+};
+
 export type Plan = {
+  stage?: "new" | "started" | "measured"; week?: number; progress?: string; accepted_at?: string;
+  strategy?: Strategy; threads?: Thread[]; threads_scanned?: number;
+  post?: Content & { channel: string; place: string; owner: Owner };
+  setup?: { provider: string; why: string }[];
   plan_id?: string; id?: string; state?: string; decision?: string;
   channel?: string; providers?: string[]; user?: string; reason?: string;
   reasoning?: string; next_action?: string; content_hash?: string;
@@ -16,7 +37,7 @@ export type Plan = {
   experiments?: { provider: string; share_cents: number }[];
   agent?: { model?: string };
   brief?: {
-    snapshot_status?: string; tagline?: string; audience?: string; value_moment?: string;
+    name?: string; snapshot_status?: string; tagline?: string; audience?: string; value_moment?: string;
     sources?: string[]; channels_considered?: number; channels_connected?: number;
     channels_to_connect?: string[];
   };

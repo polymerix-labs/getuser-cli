@@ -3,8 +3,8 @@ import { createInterface } from "node:readline/promises";
 import { api } from "../api.js";
 import { projectId, setIn, writeRaw, FILE } from "../yaml.js";
 import {
-  isJson, info, head, speak, note, decision, next, banner,
-  bold, dim, ok, warn, hi,
+  isJson, info, head, say, speak, note, next, banner,
+  bold, dim, ok, warn,
 } from "../out.js";
 import { flag, host } from "../types.js";
 import { ensureAuth } from "./session.js";
@@ -44,15 +44,7 @@ async function interview(pid: string): Promise<void> {
     const done = (await ask(`  Have you already distributed ${bold("yourself")} — posts, listings, communities? ${dim("[y/N]")} `))
       .trim().toLowerCase();
     if (done !== "y" && done !== "yes") {
-      info("");
-      await speak(
-        `Then I take it from here. My routine, every time:\n`
-        + `  ${bold("1.")} I read the product and work out who it's for.\n`
-        + `  ${bold("2.")} I pick the channels that reach them — all free while your budget stays at EUR 0.\n`
-        + `  ${bold("3.")} I propose a next step for your review. You decide whether to proceed.\n`
-        + `  ${bold("4.")} I watch what it brings and adjust the next move.\n\n`
-        + `  Cost right now: ${bold("nothing")}. Paid channels only exist the day you set a budget and add credits.`,
-        { delay: 10 });
+      note("\n  Then we start from zero: the plan earns presence first, launches second.");
       return;
     }
     const raw = await ask(`\n  Where exactly? ${dim("(comma-separated — devto, reddit, producthunt, hn, twitter…) ")}`);
@@ -131,24 +123,13 @@ export async function init(argv: string[]): Promise<void> {
   await syncConfig(created.project_id);
 
   info("");
-  await speak(
-    `Done. You are ${hi(created.project_id)} — registered with an empty wallet, so I can spend nothing without you.`
-    + `\nI wrote ${bold(FILE)}. Open it: every line explains itself. The three choices I made for you:`,
-  );
-  decision("budget", "EUR 0",
-    "Free channels only. Distribution should prove itself before it costs you anything — "
-    + "raise distribution.budget.monthly and add credits when you want paid reach.");
-  decision("test", "off",
-    "One launch goes to the single best channel. Turn it on and I split a launch across "
-    + "up to 3 channels, then let measured conversions pick the winner.");
-  decision("schedule", "on approval",
-    "A post goes out the moment you approve it. Set distribution.schedule.at and I hold it for a chosen time.");
-
+  say(`${ok("✓")} ${bold(FILE)} written — your distribution rules, in Git with your code.`);
   info("");
-  await speak(
-    `By default you review each plan before launch. I infer who might need your product`
-    + `${url ? " from your project" : ""} and refine that picture with real usage.`,
-  );
+  for (const [key, value, why] of [
+    ["budget", "EUR 0", "free places only, until you raise it"],
+    ["approval", "required", "nothing goes out without your yes"],
+    ["test", "off", "one place at a time"],
+  ]) info(`    ${key.padEnd(10)}${bold(value.padEnd(10))}${dim(why)}`);
 
   // The interview: scripted questions about past distribution — the agent's
   // intelligence fills the plan, this part is deliberately programmed.
@@ -161,16 +142,7 @@ export async function init(argv: string[]): Promise<void> {
   // `getuser plan` will already be warm.
   void api(`/v1/projects/${created.project_id}/snapshot`, { method: "POST" }).catch(() => undefined);
 
-  const c = created.catalog;
   info("");
-  await speak(c
-    ? `The catalog has ${bold(String(c.channels))} channels (${c.free === c.channels ? "all free" : `${c.free} free`}). Your plan depends on fit, account access and budget.`
-    : "I'm reading your project in the background. Ask for a plan when you're ready.");
-  info("");
-  next([
-    ["getuser plan", "my decision — no release needed, distribution starts now"],
-    ["getuser release 1.0.0", "when you ship, I fold it into the next plan"],
-    ["getuser launch", "your yes — then I publish and measure"],
-  ]);
+  next([["getuser plan", "your distribution plan"]]);
   info("");
 }

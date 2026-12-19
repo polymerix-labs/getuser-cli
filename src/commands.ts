@@ -8,6 +8,7 @@ export { release } from "./commands/release.js";
 export { guide } from "./commands/guide.js";
 export { users, insights } from "./commands/users.js";
 export { plan } from "./commands/plan.js";
+export { threads } from "./commands/threads.js";
 export { launch } from "./commands/launch.js";
 export { live, report } from "./commands/live.js";
 export { credits, pause, resume } from "./commands/account.js";

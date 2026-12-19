@@ -13,8 +13,9 @@ export function help(): void {
   head("Ship");
   next([
     ["getuser release <version>", "tell me you shipped — I study the product"],
-    ["getuser plan", "review the next move, the reasoning and the draft"],
-    ["getuser launch [plan]", "approve and publish"],
+    ["getuser plan", "your distribution plan: where, what, week by week"],
+    ["getuser threads", "people asking for what you built, replies drafted"],
+    ["getuser launch [plan]", "approve and publish what is ready"],
     ["getuser live [--watch]", "what is out there right now"],
     ["getuser report [--run id]", "what each launch brought"],
   ]);

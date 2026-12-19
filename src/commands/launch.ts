@@ -23,6 +23,9 @@ export async function launch(argv: string[]): Promise<void> {
       : `${planId} is not ready to launch (${p.state}). Run getuser plan.`);
   }
   const channels = p.providers?.length ? p.providers : p.channel ? [p.channel] : [];
+  if (!channels.length) {
+    fail(4, "Nothing in this plan is mine to publish yet. Your next steps: getuser threads — or connect an account and run getuser plan.");
+  }
   const json = isJson(argv);
   if (!json) {
     banner("One last look before the world sees it.");

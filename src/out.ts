@@ -121,12 +121,6 @@ export async function speak(text: string, opts: { indent?: number; delay?: numbe
   }
 }
 
-// A setting, its value, and the reason it was chosen.
-export function decision(key: string, value: string, why: string): void {
-  w(`\n  ${hi("●")} ${bold(key)}  ${accent(value)}\n`);
-  note(why, 4);
-}
-
 // Framed block for content that will leave the machine (a post, a snippet).
 export function box(title: string, body: string[]): void {
   const width = cols() - 4;
@@ -136,17 +130,6 @@ export function box(title: string, body: string[]): void {
   w(`  ${dim(top)}\n`);
   for (const l of lines) w(`  ${dim("│")} ${l}${" ".repeat(Math.max(0, inner - strip(l).length))} ${dim("│")}\n`);
   w(`  ${dim("╰" + "─".repeat(width - 2) + "╯")}\n`);
-}
-
-// What the agent cannot do alone and asks the human for.
-export function asks(needs: { type?: string; detail?: string }[]): void {
-  if (!needs.length) return;
-  head("What it asks from you");
-  for (const n of needs) {
-    const lines = wrap(n.detail ?? n.type ?? "", cols() - 8);
-    w(`  ${accent("◇")} ${lines[0]}\n`);
-    for (const l of lines.slice(1)) w(`    ${l}\n`);
-  }
 }
 
 export function next(lines: [string, string][]): void {
