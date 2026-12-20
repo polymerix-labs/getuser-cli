@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.5.0...getuser-cli-v0.6.0) (2026-12-20)
+
+
+### Features
+
+* getuser as the single entrypoint (SWE-53) ([#19](https://github.com/polymerix-labs/getuser-cli/issues/19)) ([fa5fd48](https://github.com/polymerix-labs/getuser-cli/commit/fa5fd48e13f5fd24a02924922903fe9d11700e7b))
+* getuser progress — calendar + explained score (SWE-54) ([#20](https://github.com/polymerix-labs/getuser-cli/issues/20)) ([dd7922b](https://github.com/polymerix-labs/getuser-cli/commit/dd7922b9452cbf1195848232f77d43eeb96443f8))
+* today + tasks commands (SWE-52) ([#17](https://github.com/polymerix-labs/getuser-cli/issues/17)) ([a0b1c93](https://github.com/polymerix-labs/getuser-cli/commit/a0b1c934fd97806e38269d626a7fce5d270fdfb1))
+
 ## [0.5.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.4.1...getuser-cli-v0.5.0) (2026-12-20)
 
 
