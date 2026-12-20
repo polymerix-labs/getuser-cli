@@ -52,6 +52,16 @@ const onboarding = [
   [/^POST \/v1\/projects\/[^/]+\/tasks\/[^/]+\/transition$/, () => ({ ok: true })],
 ];
 
+const discovery = [
+  [/^GET \/v1\/projects\/[^/]+\/discovery$/, () => ({
+    runs: [{ id: "dr_1", trigger: "schedule", status: "finished",
+      scanned: 12, recorded: 3, finished_at: "2026-02-01T11:00:00Z" }] })],
+  [/^GET \/v1\/projects\/[^/]+\/signals/, () => ({
+    signals: [{ id: "sig_1", channel: "hackernews", external_id: "hn_1",
+      title: "Looking for a tool that does exactly this",
+      decision: "recommend", last_seen_at: "2026-02-01T11:30:00Z" }] })],
+];
+
 const canned = [
   [/^GET \/v1\/projects\/[^/]+\/learnings$/, {
     learnings: [{ id: "lrn_1", status: "recommend", kind: "demand",
@@ -103,6 +113,7 @@ function configPush(pid, body) {
 }
 
 const requests = [];
+const streamConnections = [];
 createServer((req, res) => {
   const chunks = [];
   req.on("data", (c) => chunks.push(c));
@@ -112,10 +123,54 @@ createServer((req, res) => {
       res.setHeader("content-type", "application/json");
       return res.end(JSON.stringify(requests.splice(0)));
     }
+    // SWE-75 — unified stream endpoint. Control-driven:
+    //   control().stream = { events: N, close_after: N, replay_overlap: bool }
+    // The stub honors Last-Event-ID and closes after close_after frames
+    // (simulating the ~60 s contractual lifetime in fast-forward).
+    const streamMatch = req.url.match(/^\/v1\/projects\/([^/]+)\/streams\/(discover|product|learn)$/);
+    if (streamMatch) {
+      const engine = streamMatch[2];
+      const cfg = control().stream ?? {};
+      const total = cfg.events ?? 2;
+      const closeAfter = cfg.close_after ?? total;
+      const overlap = cfg.replay_overlap ?? false;
+      const lastId = Number(req.headers["last-event-id"] ?? 0);
+      streamConnections.push({ engine, lastEventId: lastId || null });
+      res.writeHead(200, {
+        "content-type": "text/event-stream",
+        "cache-control": "no-cache",
+        connection: "keep-alive",
+      });
+      const base = lastId ? Math.min(lastId, total) : 0;
+      let seq = base;
+      res.write(`event: snapshot\nid: ${seq}\ndata: ${JSON.stringify({ cursor: seq, state: { status: "idle", engine }, version: "1" })}\n\n`);
+      let sent = 1;
+      const tick = () => {
+        if (sent >= closeAfter) return res.end();
+        seq += 1;
+        const n = seq > total ? total : seq;
+        // With replay_overlap the final row is re-sent — mirroring the
+        // contract's 5-second overlap window after a reconnect.
+        const uidSeq = overlap && sent === closeAfter - 1 && seq > 1 ? seq - 1 : seq;
+        res.write(`event: signal.found\nid: ${seq}\ndata: ${JSON.stringify({
+          uid: `sev_${engine}_${uidSeq}`, engine, at: "2026-02-01T12:00:00Z",
+          excerpt: `signal number ${n}`, source: "hackernews", ref: `ref_${n}` })}\n\n`);
+        sent += 1;
+        if (seq >= total || sent >= closeAfter) return res.end();
+        setTimeout(tick, 5);
+      };
+      setTimeout(tick, 5);
+      return;
+    }
+    if (req.url === "/__streams") {
+      res.setHeader("content-type", "application/json");
+      return res.end(JSON.stringify(streamConnections.splice(0)));
+    }
     requests.push({ method: req.method, url: req.url,
       body: raw ? JSON.parse(raw) : null });
     const loginHit = LOGIN_ROUTES.find(([re]) => re.test(`${req.method} ${req.url}`));
     const obHit = onboarding.find(([re]) => re.test(`${req.method} ${req.url}`));
+    const dHit = discovery.find(([re]) => re.test(`${req.method} ${req.url}`));
     const hit = canned.find(([re]) => re.test(`${req.method} ${req.url}`));
     res.setHeader("content-type", "application/json");
     if (FORCED && !loginHit) {
@@ -140,6 +195,7 @@ createServer((req, res) => {
       return res.end(JSON.stringify(val));
     }
     res.end(JSON.stringify(obHit ? obHit[1](parsed)
+      : dHit ? dHit[1]()
       : hit ? hit[1] : {}));
   });
 }).listen(0, "127.0.0.1", function () {
