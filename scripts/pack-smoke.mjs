@@ -37,7 +37,7 @@ if (/getuser (plan|launch|init|threads|insights|instrument)\b/.test(helpText))
 
 // 3. The routing suite against the installed artifact.
 const test = spawnSync(process.execPath,
-  ["--import", "tsx", "--test", "tests/routing.test.ts"],
+  ["--import", "tsx", "--test", "tests/routing.test.ts", "tests/entry.test.ts"],
   { cwd: root, encoding: "utf8",
     env: { ...process.env, SMOKE_ENTRY: distEntry } });
 if (test.status !== 0) {

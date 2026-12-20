@@ -2,6 +2,16 @@
 // process: the tests drive the CLI with spawnSync, which would block a
 // stub living in the test runner's event loop.
 import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+
+// SWE-92 — onboarding scenarios are scriptable: tests write a JSON control
+// file whose path is passed as STUB_CONTROL; every request re-reads it so
+// scenarios can evolve mid-run (device-login style sequencing included).
+function control() {
+  try {
+    return process.env.STUB_CONTROL ? JSON.parse(readFileSync(process.env.STUB_CONTROL, "utf8")) : {};
+  } catch { return {}; }
+}
 
 const PID = "prj_smoke";
 // STUB_STATUS=401 makes every API call unauthorized (expired-session test).
@@ -18,6 +28,25 @@ const LOGIN_ROUTES = [
       ? { __status: 400, code: "authorization_pending" }
       : { access_token: "tok_new" };
   }],
+];
+
+const onboarding = [
+  [/^GET \/v1\/onboarding$/, () => control().flow
+    ?? { step: "done", done: true, context: {}, console_url: "http://localhost/console" }],
+  [/^POST \/v1\/onboarding\/advance$/, (body) => ({
+    step: body.step, done: body.step === "done",
+    next: body.step === "done" ? null : "next",
+    context: body.context ?? {}, console_url: "http://localhost/console" })],
+  [/^POST \/v1\/projects\/[^/]+\/discovery\/scan$/, () => ({ run_id: "run_1" })],
+  [/^POST \/v1\/projects\/resolve$/, () => control().resolve
+    ?? { project_id: PID, resolved: false, sdk: { token: "sdk_tok" } }],
+  [/^GET \/v1\/projects\/[^/]+\/sdk$/, () => ({ state: "receiving" })],
+  [/^GET \/v1\/projects\/[^/]+\/product$/, () => control().product
+    ?? { status: "ready", tagline: "test product", capabilities: [], audiences: [] }],
+  [/^GET \/v1\/projects\/[^/]+\/inbox/, () => ({ items: [], count: 0, empty: true })],
+  [/^GET \/v1\/projects\/[^/]+\/actions/, () => ({ actions: [] })],
+  [/^GET \/v1\/projects\/[^/]+\/runs$/, () => ({ runs: [] })],
+  [/^GET \/v1\/projects\/[^/]+\/today/, () => ({ tasks: [] })],
 ];
 
 const canned = [
@@ -53,6 +82,7 @@ createServer((req, res) => {
     requests.push({ method: req.method, url: req.url,
       body: raw ? JSON.parse(raw) : null });
     const loginHit = LOGIN_ROUTES.find(([re]) => re.test(`${req.method} ${req.url}`));
+    const obHit = onboarding.find(([re]) => re.test(`${req.method} ${req.url}`));
     const hit = canned.find(([re]) => re.test(`${req.method} ${req.url}`));
     res.setHeader("content-type", "application/json");
     if (FORCED && !loginHit) {
@@ -66,7 +96,8 @@ createServer((req, res) => {
       res.statusCode = status;
       return res.end(JSON.stringify(val));
     }
-    res.end(JSON.stringify(hit ? hit[1] : {}));
+    res.end(JSON.stringify(obHit ? obHit[1](raw ? JSON.parse(raw) : {})
+      : hit ? hit[1] : {}));
   });
 }).listen(0, "127.0.0.1", function () {
   console.log(`ready ${this.address().port}`);

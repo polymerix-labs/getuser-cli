@@ -106,17 +106,22 @@ async function projectStep(flow: Flow): Promise<Flow> {
   }) as { project_id: string; name?: string; url?: string; resolved: boolean; sdk?: { token?: string } };
   if (existsSync(FILE) && projectId() === res.project_id) {
     await step(`Already linked — ${FILE} points to ${res.project_id}`);
-  } else if (existsSync(FILE) && projectId()) {
-    // SWE-71 — never overwrite an existing link or its SDK key silently.
-    fail(4, `This folder is already linked to ${projectId()} — I left ${FILE} untouched.`
-      + ` Edit the project id yourself if you really mean to switch.`);
+  } else if (existsSync(FILE)) {
+    // SWE-92 — never overwrite an existing file: not when it links another
+    // project, and not when it holds hand-written rules without a project
+    // key yet. Bytes, comments and the SDK key are the user's.
+    fail(4, projectId()
+      ? `This folder is already linked to ${projectId()} — I left ${FILE} untouched.`
+        + ` Edit the project id yourself if you really mean to switch.`
+      : `${FILE} already exists here without a project link — I left it untouched.`
+        + ` Move it aside or add the project id yourself, then run getuser again.`);
   } else {
     writeRaw(yamlFile(res.project_id, res.sdk?.token ?? ""));
     await step(`${FILE} written`, res.resolved
       ? "linked to the project that already exists for this repo — never a duplicate"
       : "your distribution rules, in Git with your code");
   }
-  if (!res.resolved) await syncConfig(res.project_id);
+  if (!res.resolved) await syncConfig(res.project_id, url || undefined);
   return advance("project_resolved", { project_id: res.project_id });
 }
 
@@ -227,12 +232,38 @@ async function channelsStep(flow: Flow, ask: (q: string) => Promise<string>): Pr
 async function firstScanStep(flow: Flow, argv: string[]): Promise<Flow> {
   const pid = String(flow.context.project_id);
   const scan = await api(`/v1/projects/${pid}/discovery/scan`, { method: "POST" }) as { run_id?: string };
-  let next = await advance("first_discovery", { run_id: scan.run_id ?? null });
-  // The live watch is the moment it clicks — interactive runs see it.
+  const next = await advance("first_discovery", { run_id: scan.run_id ?? null });
+  return watchFirstScan(next, argv);
+}
+
+// Resumable on its own: the scan already runs server-side, so a crash or
+// Ctrl-C during the live watch must never trigger a second one (SWE-92).
+async function watchFirstScan(flow: Flow, argv: string[]): Promise<Flow> {
   if (process.stdin.isTTY && !isJson(argv)) {
     await discover(["--live"]);
   }
-  return next.done ? next : advance("done", {});
+  return flow.done ? flow : advance("done", {});
+}
+
+// A finished flow knows a project — but nothing proves THIS folder is that
+// project. Linking requires an explicit yes; automation must opt in with a
+// scripted answer, never silently inherit the previous project (SWE-92).
+export async function confirmRelink(pid: string): Promise<boolean> {
+  const q = `\n  A previous setup finished for ${hi(pid)} — link THIS folder to it? ${dim("[y]es · [Enter/n]o")} `;
+  if (!process.stdin.isTTY) {
+    const lines = (process.env.GETUSER_ANSWERS ?? "").split("\n");
+    const a = (lines.shift() ?? "").trim().toLowerCase();
+    process.stderr.write(q + "\n");
+    if (!["y", "yes"].includes(a)) {
+      note(`Nothing written — run getuser interactively to confirm, or getuser init to link this folder explicitly.`);
+      return false;
+    }
+    return true;
+  }
+  const rl = createInterface({ input: process.stdin, output: process.stderr });
+  const a = (await rl.question(q)).trim().toLowerCase();
+  rl.close();
+  return ["y", "yes"].includes(a);
 }
 
 // Drive the flow from wherever the server left off. Each case handles
@@ -252,6 +283,7 @@ export async function runFlow(flow: Flow, argv: string[]): Promise<void> {
         case "profile_verified": current = await explainStep(current); break;
         case "discovery_explained": current = await channelsStep(current, ask); break;
         case "channels_done": current = await firstScanStep(current, argv); break;
+        case "first_discovery": current = await watchFirstScan(current, argv); break;
         default: fail(5, `Unknown onboarding step ${current.step} — the service and this CLI disagree; upgrade getuser.`);
       }
       // Unchanged step = a prompt was left unanswered — stop here;
