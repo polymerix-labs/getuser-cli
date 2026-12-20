@@ -6,6 +6,7 @@ export { init } from "./commands/init.js";
 export { instrument } from "./commands/instrument.js";
 export { release } from "./commands/release.js";
 export { guide } from "./commands/guide.js";
+export { onboard } from "./commands/onboard.js";
 export { users, insights } from "./commands/users.js";
 export { plan } from "./commands/plan.js";
 export { threads } from "./commands/threads.js";

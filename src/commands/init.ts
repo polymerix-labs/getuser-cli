@@ -115,15 +115,19 @@ export async function init(argv: string[]): Promise<void> {
   }
 
   await ensureAuth();
-  const created = await api("/v1/projects", { method: "POST", body: { name: d.name, url } }) as {
-    project_id: string; sdk: { token: string };
+  // resolve-or-create: a second init on the same repo returns the
+  // existing project — never a duplicate (SWE-53).
+  const created = await api("/v1/projects/resolve", { method: "POST", body: { name: d.name, url } }) as {
+    project_id: string; resolved: boolean; sdk?: { token: string };
     catalog?: { channels: number; families: number; free: number };
   };
-  writeRaw(yamlFile(created.project_id, created.sdk.token));
-  await syncConfig(created.project_id);
+  writeRaw(yamlFile(created.project_id, created.sdk?.token ?? ""));
+  if (!created.resolved) await syncConfig(created.project_id);
 
   info("");
-  say(`${ok("✓")} ${bold(FILE)} written — your distribution rules, in Git with your code.`);
+  say(`${ok("✓")} ${bold(FILE)} written — ${created.resolved
+    ? "linked to the project this repo already has — never a duplicate."
+    : "your distribution rules, in Git with your code."}`);
   info("");
   for (const [key, value, why] of [
     ["budget", "EUR 0", "free places only, until you raise it"],

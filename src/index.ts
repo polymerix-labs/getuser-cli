@@ -8,6 +8,7 @@ const [name] = argv;
 
 const table: Record<string, (a: string[]) => Promise<void> | void> = {
   init: cmd.init,
+  onboard: cmd.onboard,
   login: cmd.login,
   logout: () => cmd.logout(),
   release: cmd.release,
