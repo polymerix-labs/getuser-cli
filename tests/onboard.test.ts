@@ -195,3 +195,83 @@ test("onboard: 409 invalid_advance resyncs on the server's step", async () => {
   await runFlow(FLOW("signed_in"), ["--url", "https://github.com/a/b"]);
   assert.equal(gets, 1, "re-GET the flow on 409");
 });
+
+// ---- SWE-71 additions ----------------------------------------------------
+
+test("onboard: a detected remote is never transmitted without consent", async () => {
+  const { execSync } = await import("node:child_process");
+  execSync("git init -q && git remote add origin git@github.com:acme/app.git", { cwd: dir });
+  setEnv("GETUSER_ANSWERS", ""); // non-TTY empty → stop, nothing sent
+  const { runFlow } = await import("../src/commands/onboard.js");
+  await runFlow(FLOW("signed_in"), []);
+  assert.ok(!calls.some((c) => c.url.includes("resolve")), "no resolve call");
+  assert.ok(!calls.some((c) => c.url.includes("advance")), "flow did not advance");
+});
+
+test("onboard: pasting another URL overrides the detected remote", async () => {
+  const { execSync } = await import("node:child_process");
+  execSync("git init -q && git remote add origin git@github.com:acme/app.git", { cwd: dir });
+  setEnv("GETUSER_ANSWERS", "https://gitlab.com/acme/fork");
+  const { runFlow } = await import("../src/commands/onboard.js");
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    const u = new URL(url);
+    calls.push({ method: init.method ?? "GET", url: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    if (u.pathname === "/v1/onboarding/advance")
+      return new Response(JSON.stringify(FLOW("done", {}, true)), { status: 200 });
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  await runFlow(FLOW("signed_in"), []);
+  const adv = calls.find((c) => c.url === "/v1/onboarding/advance");
+  assert.equal((adv?.body as { context: { repo_url: string } }).context.repo_url, "https://gitlab.com/acme/fork");
+});
+
+test("onboard: an existing yaml for another project is never overwritten", async () => {
+  writeFileSync("getuser.yaml", "project: prj_other\nsdk:\n  token: gu_pub_keep\n");
+  const { runFlow } = await import("../src/commands/onboard.js");
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    const u = new URL(url);
+    calls.push({ method: init.method ?? "GET", url: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    if (u.pathname === "/v1/projects/resolve")
+      return new Response(JSON.stringify({ project_id: "prj_1", resolved: false, sdk: { token: "gu_pub_new" } }), { status: 201 });
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  const realExit = process.exit;
+  let exitCode: number | null = null;
+  process.exit = ((code: number) => { exitCode = code; throw new Error(`exit ${code}`); }) as never;
+  try {
+    await runFlow(FLOW("repo_identified", { repo_url: "github.com/a/b", name: "app" }), []);
+  } catch (e) {
+    if (!String(e).startsWith("Error: exit")) throw e;
+  } finally {
+    process.exit = realExit;
+  }
+  assert.equal(exitCode, 4);
+  const content = (await import("node:fs")).readFileSync("getuser.yaml", "utf8");
+  assert.match(content, /prj_other/);
+  assert.match(content, /gu_pub_keep/, "sdk key preserved");
+});
+
+test("onboard: opening the console never pops a browser under GETUSER_NO_BROWSER", async () => {
+  setEnv("GETUSER_NO_BROWSER", "1");
+  setEnv("GETUSER_ANSWERS", "o"); // explicit open
+  const { runFlow } = await import("../src/commands/onboard.js");
+  const posted: string[] = [];
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    const u = new URL(url);
+    calls.push({ method: init.method ?? "GET", url: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    if (u.pathname === "/v1/projects/prj_1/onboarding")
+      return new Response(JSON.stringify({ state: "skipped" }), { status: 200 });
+    if (u.pathname === "/v1/onboarding/advance") {
+      const s = (JSON.parse(String(init.body)) as { step: string }).step;
+      posted.push(s);
+      return new Response(JSON.stringify(FLOW("done", {}, true)), { status: 200 });
+    }
+    if (u.pathname === "/v1/projects/prj_1/discovery/scan")
+      return new Response(JSON.stringify({ run_id: "dr_1" }), { status: 200 });
+    if (u.pathname === "/v1/channels") return new Response(JSON.stringify({ channels: [] }), { status: 200 });
+    if (u.pathname === "/v1/connections") return new Response(JSON.stringify({ connections: [] }), { status: 200 });
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  await runFlow(FLOW("discovery_explained", { project_id: "prj_1" }), []);
+  assert.ok(posted.includes("channels_done"), "flow advanced past channels");
+});

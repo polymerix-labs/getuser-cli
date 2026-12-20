@@ -71,7 +71,20 @@ async function repoStep(flow: Flow, argv: string[], ask: (q: string) => Promise<
   await speak(
     `You're shipping ${bold(d.name)} — ${d.kind}${d.stack.length ? ` built on ${d.stack.join(" and ")}` : ""}.`
     + (d.description ? `\n"${d.description}" — good, a pitch is half the battle.` : ""));
-  let url = flag(argv, "--url") ?? d.repo;
+  // Nothing leaves this machine without consent: a detected git remote is
+  // confirmed before it is transmitted — SWE-71.
+  let url = flag(argv, "--url");
+  if (!url && d.repo) {
+    const a = (await ask(
+      `\n  I'll link ${hi(host(d.repo))} to your account. ${dim("[Enter] confirm · paste another URL · [s]top")} `,
+    )).trim();
+    if (/^https?:\/\//i.test(a)) url = a;
+    else if (!a && process.stdin.isTTY) url = d.repo;
+    else {
+      note("Nothing sent — run `getuser` and I resume at this question.");
+      return flow;
+    }
+  }
   if (!url) {
     url = (await ask(
       `\n  ${warn("No git remote.")} Paste the repository or product URL (or Enter to stop — run getuser again later): `))
@@ -93,6 +106,10 @@ async function projectStep(flow: Flow): Promise<Flow> {
   }) as { project_id: string; name?: string; url?: string; resolved: boolean; sdk?: { token?: string } };
   if (existsSync(FILE) && projectId() === res.project_id) {
     await step(`Already linked — ${FILE} points to ${res.project_id}`);
+  } else if (existsSync(FILE) && projectId()) {
+    // SWE-71 — never overwrite an existing link or its SDK key silently.
+    fail(4, `This folder is already linked to ${projectId()} — I left ${FILE} untouched.`
+      + ` Edit the project id yourself if you really mean to switch.`);
   } else {
     writeRaw(yamlFile(res.project_id, res.sdk?.token ?? ""));
     await step(`${FILE} written`, res.resolved
@@ -170,7 +187,8 @@ async function explainStep(flow: Flow): Promise<Flow> {
     `I listen on ${bold(String(queried.length))} networks already — ${queried.slice(0, 5).map((c) => c.label).join(", ")}${queried.length > 5 ? "…" : ""}.`
     + (skipped.length
       ? ` ${bold(String(skipped.length))} more unlock once connected — people ask for products like yours there too.`
-      : ""));
+      : "")
+    + `\n${dim("Connecting never means publishing — every post waits for your explicit yes.")}`);
   return advance("discovery_explained", {
     queried: queried.length, skipped: skipped.map((c) => c.id),
   });
@@ -178,11 +196,13 @@ async function explainStep(flow: Flow): Promise<Flow> {
 
 async function channelsStep(flow: Flow, ask: (q: string) => Promise<string>): Promise<Flow> {
   const pid = String(flow.context.project_id);
-  // Channel connection is optional — non-interactive runs skip it.
+  // Channel connection is optional — Enter opens the console, s skips.
+  // Non-interactive runs skip on empty: a pipeline must never open a browser.
   const a = (await ask(
-    `\n  Connect a channel now in the console? ${dim("[o]pen · Enter to skip — you can connect later in the console")} `,
+    `\n  Connect a channel now in the console? ${dim("[Enter] open · [s]kip — you can always connect later")} `,
   )).trim().toLowerCase();
-  if (a !== "o" && a !== "open") {
+  const wantsOpen = a === "o" || a === "open" || (!a && !!process.stdin.isTTY);
+  if (!wantsOpen) {
     return advance("channels_done", { channels: "skipped" });
   }
   openUrl(`${flow.console_url}?onboarding=${pid}`);

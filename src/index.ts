@@ -23,7 +23,11 @@ if (name === "--help" || name === "-h" || name === "help") {
   } catch (err) {
     if (err instanceof ApiError) {
       if (err.status === 401) {
-        info("\n  Your session is no longer valid — run getuser again to sign in.\n");
+        // The token is dead — drop it so the next run signs in again
+        // instead of looping on the same 401 (SWE-71).
+        const { clearToken } = await import("./creds.js");
+        clearToken();
+        info("\n  Your session expired — run getuser again to sign in.\n");
         process.exit(3);
       }
       const message = (err.body as { message?: string })?.message;
