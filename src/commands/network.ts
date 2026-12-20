@@ -95,7 +95,7 @@ export async function network(argv: string[]): Promise<void> {
   if (isJson(argv)) return printJson(r);
   head("Network");
   if (!r.membership) {
-    say(dim("  not a member — getuser network join --slots <a,b>"));
+    say(dim("  not a member — the Network is opt-in, managed in the console."));
     return;
   }
   say(`  ${r.membership.state} · slots: ${r.membership.slots.join(", ")}`);

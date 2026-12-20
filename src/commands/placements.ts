@@ -61,8 +61,7 @@ export async function placements(argv: string[]): Promise<void> {
     if (isJson(argv)) return printJson(r);
     head("Placement quote");
     row(r);
-    say(dim(`\n  approve with: getuser placements approve ${r.id} `
-            + `--amount ${r.quote?.total_cents}`));
+    say(dim("  approval and spending happen in the console."));
     say(dim("  estimate only — final cost reconciles on delivery."));
     return;
   }
@@ -109,7 +108,7 @@ export async function placements(argv: string[]): Promise<void> {
   if (isJson(argv)) return printJson(r);
   head("Placements");
   if (!r.placements.length) {
-    say(dim("  none yet — getuser placements quote --provider <id>"));
+    say(dim("  none yet — paid placements are handled in the console."));
     return;
   }
   for (const o of r.placements) row(o);
