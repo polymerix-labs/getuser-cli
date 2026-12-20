@@ -20,4 +20,5 @@ export { inbox } from "./commands/inbox.js";
 export { evidence } from "./commands/evidence.js";
 export { validateCmd } from "./commands/validate.js";
 export { today, tasks } from "./commands/tasks.js";
+export { progress } from "./commands/progress.js";
 export { help } from "./commands/help.js";
