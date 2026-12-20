@@ -48,7 +48,7 @@ export async function notifications(argv: string[]): Promise<void> {
                        : cur.prefs.categories,
     };
     const r = await api(`/v1/projects/${pid}/notifications/prefs`, {
-      method: "PUT", body: JSON.stringify(body),
+      method: "PUT", body,
     }) as { prefs: Prefs };
     if (isJson(argv)) return printJson(r);
     if (r.prefs.frequency === "off") {

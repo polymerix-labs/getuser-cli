@@ -104,7 +104,7 @@ export async function insights(argv: string[]): Promise<void> {
     if (!id) fail(4, "getuser learn reject <learning-id> --reason <why>");
     const reason = flag(argv, "--reason");
     const r = await api(`/v1/projects/${pid}/learnings/${id}/dismiss`,
-      { method: "POST", body: JSON.stringify({ reason: reason ?? null }) }) as { dismissed: boolean };
+      { method: "POST", body: { reason: reason ?? null } }) as { dismissed: boolean };
     info(`  ${ok("✓")} dismissed ${id}${reason ? ` — ${reason}` : ""}. I'll remember why.`);
     return;
   }
@@ -126,7 +126,7 @@ export async function insights(argv: string[]): Promise<void> {
     };
     if (!body.channel) fail(4, "Which channel? pass --channel <name>.");
     const a = await api(`/v1/projects/${pid}/actions`,
-      { method: "POST", body: JSON.stringify(body) }) as { id?: string };
+      { method: "POST", body }) as { id?: string };
     info(`  ${ok("✓")} drafted action ${a.id ?? ""} (${l.recommendation.action_type} on ${body.channel}) — approve it in getuser inbox.`);
     return;
   }
