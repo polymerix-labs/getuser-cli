@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.13.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.12.0...getuser-cli-v0.13.0) (2026-12-20)
+
+
+### Features
+
+* **discover:** qualified demand shown immediately (SWE-76) ([#50](https://github.com/polymerix-labs/getuser-cli/issues/50)) ([3849cae](https://github.com/polymerix-labs/getuser-cli/commit/3849caec1f94104afcaca2427063d6355998138b))
+* **guide:** finite-day brief rendering (SWE-82) ([#54](https://github.com/polymerix-labs/getuser-cli/issues/54)) ([2b178c2](https://github.com/polymerix-labs/getuser-cli/commit/2b178c2224e0755c79c66ef1a83587e15bfbf4e0))
+* **inbox:** the decision never leaves the inbox (SWE-79) ([#52](https://github.com/polymerix-labs/getuser-cli/issues/52)) ([ee99635](https://github.com/polymerix-labs/getuser-cli/commit/ee996358aee45ff9600dd5b7d55a9b5239adde6a))
+* **learn:** attribution table, period header, contradiction history (SWE-81) ([#53](https://github.com/polymerix-labs/getuser-cli/issues/53)) ([a7f588a](https://github.com/polymerix-labs/getuser-cli/commit/a7f588af13d9e7410fba2a76156f680a9e228c71))
+* **live:** shared live terminal footer and resilient reconnection (SWE-75) ([#49](https://github.com/polymerix-labs/getuser-cli/issues/49)) ([9c70fae](https://github.com/polymerix-labs/getuser-cli/commit/9c70faea2a6522f7713c98f60af7767ffb5adf4f))
+* **product:** living profile — unified view, baseline, corrections (SWE-77) ([#51](https://github.com/polymerix-labs/getuser-cli/issues/51)) ([85ae46f](https://github.com/polymerix-labs/getuser-cli/commit/85ae46fa9cdcc73b66fca1b8c42cf1efa5ec264e))
+
+
+### Bug Fixes
+
+* **release:** idempotent publish and patient diffusion check ([#48](https://github.com/polymerix-labs/getuser-cli/issues/48)) ([6667e43](https://github.com/polymerix-labs/getuser-cli/commit/6667e43077847416380e2887cc46610e82337a37))
+* **release:** npm 10 ships with node22 — trusted publishing needs &gt;= 11.5.1 ([#47](https://github.com/polymerix-labs/getuser-cli/issues/47)) ([eec374b](https://github.com/polymerix-labs/getuser-cli/commit/eec374b7c17eaf6be78830a2b3e82bed44e009ec))
+* **release:** npm treats bare relative paths as git specs — prefix ./ ([#45](https://github.com/polymerix-labs/getuser-cli/issues/45)) ([2629f20](https://github.com/polymerix-labs/getuser-cli/commit/2629f20eaf741491756e2ed07afe73526244fdc7))
+* **validate:** nonzero exits + offline depth; sdk honest states (SWE-83) ([#55](https://github.com/polymerix-labs/getuser-cli/issues/55)) ([b743cda](https://github.com/polymerix-labs/getuser-cli/commit/b743cdac9ae04781a2c34ec173eb9f913963c1c8))
+
 ## [0.12.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.11.0...getuser-cli-v0.12.0) (2026-12-20)
 
 
