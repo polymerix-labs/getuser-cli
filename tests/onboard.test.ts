@@ -74,7 +74,8 @@ test("onboard: full run walks repo → project → profile → done", async () =
     "POST /v1/projects/resolve": { status: 201, project_id: "prj_1", resolved: false, sdk: { token: "gu_pub_x" } },
     "GET /v1/projects/prj_1/product": { status: "ready", tagline: "ship fast", capabilities: [{ claim: "does x" }], audiences: [] },
     "POST /v1/projects/prj_1/snapshot": {},
-    "POST /v1/projects/prj_1/config": {},
+    "GET /v1/projects/prj_1/config": { config: {}, revision: 0 },
+    "POST /v1/projects/prj_1/config": { revision: 1 },
     "GET /v1/channels": { channels: [
       { id: "hackernews", label: "HN", status: "ready", connect: { type: "none" }, capabilities: { can_discover: true } },
       { id: "x", label: "X", status: "ready", connect: { type: "oauth" }, capabilities: { can_discover: true } },

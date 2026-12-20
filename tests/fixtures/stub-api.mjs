@@ -72,6 +72,36 @@ const canned = [
   }],
 ];
 
+// SWE-72 — revisioned config semantics mirroring the backend domain:
+// identical push noop, stale base 409, invalid 422, accept bumps revision.
+const configs = new Map();
+const SENSITIVE = /^(sdk|sdk_key|api_key|token|secret|password)$/i;
+const cleanCfg = (cfg) => Object.fromEntries(
+  Object.entries(cfg ?? {}).filter(([k]) => !SENSITIVE.test(k)));
+
+function configGet(pid) {
+  const cur = configs.get(pid) ?? { config: {}, revision: 0 };
+  return { project_id: pid, config: cur.config, revision: cur.revision };
+}
+
+function configPush(pid, body) {
+  const cur = configs.get(pid) ?? { config: {}, revision: 0 };
+  const incoming = { ...(body?.config ?? {}) };
+  if (body?.repository) incoming.repository = body.repository;
+  if (typeof incoming.scan_budget === "string")
+    return { __status: 422, code: "invalid_config" };
+  const same = JSON.stringify(cleanCfg(cur.config)) === JSON.stringify(cleanCfg(incoming));
+  if (same && cur.revision > 0)
+    return { project_id: pid, config: cur.config, revision: cur.revision, unchanged: true };
+  const empty = Object.keys(cur.config).length === 0;
+  if (!empty && body?.base_revision !== cur.revision)
+    return { __status: 409, code: "config_conflict", revision: cur.revision };
+  const clean = cleanCfg(incoming);
+  const next = { config: clean, revision: cur.revision + 1 };
+  configs.set(pid, next);
+  return { project_id: pid, config: clean, revision: next.revision, stripped: [] };
+}
+
 const requests = [];
 createServer((req, res) => {
   const chunks = [];
@@ -99,7 +129,17 @@ createServer((req, res) => {
       res.statusCode = status;
       return res.end(JSON.stringify(val));
     }
-    res.end(JSON.stringify(obHit ? obHit[1](raw ? JSON.parse(raw) : {})
+    const parsed = raw ? JSON.parse(raw) : {};
+    const cfgMatch = /^\/v1\/projects\/([^/]+)\/config$/.exec(req.url);
+    if (cfgMatch) {
+      const val = req.method === "GET" ? configGet(cfgMatch[1])
+        : req.method === "POST" ? configPush(cfgMatch[1], parsed) : {};
+      const status = val.__status ?? 200;
+      delete val.__status;
+      res.statusCode = status;
+      return res.end(JSON.stringify(val));
+    }
+    res.end(JSON.stringify(obHit ? obHit[1](parsed)
       : hit ? hit[1] : {}));
   });
 }).listen(0, "127.0.0.1", function () {

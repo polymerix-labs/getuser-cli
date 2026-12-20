@@ -9,7 +9,7 @@ import {
 } from "../out.js";
 import { flag, host, openUrl, sleep } from "../types.js";
 import { ensureAuth } from "./session.js";
-import { detectProject, syncConfig, yamlFile } from "./project.js";
+import { detectProject, syncConfig, reportSync, yamlFile } from "./project.js";
 import { discover } from "./discover.js";
 
 // SWE-53 — `getuser` is the single entrypoint. The flow itself lives
@@ -121,7 +121,7 @@ async function projectStep(flow: Flow): Promise<Flow> {
       ? "linked to the project that already exists for this repo — never a duplicate"
       : "your distribution rules, in Git with your code");
   }
-  if (!res.resolved) await syncConfig(res.project_id, url || undefined);
+  if (!res.resolved) reportSync(await syncConfig(res.project_id, url || undefined));
   return advance("project_resolved", { project_id: res.project_id });
 }
 
