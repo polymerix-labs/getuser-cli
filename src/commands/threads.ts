@@ -48,7 +48,7 @@ export async function threads(argv: string[]): Promise<void> {
       }) as { action_id: string; state: string };
       info("");
       say(approveId
-        ? `${ok("✓")} ${res.action_id} approved — I take it from here, getuser live confirms delivery.`
+        ? `${ok("✓")} ${res.action_id} approved — I take it from here, getuser confirms delivery.`
         : `${ok("✓")} ${res.action_id} cancelled — nothing was published.`);
       info("");
       return;

@@ -7,8 +7,8 @@ import { needProject } from "./project.js";
 
 export async function credits(argv: string[]): Promise<void> {
   const pid = needProject();
-  if (argv[1] === "add") {
-    const cents = Math.round(parseFloat(argv[2] ?? "") * 100);
+  if (argv[0] === "add") {
+    const cents = Math.round(parseFloat(argv[1] ?? "") * 100);
     if (!Number.isFinite(cents) || cents <= 0) fail(2, "How much?  getuser credits add 20");
     const res = await api("/v1/wallet/topups", {
       method: "POST", body: { project_id: pid, amount_cents: cents, currency: "EUR" },

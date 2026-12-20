@@ -55,11 +55,11 @@ export async function guide(argv: string[]): Promise<void> {
   const steps: [string, string][] = [];
   if (day.tasks.length) {
     say(`${bold(String(day.tasks.length))} ready ${day.tasks.length === 1 ? "task" : "tasks"} today — each one says why.`);
-    steps.push(["getuser today", "your ~30 minutes of distribution"]);
+    steps.push(["getuser inbox", "act on them"]);
   }
   if (drafts.length) {
     say(`${bold(String(drafts.length))} ${drafts.length === 1 ? "reply is" : "replies are"} drafted — your yes sends them.`);
-    steps.push(["getuser threads", "read and approve"]);
+    steps.push(["getuser inbox", "read and approve"]);
   }
   if (unread.length) {
     say(`${bold(String(unread.length))} unread in your inbox — replies, opportunities, objections.`);
@@ -72,11 +72,11 @@ export async function guide(argv: string[]): Promise<void> {
   }
   if (live.length) {
     info("");
-    say(`Out there now: ${live.map((r) => `${r.provider ?? "?"} (${r.state})`).join(", ")} — getuser live.`);
+    say(`Out there now: ${live.map((r) => `${r.provider ?? "?"} (${r.state})`).join(", ")}.`);
   }
   if (sdk.state !== "receiving") {
     info("");
-    note("I can't see your users yet, so I can't tell which place works — getuser instrument.");
+    note("I can't see your users yet, so I can't tell which place works — getuser sdk.");
   }
   info("");
   next(steps);

@@ -48,20 +48,20 @@ export async function syncConfig(pid: string): Promise<void> {
 
 export function needProject(): string {
   const pid = existsSync(FILE) ? projectId() : null;
-  if (!pid) fail(2, `No ${FILE} in this folder — run getuser init inside your project.`);
+  if (!pid) fail(2, `No ${FILE} in this folder — run "getuser" inside your project.`);
   return pid;
 }
 
 export const yamlFile = (pid: string, token: string): string => `# getuser.yaml — how Getuser distributes this product.
-# Written by \`getuser init\`. Every value is a default; change it and the
-# agent follows on its next discovery scan or \`getuser release\`.
+# Written on the first getuser run. Every value is a default; change
+# it and the agent follows on its next discovery scan.
 
 # Your project. Safe to commit.
 project: ${pid}
 
 # Publishable key for the tracking SDK. It is designed to ship in client
 # code and can only send anonymous events. Unused until you install the SDK
-# (\`getuser instrument\`) — the agent asks for it when it needs measurements.
+# (getuser sdk) — the agent asks for it when it needs measurements.
 sdk:
   token: ${token}
 

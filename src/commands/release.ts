@@ -7,7 +7,7 @@ import { needProject, syncConfig, gitRemote } from "./project.js";
 // A shipped version — the agent folds it into its understanding of the product.
 
 export async function release(argv: string[]): Promise<void> {
-  const version = argv[1];
+  const version = argv[0];
   if (!version || version.startsWith("--")) fail(2, "Which version did you ship?  getuser release 1.4.0");
   await ensureAuth();
   const pid = needProject();
@@ -24,6 +24,6 @@ export async function release(argv: string[]): Promise<void> {
       : " You have no repository for me to read, so I'll work from what I already know — thinner, but workable."),
   );
   info("");
-  next([["getuser plan", "see what I decided — and what I wrote"]]);
+  next([["getuser inbox", "where conversations land"]]);
   info("");
 }

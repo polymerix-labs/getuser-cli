@@ -39,7 +39,7 @@ export async function login(): Promise<void> {
     }
   }
   spin.stop();
-  fail(5, "Sign-in timed out — run getuser login to try again.");
+  fail(5, "Sign-in timed out — run getuser to try again.");
 }
 
 export function logout(): void {

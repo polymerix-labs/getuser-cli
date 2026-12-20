@@ -45,7 +45,7 @@ export async function product(argv: string[]): Promise<void> {
   banner("What I believe about your product.");
   info("");
   if (p.status === "none") {
-    await speak("No product data yet — I haven't analyzed anything. Connect a repo (getuser connect) and I'll build the profile.");
+    await speak("No product data yet — I haven't analyzed anything. Connect a repo in the console and I'll build the profile.");
     info("");
     return;
   }

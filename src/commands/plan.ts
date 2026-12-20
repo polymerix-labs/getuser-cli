@@ -17,7 +17,7 @@ import { needProject, syncConfig } from "./project.js";
 
 export const DEPRECATED_NOTE =
   "plans are retired — I now watch continuously and draft each intervention on its own. "
-  + "getuser inbox = what needs you · getuser threads = replies awaiting your yes · getuser discover = what I see";
+  + "getuser inbox = what needs you · getuser inbox = replies awaiting your yes · getuser discover = what I see";
 
 const BLOCKED: Record<string, string> = {
   plan_unavailable: "My model did not return a usable plan. Nothing is wrong on your side — ask again in a minute.",
@@ -116,11 +116,11 @@ function renderBlocked(p: Plan): void {
   info("");
   say(BLOCKED[p.reason ?? ""] ?? p.reasoning ?? "I could not produce a plan.");
   info("");
-  next([p.reason === "insufficient_balance" ? ["getuser credits add 20", "then getuser plan"]
-    : p.reason === "over_budget" ? [`edit ${FILE}`, "raise distribution.budget.monthly, then getuser plan"]
-    : p.reason === "high_error_rate" ? ["getuser insights", "see what users are hitting"]
-    : p.reason === "project_paused" ? ["getuser resume", "then getuser plan"]
-    : ["getuser plan", "ask again"]]);
+  next([p.reason === "insufficient_balance" ? ["console → wallet", "top up, then ask again"]
+    : p.reason === "over_budget" ? [`edit ${FILE}`, "raise distribution.budget.monthly, then ask again"]
+    : p.reason === "high_error_rate" ? ["getuser learn", "see what users are hitting"]
+    : p.reason === "project_paused" ? ["getuser resume", "then ask again"]
+    : ["getuser", "I'll surface what changed"]]);
   info("");
 }
 
@@ -157,9 +157,9 @@ function renderPlan(p: Plan, name: string): void {
       info(`       ${dim(threadMeta(t))}`);
     });
     info("");
-    info(`    ${threads.length === 1 ? "A reply is drafted" : "A reply is drafted for each"}: ${bold("getuser threads")}`);
+    info(`    ${threads.length === 1 ? "A reply is drafted" : "A reply is drafted for each"}: ${bold("getuser inbox")}`);
   } else {
-    note("Nobody is asking for this in public today. I look again every time you run getuser plan.", 4);
+    note("Nobody is asking for this in public today. I look again every time you check in.", 4);
   }
 
   head("The plan", `${s.phases.length} phases · ${p.max_total_cents ? `up to ${eur(p.max_total_cents)}` : "free"}`);
@@ -186,9 +186,9 @@ function renderPlan(p: Plan, name: string): void {
     box(spot(p.post.channel, p.post.place), preview(p.post));
   }
 
-  const before: [string, string][] = (p.setup ?? []).map((x) => [`getuser connect ${x.provider}`, x.why]);
+  const before: [string, string][] = (p.setup ?? []).map((x) => [`console → connect ${x.provider}`, x.why]);
   if (p.needs?.some((n) => n.type === "sdk_install")) {
-    before.push(["getuser instrument", "so I can see which place brings users who stay"]);
+    before.push(["getuser sdk", "so I can see which place brings users who stay"]);
   }
   if (before.length) {
     head("Before we start");
@@ -232,7 +232,7 @@ export async function plan(argv: string[]): Promise<void> {
     rl.close();
     accepted = /^y(es)?$/i.test(answer.trim());
   } else if (!accepted) {
-    note("Not accepted yet — run getuser plan in a terminal, or pass --yes.");
+    note("Not accepted yet — approve it in a terminal, or pass --yes.");
     info("");
     return;
   }
@@ -245,10 +245,10 @@ export async function plan(argv: string[]): Promise<void> {
   await api(`/v1/plans/${id}/accept`, { method: "POST", body: {} });
   say(`${ok("✓")} Plan accepted. Nothing was published.`);
   const start: [string, string][] = [];
-  if (p.threads?.length) start.push(["getuser threads", `${p.threads.length} ${p.threads.length === 1 ? "reply" : "replies"} ready to post`]);
-  if (p.providers?.length) start.push(["getuser launch", "review what I can publish now"]);
-  else if (p.setup?.length) start.push([`getuser connect ${p.setup[0].provider}`, p.setup[0].why]);
-  start.push(["getuser plan", "next week — I pick up where we are"]);
+  if (p.threads?.length) start.push(["getuser inbox", `${p.threads.length} ${p.threads.length === 1 ? "reply" : "replies"} ready to post`]);
+  if (p.providers?.length) start.push(["getuser inbox", "review what I can publish now"]);
+  else if (p.setup?.length) start.push([`console → connect ${p.setup[0].provider}`, p.setup[0].why]);
+  start.push(["getuser", "next check-in — I pick up where we are"]);
   info("");
   next(start);
   info("");

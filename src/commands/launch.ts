@@ -17,29 +17,29 @@ export async function launch(argv: string[]): Promise<void> {
     note(`${warn("deprecated")} ${DEPRECATED_NOTE}`);
     info("");
   }
-  let planId = argv[1] && !argv[1].startsWith("--") ? argv[1] : flag(argv, "--plan");
+  let planId = argv[0] && !argv[0].startsWith("--") ? argv[0] : flag(argv, "--plan");
   if (!planId) {
     const pid = needProject();
     const { plans } = await api(`/v1/projects/${pid}/plans`) as { plans: { id: string; state: string }[] };
     planId = plans.find((x) => x.state === "ready")?.id;
-    if (!planId) fail(4, "No plan is waiting for approval. Your drafts live in getuser threads now.");
+    if (!planId) fail(4, "No plan is waiting for approval. Your drafts live in getuser inbox now.");
   }
   let p: Plan;
   try {
     p = await api(`/v1/plans/${planId}`) as Plan;
   } catch (e) {
     if (e instanceof ApiError && e.code === "plan_deprecated") {
-      fail(4, `${e.message}  Try: getuser threads --approve <id> · getuser inbox`);
+      fail(4, `${e.message}  Try: getuser inbox — approve <id>`);
     }
     throw e;
   }
   if (p.state !== "ready") {
-    fail(4, p.state === "launched" ? `${planId} is already out — getuser live shows it.`
-      : `${planId} is not ready to launch (${p.state}). Run getuser plan.`);
+    fail(4, p.state === "launched" ? `${planId} is already out — getuser shows it.`
+      : `${planId} is not ready to launch (${p.state}). Check getuser inbox.`);
   }
   const channels = p.providers?.length ? p.providers : p.channel ? [p.channel] : [];
   if (!channels.length) {
-    fail(4, "Nothing in this plan is mine to publish yet. Your next steps: getuser threads — or connect an account and run getuser plan.");
+    fail(4, "Nothing in this plan is mine to publish yet. Your next steps: getuser inbox — or connect an account in the console.");
   }
   const json = isJson(argv);
   if (!json) {
@@ -62,7 +62,7 @@ export async function launch(argv: string[]): Promise<void> {
     }) as typeof res;
   } catch (e) {
     if (e instanceof ApiError && e.code === "plan_deprecated") {
-      fail(4, `${e.message}  Try: getuser threads --approve <id> · getuser inbox`);
+      fail(4, `${e.message}  Try: getuser inbox — approve <id>`);
     }
     throw e;
   }
@@ -84,20 +84,20 @@ export async function launch(argv: string[]): Promise<void> {
     } else if (run.state === "scheduled") {
       await step(String(r.provider), `held for ${run.scheduled_at}`);
     } else {
-      await step(String(r.provider), `${run.state} — not confirmed yet, getuser live will tell`, "warn");
+      await step(String(r.provider), `${run.state} — not confirmed yet, getuser will tell`, "warn");
     }
   }
   info("");
   await speak(
     published
-      ? "Publication confirmed. Check the channel's response with getuser report."
+      ? "Publication confirmed. Check the channel's response with getuser learn."
       : "It's in motion — I'll confirm each channel as it lands.",
   );
   if (p.needs?.some((n) => n.type === "sdk_install")) {
-    await speak(dim("Until you give me eyes I see the channel's numbers but not what visitors do in your product — getuser instrument."), { delay: 6 });
+    await speak(dim("Until you give me eyes I see the channel's numbers but not what visitors do in your product — getuser sdk."), { delay: 6 });
   }
   info("");
-  next([["getuser live", "watch it"], ["getuser report", "what it brought"]]);
+  next([["getuser", "watch what it brings"], ["getuser learn", "what it taught me"]]);
   note("\n  You can close this terminal. I keep working.");
   info("");
 }

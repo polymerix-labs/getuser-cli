@@ -10,7 +10,7 @@ export async function instrument(argv: string[]): Promise<void> {
   await ensureAuth();
   const pid = needProject();
   const token = readConfig()?.sdk?.token;
-  if (!token) fail(4, `No SDK key in ${FILE}. It is written by getuser init.`);
+  if (!token) fail(4, `No SDK key in ${FILE}. It is written on the first "getuser" run.`);
   if (isJson(argv)) return printJson({ project_id: pid, token });
   const st = await api(`/v1/projects/${pid}/sdk`) as { state: string };
   banner("Measure what happens after the click.");
