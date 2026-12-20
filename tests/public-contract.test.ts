@@ -47,8 +47,20 @@ function setControl(c: unknown) {
 }
 
 async function seen(): Promise<Seen[]> {
-  const res = await fetch(`${base}/__seen`);
-  return res.json() as Promise<Seen[]>;
+  // Node 20's undici pool can reuse a keep-alive socket that the stub has
+  // just idled out. Retry only the journal read; if the server is truly
+  // gone the test still fails after the bounded attempts.
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(`${base}/__seen`);
+      return res.json() as Promise<Seen[]>;
+    } catch (err) {
+      lastError = err;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  }
+  throw lastError;
 }
 
 function run(args: string[], cwd: string, homeDir = home) {
@@ -305,6 +317,19 @@ test("legacy contextual help exits before any HTTP and names its replacement hon
       `${cmd}: migration context missing`);
     assert.equal((await seen()).length, 0, `${cmd} --help caused HTTP`);
   }
+});
+
+test("public contextual help is local and states current limits honestly", async () => {
+  for (const cmd of ["inbox", "validate"]) {
+    await seen();
+    const r = run([cmd, "--help"], projectDir());
+    assert.equal(r.status, 0, `${cmd}: ${r.stderr.slice(0, 200)}`);
+    assert.equal(r.stdout, "", `${cmd}: help must stay on stderr`);
+    assert.match(r.stderr, /public command/i);
+    assert.equal((await seen()).length, 0, `${cmd} --help caused HTTP`);
+  }
+  const inboxHelp = run(["inbox", "--help"], projectDir());
+  assert.match(inboxHelp.stderr, /positional-routing regression|temporarily unavailable/i);
 });
 
 test("validate --remote is honest: nonzero, explicit unavailability, zero HTTP", async () => {
