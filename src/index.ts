@@ -31,6 +31,7 @@ const table: Record<string, (a: string[]) => Promise<void> | void> = {
   progress: cmd.progress,
   notifications: cmd.notifications,
   placements: cmd.placements,
+  portfolio: cmd.portfolio,
   share: cmd.share,
   evidence: cmd.evidence,
   pause: cmd.pause,
