@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.14.0...getuser-cli-v0.14.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **recette:** quote workflow input description — yaml parse error ([#60](https://github.com/polymerix-labs/getuser-cli/issues/60)) ([c34a49d](https://github.com/polymerix-labs/getuser-cli/commit/c34a49d8cfe131baf290182fcadbd25e7e362129))
+
 ## [0.14.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.13.0...getuser-cli-v0.14.0) (2026-12-20)
 
 
