@@ -11,6 +11,14 @@ import type { Run } from "../types.js";
 
 type Inbox = { items: { kind: string; title: string; read?: boolean }[]; count: number; empty: boolean };
 type Actions = { actions: { id: string; type: string; channel: string }[] };
+type Brief = {
+  first_brief: boolean; window_since: string | null; snapshot_at: string;
+  budget_minutes: number; total_minutes: number;
+  window: { kind: string; title: string; channel?: string }[];
+  tasks: { id: string; title: string; type?: string; channel?: string;
+           est_minutes: number; priority?: string }[];
+  empty_day: boolean;
+};
 
 export async function guide(argv: string[]): Promise<void> {
   // SWE-53 — `getuser` is the single entrypoint: no token → onboarding,
@@ -51,12 +59,29 @@ export async function guide(argv: string[]): Promise<void> {
     api(`/v1/projects/${pid}/runs`) as Promise<{ runs: Run[] }>,
     api(`/v1/projects/${pid}/today?minutes=30`) as Promise<{ tasks: unknown[] }>,
   ]);
-  if (isJson(argv)) return printJson({ project: pid, sdk, inbox, pending, runs, today: day });
+  let brief: Brief | null = null;
+  try {
+    brief = await api(`/v1/projects/${pid}/brief?minutes=30`) as Brief;
+  } catch { /* the flat brief below still renders — never blank on one endpoint */ }
+  if (isJson(argv)) return printJson({ project: pid, sdk, inbox, pending, runs, today: day, brief });
   const live = runs.runs.filter((r) => ["reserved", "active", "order_open", "scheduled"].includes(r.state));
   const unread = inbox.items.filter((i) => !i.read);
   const drafts = pending.actions.filter((a) => ["reply", "follow_up", "post"].includes(a.type));
   banner(pid);
   info("");
+  if (brief) {
+    renderBrief(brief);
+    // the window moves only after the render succeeded — a crash above
+    // consumes nothing, and nothing mid-render is lost
+    if (!isJson(argv)) {
+      void api(`/v1/projects/${pid}/brief/rendered`,
+        { method: "POST", body: { snapshot_at: brief.snapshot_at } }).catch(() => undefined);
+    }
+    info("");
+    next([[ "getuser inbox", "act on what matters" ]]);
+    info("");
+    return;
+  }
   const steps: [string, string][] = [];
   if (day.tasks.length) {
     say(`${bold(String(day.tasks.length))} ready ${day.tasks.length === 1 ? "task" : "tasks"} today — each one says why.`);
@@ -87,5 +112,36 @@ export async function guide(argv: string[]): Promise<void> {
   // One suggestion per destination — the brief is a finite day, not a
   // menu that repeats itself (SWE-91).
   next(steps.filter((s2, i) => steps.findIndex((o) => o[0] === s2[0]) === i));
+  info("");
+}
+
+function renderBrief(b: {
+  first_brief: boolean; window_since: string | null;
+  budget_minutes: number; total_minutes: number;
+  window: { kind: string; title: string; channel?: string }[];
+  tasks: { id: string; title: string; channel?: string; est_minutes: number }[];
+  empty_day: boolean;
+}): void {
+  say(bold("While you were building"));
+  if (b.first_brief) {
+    note("first brief — everything below is the whole story so far", 4);
+  } else if (!b.window.length) {
+    note("nothing new since your last brief — I kept listening", 4);
+  }
+  for (const w of b.window.slice(0, 10)) {
+    say(`  ${dim((w.channel ?? "").padEnd(10))} ${w.title}`, 0);
+  }
+  if (b.window.length > 10)
+    note(`+${b.window.length - 10} more — getuser inbox`, 4);
+  info("");
+  say(bold("What matters today"), 0);
+  if (b.empty_day) {
+    note("nothing fits the day — a valid answer, never padded", 4);
+  }
+  for (const t of b.tasks) {
+    say(`  ${dim(`${t.est_minutes}m`.padStart(4))}  ${t.title}${t.channel ? dim(`  · ${t.channel}`) : ""}`, 0);
+  }
+  if (!b.empty_day)
+    note(`${b.total_minutes} of ${b.budget_minutes} minutes — then back to code`, 4);
   info("");
 }
