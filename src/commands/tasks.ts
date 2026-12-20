@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { isJson, printJson, info, fail, head, say, speak, note, banner, bold, dim, hi, ok, accent } from "../out.js";
-import { flag, plural } from "../types.js";
+import { pos, flag, plural } from "../types.js";
 import { needProject } from "./project.js";
 
 // Distribution as a daily habit — bounded, justified, never padded.
@@ -64,14 +64,14 @@ export async function today(argv: string[]): Promise<void> {
 
 export async function tasks(argv: string[]): Promise<void> {
   const pid = needProject();
-  const [id, verb] = [argv[0], argv[1]];
+  const [id, verb] = pos(argv);
 
   // Transitions: getuser tasks <id> start|wait|done|dismiss|cancel
   const VERBS: Record<string, string> = {
     start: "in_progress", wait: "waiting", done: "completed",
     dismiss: "dismissed", cancel: "cancelled",
   };
-  if (id && VERBS[verb ?? ""]) {
+  if (id && id !== "new" && VERBS[verb ?? ""]) {
     const to = VERBS[verb!]!;
     const reason = flag(argv, "--reason");
     if (to === "dismissed" && !reason)
@@ -85,7 +85,7 @@ export async function tasks(argv: string[]): Promise<void> {
 
   // Create: getuser tasks new "title" --reason "why" [--est 15] [--depends tsk_x] [--external github:pr:o/r#1]
   if (id === "new") {
-    const title = argv[1];
+    const title = verb;
     const reason = flag(argv, "--reason");
     if (!title || !reason)
       fail(4, `getuser tasks new "title" --reason "why it exists"`);

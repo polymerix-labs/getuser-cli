@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { isJson, printJson, info, fail, head, say, dim, bold, ok, warn, hi, wrap, cols } from "../out.js";
+import { pos } from "../types.js";
 import { needProject } from "./project.js";
 
 // `getuser evidence` — the proof registry. Every publishable claim is
@@ -19,11 +20,11 @@ const MARK: Record<string, string> = {
 
 export async function evidence(args: string[]) {
   const project = needProject();
-  const sub = args[0];
+  const [sub, evId] = pos(args);
 
-  if (sub === "show" && args[1]) {
+  if (sub === "show" && evId) {
     const data = (await api(
-      `/v1/projects/${project}/evidence/${args[1]}`)) as { evidence: Evidence };
+      `/v1/projects/${project}/evidence/${evId}`)) as { evidence: Evidence };
     if (isJson(args)) { printJson(data); return; }
     const ev = data.evidence;
     head(`${bold(ev.title)} ${dim(`[${ev.kind}]`)}`);
@@ -40,21 +41,21 @@ export async function evidence(args: string[]) {
     return;
   }
 
-  if (sub === "verify" && args[1]) {
+  if (sub === "verify" && evId) {
     const data = (await api(
-      `/v1/projects/${project}/evidence/${args[1]}/verify`,
+      `/v1/projects/${project}/evidence/${evId}/verify`,
       { method: "POST" })) as { evidence_id: string };
     if (isJson(args)) { printJson(data); return; }
-    say(ok(`evidence ${args[1]} verified`));
+    say(ok(`evidence ${evId} verified`));
     return;
   }
 
-  if (sub === "stale" && args[1]) {
+  if (sub === "stale" && evId) {
     const data = await api(
-      `/v1/projects/${project}/evidence/${args[1]}/stale`,
+      `/v1/projects/${project}/evidence/${evId}/stale`,
       { method: "POST" });
     if (isJson(args)) { printJson(data); return; }
-    say(ok(`evidence ${args[1]} marked stale`));
+    say(ok(`evidence ${evId} marked stale`));
     return;
   }
 
@@ -72,6 +73,9 @@ export async function evidence(args: string[]) {
     else say(ok(`evidence drafted: ${data.evidence_id} (proposed — verify before use)`));
     return;
   }
+
+  if (sub)
+    fail(4, `getuser evidence show|verify|stale|generate — no action "${sub}"`);
 
   const data = (await api(
     `/v1/projects/${project}/evidence`)) as { evidence: Evidence[] };

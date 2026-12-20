@@ -47,6 +47,9 @@ const onboarding = [
   [/^GET \/v1\/projects\/[^/]+\/actions/, () => ({ actions: [] })],
   [/^GET \/v1\/projects\/[^/]+\/runs$/, () => ({ runs: [] })],
   [/^GET \/v1\/projects\/[^/]+\/today/, () => ({ tasks: [] })],
+  [/^GET \/v1\/projects\/[^/]+\/tasks/, () => ({ tasks: [] })],
+  [/^POST \/v1\/projects\/[^/]+\/tasks$/, () => ({ task_id: "tsk_new" })],
+  [/^POST \/v1\/projects\/[^/]+\/tasks\/[^/]+\/transition$/, () => ({ ok: true })],
 ];
 
 const canned = [
