@@ -15,5 +15,6 @@ export { credits, pause, resume } from "./commands/account.js";
 export { connect, connections } from "./commands/connect.js";
 export { product } from "./commands/product.js";
 export { discover } from "./commands/discover.js";
+export { inbox } from "./commands/inbox.js";
 export { validateCmd } from "./commands/validate.js";
 export { help } from "./commands/help.js";
