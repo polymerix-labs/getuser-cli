@@ -32,6 +32,8 @@ jobs:
           REL=$(node -p "require('./.release-please-manifest.json')['.']")
           [ "$PKG" = "$REL" ] || { echo "package.json=$PKG manifest=$REL"; exit 1; }
 
+  # Keep the required check name `pack` stable (branch protection) —
+  # the Node 20 runtime is covered by the sibling job below.
   pack:
     runs-on: ubuntu-latest
     steps:
@@ -41,5 +43,21 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci && npm run build
-      # SWE-68: pack → install → routing suite on the installed artifact.
+      # SWE-90: pack → exact tarball + sha256 → install outside the
+      # checkout → verify the real bin (exact version, both streams,
+      # JSON, exit codes, retired leaks) → routing suite on the artifact.
+      - run: npm run smoke:pack
+      # Proof the gate bites: four sabotage scenarios must be rejected,
+      # the pristine artifact accepted.
+      - run: npm run selftest:pack
+
+  pack-node20:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci && npm run build
       - run: npm run smoke:pack

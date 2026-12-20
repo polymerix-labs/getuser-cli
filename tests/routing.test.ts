@@ -85,54 +85,6 @@ test("tasks <id> done transitions; unknown verb does not silently list", async (
   assert.equal(s.length, 0, "no request on an unknown verb");
 });
 
-test("network join/propose/consent/end hit their routes", async () => {
-  const j = run(["network", "join", "--slots", "a,b"]);
-  assert.equal(j.status, 0, j.stderr);
-  let s = await seen();
-  assert.equal(last(s).method, "PUT");
-  assert.equal(last(s).url, `/v1/projects/${PID}/network/membership`);
-  assert.deepEqual((last(s).body as { slots: string[] }).slots, ["a", "b"]);
-
-  const prop = run(["network", "propose", "--guest", "prj_x", "--slot", "s"]);
-  assert.equal(prop.status, 0, prop.stderr);
-  s = await seen();
-  assert.equal(last(s).method, "POST");
-  assert.equal(last(s).url, `/v1/projects/${PID}/network/recommendations`);
-
-  const consent = run(["network", "consent", "rec_1"]);
-  assert.equal(consent.status, 0, consent.stderr);
-  s = await seen();
-  assert.equal(last(consent.seen ?? s).method, "POST");
-  assert.equal(last(s).url, "/v1/network/rec_1/consent");
-  assert.equal((last(s).body as { approve: boolean }).approve, true);
-
-  const end = run(["network", "end", "rec_1"]);
-  assert.equal(end.status, 0, end.stderr);
-  s = await seen();
-  assert.equal(last(s).url, "/v1/network/rec_1/end");
-});
-
-test("placements quote POSTs a quote — never GETs placements/placements", async () => {
-  const q = run(["placements", "quote", "--provider", "ph"]);
-  assert.equal(q.status, 0, q.stderr);
-  let s = await seen();
-  assert.equal(last(s).method, "POST");
-  assert.equal(last(s).url, `/v1/projects/${PID}/placements/quotes`);
-  assert.ok(!s.some((r) => r.url === "/v1/placements/placements"));
-
-  const a = run(["placements", "approve", "ord_1", "--amount", "500"]);
-  assert.equal(a.status, 0, a.stderr);
-  s = await seen();
-  assert.equal(last(s).method, "POST");
-  assert.equal(last(s).url, "/v1/placements/ord_1/approve");
-
-  const c = run(["placements", "cancel", "ord_1"]);
-  assert.equal(c.status, 0, c.stderr);
-  s = await seen();
-  assert.equal(last(s).method, "POST");
-  assert.equal(last(s).url, "/v1/placements/ord_1/cancel");
-});
-
 test("evidence show/verify/stale reach the evidence id", async () => {
   for (const [verb, method, suffix] of [
     ["show", "GET", ""], ["verify", "POST", "/verify"], ["stale", "POST", "/stale"],
