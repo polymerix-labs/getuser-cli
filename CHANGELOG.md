@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.10.1...getuser-cli-v0.11.0) (2026-12-20)
+
+
+### Features
+
+* **cli:** one public contract — registry drives routing, help and migration ([#34](https://github.com/polymerix-labs/getuser-cli/issues/34)) ([2a3dc99](https://github.com/polymerix-labs/getuser-cli/commit/2a3dc998aaa900baa371e71f7d8b68ea80abcc4a))
+
+
+### Bug Fixes
+
+* **cli:** positional subcommands reach their routes; bodies sent once ([#36](https://github.com/polymerix-labs/getuser-cli/issues/36)) ([93cbf00](https://github.com/polymerix-labs/getuser-cli/commit/93cbf0072c266f51fb4bd5d74a5c189267989a15))
+
 ## [0.10.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.10.0...getuser-cli-v0.10.1) (2026-12-20)
 
 
