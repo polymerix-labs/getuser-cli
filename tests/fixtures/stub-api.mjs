@@ -42,7 +42,16 @@ const onboarding = [
     ?? { project_id: PID, resolved: false, sdk: { token: "sdk_tok" } }],
   [/^GET \/v1\/projects\/[^/]+\/sdk$/, () => ({ state: "receiving" })],
   [/^GET \/v1\/projects\/[^/]+\/product$/, () => control().product
-    ?? { status: "ready", tagline: "test product", capabilities: [], audiences: [] }],
+    ?? { status: "ready", tagline: "Import merge requests from anywhere",
+         product_type: "devtool",
+         capabilities: [
+           { claim: "gitlab-support", status: "available", source: "src/gitlab.ts" },
+           { claim: "indexing-speed", status: "partial", source: "bench/index.md" },
+         ],
+         limitations: [{ claim: "local-only", status: "unsupported" }],
+         audiences: ["platform teams"], hypotheses: [], unknowns: ["bitbucket interest"],
+         sources: ["README.md"], corrected: 1, needs_review: [],
+         last_synced_at: new Date(Date.now() - 3600e3).toISOString() }],
   [/^GET \/v1\/projects\/[^/]+\/inbox/, () => ({ items: [], count: 0, empty: true })],
   [/^GET \/v1\/projects\/[^/]+\/actions/, () => ({ actions: [] })],
   [/^GET \/v1\/projects\/[^/]+\/runs$/, () => ({ runs: [] })],
@@ -104,6 +113,32 @@ const discoverV2 = [
       source_visibility: "private",
     }],
   })],
+];
+
+const productV2 = [
+  [/^GET \/v1\/projects\/[^/]+\/product\/changes/, () => ({
+    changes: [{
+      at: new Date(Date.now() - 86400e3 * 2).toISOString(),
+      events: [
+        { topic: "product.capability.added", capability_key: "gitlab-support", detail: "GitLab MR import shipped" },
+        { topic: "product.capability.changed", capability_key: "indexing-speed", detail: "2x faster on large repos" },
+      ],
+    }],
+  })],
+  [/^GET \/v1\/projects\/[^/]+\/product\/impact/, () => ({
+    project_id: "prj_smoke",
+    impact: [
+      { limitation: "bitbucket", conversation_ids: [], conversations: 0, signals_held: 0 },
+      { limitation: "local-only", conversation_ids: ["cnv_1", "cnv_2"], conversations: 2, signals_held: 3 },
+    ],
+  })],
+  [/^GET \/v1\/projects\/[^/]+\/deliveries/, () => ({
+    deliveries: [
+      { id: "del_1", state: "verified", capability_key: "gitlab-support", ref: "v1.4.0" },
+      { id: "del_2", state: "merged", capability_key: "indexing-speed", ref: "pr-42" },
+    ],
+  })],
+  [/^PATCH \/v1\/projects\/[^/]+\/product\/capabilities\//, () => ({ state: "applied" })],
 ];
 
 const canned = [
@@ -216,6 +251,7 @@ createServer((req, res) => {
     const obHit = onboarding.find(([re]) => re.test(`${req.method} ${req.url}`));
     const dHit = discovery.find(([re]) => re.test(`${req.method} ${req.url}`));
     const d2Hit = discoverV2.find(([re]) => re.test(`${req.method} ${req.url}`));
+    const pHit = productV2.find(([re]) => re.test(`${req.method} ${req.url}`));
     const hit = canned.find(([re]) => re.test(`${req.method} ${req.url}`));
     res.setHeader("content-type", "application/json");
     if (FORCED && !loginHit) {
@@ -240,6 +276,7 @@ createServer((req, res) => {
       return res.end(JSON.stringify(val));
     }
     res.end(JSON.stringify(obHit ? obHit[1](parsed)
+      : pHit ? pHit[1]()
       : d2Hit ? d2Hit[1]()
       : dHit ? dHit[1]()
       : hit ? hit[1] : {}));
