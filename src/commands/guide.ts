@@ -26,19 +26,24 @@ export async function guide(argv: string[]): Promise<void> {
     info("");
     return;
   }
-  const [sdk, inbox, pending, runs] = await Promise.all([
+  const [sdk, inbox, pending, runs, day] = await Promise.all([
     api(`/v1/projects/${pid}/sdk`) as Promise<{ state: string }>,
     api(`/v1/projects/${pid}/inbox?limit=30`) as Promise<Inbox>,
     api(`/v1/projects/${pid}/actions?state=pending_approval`) as Promise<Actions>,
     api(`/v1/projects/${pid}/runs`) as Promise<{ runs: Run[] }>,
+    api(`/v1/projects/${pid}/today?minutes=30`) as Promise<{ tasks: unknown[] }>,
   ]);
-  if (isJson(argv)) return printJson({ project: pid, sdk, inbox, pending, runs });
+  if (isJson(argv)) return printJson({ project: pid, sdk, inbox, pending, runs, today: day });
   const live = runs.runs.filter((r) => ["reserved", "active", "order_open", "scheduled"].includes(r.state));
   const unread = inbox.items.filter((i) => !i.read);
   const drafts = pending.actions.filter((a) => ["reply", "follow_up", "post"].includes(a.type));
   banner(pid);
   info("");
   const steps: [string, string][] = [];
+  if (day.tasks.length) {
+    say(`${bold(String(day.tasks.length))} ready ${day.tasks.length === 1 ? "task" : "tasks"} today — each one says why.`);
+    steps.push(["getuser today", "your ~30 minutes of distribution"]);
+  }
   if (drafts.length) {
     say(`${bold(String(drafts.length))} ${drafts.length === 1 ? "reply is" : "replies are"} drafted — your yes sends them.`);
     steps.push(["getuser threads", "read and approve"]);
