@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.3.0...getuser-cli-v0.4.0) (2026-12-20)
+
+
+### Features
+
+* getuser discover + --live (GU-013) ([#6](https://github.com/polymerix-labs/getuser-cli/issues/6)) ([3e35c5d](https://github.com/polymerix-labs/getuser-cli/commit/3e35c5dd7b6aa6675dbb553520cfb232c6e78136))
+
 ## [0.3.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.2.1...getuser-cli-v0.3.0) (2026-12-20)
 
 
