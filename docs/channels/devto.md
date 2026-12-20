@@ -12,17 +12,12 @@ Teach one technique readers can reproduce. Include the command, expected result 
 
 ## Connect · Key or connection fields
 
-Set the shell variables below locally. Use a trusted machine: arguments may be visible to other processes. Keep private values out of Git and `getuser.yaml`.
+The Getuser console connection flow for `devto` asks for the provider API key or token. Prepare these values locally, then enter them in the console. Use a trusted machine and keep private values out of Git, `getuser.yaml` and public issues.
 
-```sh
-getuser connect devto --key "$API_KEY"
-getuser connections
-```
-
-Check for `devto` in the list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and use `getuser plan` to review the proposed action. Connecting a channel does not force its selection.
+Check `devto` in the console connection list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and review the proposed action in `getuser inbox` before approval. Connecting a channel does not force its selection.
 
 ## After submission
 
 The service requests article views, reactions and comments. Missing counters may appear as zero; verify against the author dashboard.
 
-[Provider reference](https://dev.to/code-of-conduct) · [Review and launch](../../README.md#walkthrough)
+[Provider reference](https://dev.to/code-of-conduct) · [Public commands](../../README.md#commands)

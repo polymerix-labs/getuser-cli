@@ -12,17 +12,12 @@ Obtain recipient permission and respect opt-outs. Outside the customer service w
 
 ## Connect · Key or connection fields
 
-Set the shell variables below locally. Use a trusted machine: arguments may be visible to other processes. Keep private values out of Git and `getuser.yaml`.
+The Getuser console connection flow for `whatsapp` asks for the provider API key or token, `phone_number_id` and `to`. Prepare these values locally, then enter them in the console. Use a trusted machine and keep private values out of Git, `getuser.yaml` and public issues.
 
-```sh
-getuser connect whatsapp --key "$API_KEY" --set phone_number_id="$PHONE_NUMBER_ID" --set to="$TO"
-getuser connections
-```
-
-Check for `whatsapp` in the list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and use `getuser plan` to review the proposed action. Connecting a channel does not force its selection.
+Check `whatsapp` in the console connection list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and review the proposed action in `getuser inbox` before approval. Connecting a channel does not force its selection.
 
 ## After submission
 
 The current metrics reader does not collect engagement here. Check the destination itself; a run status is not a measure of adoption.
 
-[Provider reference](https://business.whatsapp.com/policy) · [Review and launch](../../README.md#walkthrough)
+[Provider reference](https://business.whatsapp.com/policy) · [Public commands](../../README.md#commands)

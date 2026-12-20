@@ -21,17 +21,12 @@ Read the subreddit rules, pinned threads and moderator guidance, including rules
 
 ## Connect · OAuth
 
-Authorize the account in your browser. The service must have this provider configured. Do not pass `--set` to an OAuth integration.
+Authorize `reddit` in your browser from the Getuser console connection flow. The service must have this provider configured. Do not pass `--set` to an OAuth integration.
 
-```sh
-getuser connect reddit
-getuser connections
-```
-
-Check for `reddit` in the list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and use `getuser plan` to review the proposed action. Connecting a channel does not force its selection.
+Check `reddit` in the console connection list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and review the proposed action in `getuser inbox` before approval. Connecting a channel does not force its selection.
 
 ## After submission
 
 The service can retrieve score and comment count for supported external IDs. A score is not a view count.
 
-[Provider reference](https://redditinc.com/policies/reddit-rules) · [Review and launch](../../README.md#walkthrough)
+[Provider reference](https://redditinc.com/policies/reddit-rules) · [Public commands](../../README.md#commands)

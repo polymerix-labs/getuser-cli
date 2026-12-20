@@ -12,17 +12,12 @@ Keep the opening understandable without a link. Ask a question you can follow up
 
 ## Connect · OAuth
 
-Authorize the account in your browser. The service must have this provider configured. Do not pass `--set` to an OAuth integration.
+Authorize `threads` in your browser from the Getuser console connection flow. The service must have this provider configured. Do not pass `--set` to an OAuth integration.
 
-```sh
-getuser connect threads
-getuser connections
-```
-
-Check for `threads` in the list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and use `getuser plan` to review the proposed action. Connecting a channel does not force its selection.
+Check `threads` in the console connection list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and review the proposed action in `getuser inbox` before approval. Connecting a channel does not force its selection.
 
 ## After submission
 
 The current metrics reader does not collect engagement here. Check the destination itself; a run status is not a measure of adoption.
 
-[Provider reference](https://developers.facebook.com/docs/threads/) · [Review and launch](../../README.md#walkthrough)
+[Provider reference](https://developers.facebook.com/docs/threads/) · [Public commands](../../README.md#commands)

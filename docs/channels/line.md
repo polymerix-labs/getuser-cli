@@ -12,17 +12,12 @@ Check the official account, follower audience, sending quota and cost before app
 
 ## Connect · Key or connection fields
 
-Set the shell variables below locally. Use a trusted machine: arguments may be visible to other processes. Keep private values out of Git and `getuser.yaml`.
+The Getuser console connection flow for `line` asks for the provider API key or token. Prepare these values locally, then enter them in the console. Use a trusted machine and keep private values out of Git, `getuser.yaml` and public issues.
 
-```sh
-getuser connect line --key "$API_KEY"
-getuser connections
-```
-
-Check for `line` in the list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and use `getuser plan` to review the proposed action. Connecting a channel does not force its selection.
+Check `line` in the console connection list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and review the proposed action in `getuser inbox` before approval. Connecting a channel does not force its selection.
 
 ## After submission
 
 The current metrics reader does not collect engagement here. Check the destination itself; a run status is not a measure of adoption.
 
-[Provider reference](https://developers.line.biz/en/docs/messaging-api/sending-messages/) · [Review and launch](../../README.md#walkthrough)
+[Provider reference](https://developers.line.biz/en/docs/messaging-api/sending-messages/) · [Public commands](../../README.md#commands)

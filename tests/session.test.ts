@@ -73,16 +73,16 @@ test("an expired session is cleared so the next run can sign in", async () => {
   }
 });
 
-test("a denied sign-in exits 3 without a token and a later run can sign in", async () => {
+test("a denied bare-entrypoint sign-in exits 3 without a token and a later run signs in", async () => {
   const { base, stub } = await startStub({ STUB_DENY_LOGIN: "1" });
   try {
     const home = makeHome();
-    const denied = run(["login"], base, home);
+    const denied = run([], base, home);
     assert.equal(denied.status, 3, denied.stdout + denied.stderr);
     assert.match(denied.stderr, /run getuser again/i);
     assert.equal(existsSync(credsFile(home)), false, "a refusal must not persist a token");
 
-    const retry = run(["login"], base, home);
+    const retry = run([], base, home);
     assert.equal(retry.status, 0, retry.stderr);
     assert.equal(JSON.parse(readFileSync(credsFile(home), "utf8")).access_token, "tok_new");
   } finally {

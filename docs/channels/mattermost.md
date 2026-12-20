@@ -12,17 +12,12 @@ Verify team membership and channel visibility. Keep ongoing incident chatter in 
 
 ## Connect · Key or connection fields
 
-Set the shell variables below locally. Use a trusted machine: arguments may be visible to other processes. Keep private values out of Git and `getuser.yaml`.
+The Getuser console connection flow for `mattermost` asks for the provider API key or token, `base_url` and `channel_id`. Prepare these values locally, then enter them in the console. Use a trusted machine and keep private values out of Git, `getuser.yaml` and public issues.
 
-```sh
-getuser connect mattermost --set base_url="$BASE_URL" --key "$API_KEY" --set channel_id="$CHANNEL_ID"
-getuser connections
-```
-
-Check for `mattermost` in the list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and use `getuser plan` to review the proposed action. Connecting a channel does not force its selection.
+Check `mattermost` in the console connection list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and review the proposed action in `getuser inbox` before approval. Connecting a channel does not force its selection.
 
 ## After submission
 
 The current metrics reader does not collect engagement here. Check the destination itself; a run status is not a measure of adoption.
 
-[Provider reference](https://api.mattermost.com/) · [Review and launch](../../README.md#walkthrough)
+[Provider reference](https://api.mattermost.com/) · [Public commands](../../README.md#commands)

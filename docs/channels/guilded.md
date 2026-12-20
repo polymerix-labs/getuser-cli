@@ -10,4 +10,4 @@ Do not configure a new connection. Check the community's current destination and
 
 **Example:** An old Guilded channel ID cannot be reused in another service.
 
-[Provider reference](https://devforum.roblox.com/t/update-on-guilded-and-communities/3966775) · [Review and launch](../../README.md#walkthrough)
+[Provider reference](https://devforum.roblox.com/t/update-on-guilded-and-communities/3966775) · [Public commands](../../README.md#commands)

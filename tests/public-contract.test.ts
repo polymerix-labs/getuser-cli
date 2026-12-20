@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync, spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -387,4 +387,14 @@ test("README and the documentation index teach only the public surface as primar
   assert.match(channels, /`getuser`/);
   assert.match(channels, /`getuser inbox`/);
   assert.match(readme, /MIGRATION\.md/, "README must point readers at the migration contract");
+
+  const channelDocs = readdirSync(join(process.cwd(), "docs", "channels"))
+    .filter((f) => f.endsWith(".md"));
+  for (const file of channelDocs) {
+    const doc = readFileSync(join(process.cwd(), "docs", "channels", file), "utf8");
+    assert.doesNotMatch(doc, /getuser (plan|connect|connections|launch)\b/,
+      `${file} must not send readers to retired commands`);
+    assert.doesNotMatch(doc, /README\.md#walkthrough/,
+      `${file} must not link to the retired walkthrough anchor`);
+  }
 });

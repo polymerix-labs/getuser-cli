@@ -21,6 +21,6 @@ These guides describe the service adapters, not a promise that every provider is
 
 1. Choose a destination where you have permission to participate. Check the linked provider reference and any local rules.
 2. Run bare `getuser` in your project to link it. Keep `approval: required` and `budget.monthly: 0` under `distribution` in `getuser.yaml` for manually reviewed, free-only distribution. Third-party fees can still apply.
-3. Follow the connection instructions. `$VARIABLE` values are shell placeholders, not configuration files. Don't paste private values into a public issue.
+3. Follow the connection instructions in the Getuser console; the onboarding flow opens that console when channel connection is reached. Keep private values out of Git, `getuser.yaml` and public issues.
 4. Inspect the proposed conversation or draft with `getuser inbox --json`, then open interactive `getuser inbox` to review and decide. Scripted one-item review commands are unavailable in this version, so do not use them in scripts. Decline if a required field, review step or permission is missing.
 5. After approval, inspect the outcome in `getuser inbox` and the attribution in `getuser learn`. When in doubt, verify the destination directly before retrying.
