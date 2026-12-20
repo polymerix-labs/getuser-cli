@@ -367,6 +367,27 @@ test("public contextual help is local and states current limits honestly", async
   assert.match(inboxHelp.stderr, /positional-routing regression|temporarily unavailable/i);
   const productHelp = run(["product", "--help"], projectDir());
   assert.match(productHelp.stderr, /correction contract disagrees|temporarily unavailable/i);
+  const connectHelp = run(["connect", "--help"], projectDir());
+  const connectFlat = connectHelp.stderr.replace(/\s+/g, " ");
+  for (const pattern of [/key-based/i, /unavailable/i, /not yet proven/i])
+    assert.match(connectFlat, pattern,
+      `connect help must not overstate the console replacement — stderr: ${connectHelp.stderr}`);
+
+  const incompleteDestinations: [string, RegExp, RegExp][] = [
+    ["credits", /wallet is managed in the console/i, /not available|unavailable/i],
+    ["pause", /also available in the console/i, /incomplete|not yet|parity required/i],
+    ["release", /picked up from your integrations/i, /moving to integrations|remains transitional/i],
+    ["tasks", /folded into the daily brief/i, /moving into|compatibility command remains/i],
+    ["evidence", /Evidence is attached/i, /moving into|remain transitional/i],
+  ];
+  for (const [cmd, overclaim, honestLimit] of incompleteDestinations) {
+    const r = run([cmd, "--help"], projectDir());
+    const flat = r.stderr.replace(/\s+/g, " ");
+    assert.doesNotMatch(flat, overclaim,
+      `${cmd} help overstates a destination whose parity is not proven — stderr: ${r.stderr}`);
+    assert.match(flat, honestLimit,
+      `${cmd} help must state the incomplete destination honestly — stderr: ${r.stderr}`);
+  }
 });
 
 test("validate --remote is honest: nonzero, explicit unavailability, zero HTTP", async () => {
