@@ -1,6 +1,6 @@
 {
   "name": "getuser-cli",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "A distribution tool for developers. Find your first users from the terminal.",
   "repository": {
     "type": "git",
