@@ -350,9 +350,7 @@ Pick one question your feature answers. Run `getuser` in the project, then `getu
 [Get the CLI](https://www.npmjs.com/package/getuser-cli) · [Channel guides](docs/channels/README.md) · [Web SDK](https://github.com/polymerix-labs/getuser-web#readme) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/polymerix-labs/getuser-cli/issues) · [MIT](LICENSE)
 
 <details>
-<summary>Other languages · earlier editions</summary>
-
-These translations still describe the older plan-based workflow. Use the English guide for current commands.
+<summary>Other languages</summary>
 
 [Français](docs/README.fr.md) · [Español](docs/README.es.md) · [Português](docs/README.pt.md) · [Deutsch](docs/README.de.md) · [日本語](docs/README.ja.md) · [简体中文](docs/README.zh.md) · [한국어](docs/README.ko.md) · [हिन्दी](docs/README.hi.md) · [العربية](docs/README.ar.md)
 
