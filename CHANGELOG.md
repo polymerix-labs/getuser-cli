@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.6.0...getuser-cli-v0.7.0) (2026-12-20)
+
+
+### Features
+
+* getuser notifications — digest prefs + latest digest (SWE-55) ([#21](https://github.com/polymerix-labs/getuser-cli/issues/21)) ([c5f2935](https://github.com/polymerix-labs/getuser-cli/commit/c5f293571d316ddec24302c60186e786d062e1da))
+
 ## [0.6.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.5.0...getuser-cli-v0.6.0) (2026-12-20)
 
 
