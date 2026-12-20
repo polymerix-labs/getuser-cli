@@ -132,11 +132,10 @@ test("resolving a project transmits the consented URL, not the git remote", asyn
   });
   const { result } = run([], { cwd, answers: "\ns\n" });
   const calls = await seen();
-  const cfg = calls.find((c) => c.url.endsWith("/config"));
-  if (cfg) {
-    assert.equal((cfg.body as { repository?: string })?.repository,
-      "https://example.com/chosen-by-user",
-      "only the consented URL may leave the machine");
-  }
+  const cfg = calls.find((c) => c.method === "POST" && c.url.endsWith("/config"));
+  assert.ok(cfg, "the consented repository is pushed with the config");
+  assert.equal((cfg!.body as { repository?: string })?.repository,
+    "https://example.com/chosen-by-user",
+    "only the consented URL may leave the machine");
   assert.equal(result.status ?? 0, 0, `flow error: ${result.stderr.slice(0, 200)}`);
 });

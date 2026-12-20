@@ -8,7 +8,7 @@ import {
 } from "../out.js";
 import { flag, host } from "../types.js";
 import { ensureAuth } from "./session.js";
-import { detectProject, syncConfig, yamlFile, gitRemote } from "./project.js";
+import { detectProject, syncConfig, reportSync, yamlFile, gitRemote } from "./project.js";
 
 // The init interview — scripted questions, never a chat. Names people type
 // → channel ids the agent knows.
@@ -78,7 +78,7 @@ async function interview(pid: string): Promise<void> {
       }
     }
     setIn(["distribution", "history"], history);
-    await syncConfig(pid);
+    reportSync(await syncConfig(pid));
     info("");
     await speak(
       `Noted — it's all in ${bold(FILE)} under ${bold("distribution.history")}. `
@@ -122,7 +122,7 @@ export async function init(argv: string[]): Promise<void> {
     catalog?: { channels: number; families: number; free: number };
   };
   writeRaw(yamlFile(created.project_id, created.sdk?.token ?? ""));
-  if (!created.resolved) await syncConfig(created.project_id);
+  if (!created.resolved) reportSync(await syncConfig(created.project_id));
 
   info("");
   say(`${ok("✓")} ${bold(FILE)} written — ${created.resolved

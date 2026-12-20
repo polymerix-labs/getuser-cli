@@ -1,8 +1,9 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { execSync } from "node:child_process";
-import { api } from "../api.js";
+import { api, ApiError } from "../api.js";
+import { hashConfig, readSyncState, writeSyncState } from "../syncstate.js";
 import { readConfig, projectId, FILE } from "../yaml.js";
-import { fail } from "../out.js";
+import { fail, warn, info } from "../out.js";
 
 // Reading the project on disk: repository, stack, and the local config file.
 
@@ -46,15 +47,90 @@ export function detectProject(): {
   };
 }
 
-// getuser.yaml is the source of truth: push it before the agent decides anything.
-export async function syncConfig(pid: string, repository?: string): Promise<void> {
+// getuser.yaml is the source of truth: compare before pushing — never
+// a blind rewrite (SWE-72). The SDK key never travels: it stays in the
+// local file for the SDK's own use.
+export type ConfigSync =
+  | "synced"     // local file and accepted remote revision are identical
+  | "pushed"     // local changes accepted as a new revision
+  | "conflict"   // remote moved under us — surfaced, nothing overwritten
+  | "invalid"    // local rules rejected — last safe config kept remotely
+  | "denied"     // read access refused
+  | "absent";    // no local file — nothing to sync
+
+const SENSITIVE = /^(sdk|sdk_key|api_key|token|secret|password)$/i;
+const clean = (cfg: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(cfg).filter(([k]) => !SENSITIVE.test(k)));
+
+export async function syncConfig(pid: string, repository?: string): Promise<ConfigSync> {
   const { sdk: _sdk, ...config } = readConfig() ?? {};
+  if (!existsSync(FILE)) return "absent";
+
   // `repository` is the URL the user actually consented to. Falling back to
   // the git remote is only acceptable for explicit legacy commands — never
   // retransmit a remote the user declined during onboarding (SWE-92).
-  await api(`/v1/projects/${pid}/config`, {
-    method: "POST", body: { config, repository: repository ?? gitRemote() },
-  });
+  const repoUrl = repository ?? gitRemote();
+
+  // 1. Fetch the accepted remote revision — to compare, never to rebase
+  // silently: the base of a push is what the user reconciled with.
+  let remote: { config?: Record<string, unknown>; revision?: number };
+  try {
+    remote = await api(`/v1/projects/${pid}/config`) as typeof remote;
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 403 || err.status === 401)) return "denied";
+    throw err;
+  }
+  const strip = (cfg: Record<string, unknown>) => {
+    const out = { ...cfg };
+    // The repository key is owned by onboarding consent, not by rule
+    // edits: it never makes the pair diverge on its own.
+    delete out.repository;
+    return out;
+  };
+  const localRules = strip(clean(config as Record<string, unknown>));
+  const remoteRules = strip(clean(remote.config ?? {}));
+  const localHash = hashConfig(localRules);
+  const state = readSyncState(pid);
+
+  // 2. Identical rules — nothing to write, unless the consented
+  // repository URL never made it: consent is part of the sync contract.
+  const remoteRepo = (remote.config ?? {}).repository;
+  const repoPending = repoUrl && remoteRepo !== repoUrl;
+  if (JSON.stringify(remoteRules) === JSON.stringify(localRules) && !repoPending) {
+    writeSyncState(pid, { revision: remote.revision ?? 0, hash: localHash });
+    return "synced";
+  }
+
+  // 3. Local rules unchanged since reconciliation — the divergence is
+  // purely remote. Nothing here is ours to push: surface the conflict,
+  // never overwrite what someone else changed. A pending consented
+  // repository URL still goes through — it is not a rule edit.
+  if (state && state.hash === localHash && state.revision !== (remote.revision ?? 0)
+      && !repoPending) {
+    return "conflict";
+  }
+
+  // 4. Push with the RECONCILED revision as base — a remote that moved
+  // under us comes back as a 409 and nothing is overwritten. With no
+  // reconciliation evidence (fresh setup), the honest base is the
+  // revision we just compared against.
+  const base = state?.revision ?? remote.revision ?? 0;
+  try {
+    const body: Record<string, unknown> = {
+      config: { ...localRules, ...(repoUrl ? { repository: repoUrl } : {}) },
+      base_revision: base,
+    };
+    if (repoUrl) body.repository = repoUrl;
+    const res = await api(`/v1/projects/${pid}/config`, {
+      method: "POST", body,
+    }) as { revision?: number };
+    writeSyncState(pid, { revision: res.revision ?? base + 1, hash: localHash });
+    return "pushed";
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 409) return "conflict";
+    if (err instanceof ApiError && err.status === 422) return "invalid";
+    throw err;
+  }
 }
 
 export function needProject(): string {
@@ -97,3 +173,20 @@ distribution:
 #     - provider: devto
 #       url: https://dev.to/you/your-first-post
 `;
+
+
+// Surface a sync outcome the user must see — conflicts and rejections
+// are facts they act on, never silent states (SWE-72). Quiet states
+// (synced, pushed, absent) stay out of the way.
+export function reportSync(state: ConfigSync): void {
+  if (state === "conflict") {
+    info(warn(`  ⚠ ${FILE} diverged from the accepted remote configuration — `
+      + "someone else changed the rules. Nothing was overwritten. "
+      + "Review the remote config in the console, reconcile, and run again."));
+  } else if (state === "invalid") {
+    info(warn(`  ⚠ ${FILE} carries an invalid rule — the last safe `
+      + "configuration is still in effect. Run \"getuser validate\"."));
+  } else if (state === "denied") {
+    info(warn("  ⚠ configuration read access denied — sync skipped."));
+  }
+}
