@@ -1,80 +1,132 @@
 <p align="center">
-  <img src="docs/getuser.svg" width="520" alt="Getuser — Distribution as Code">
+  <a href="https://getuser.io/"><img src="docs/getuser.svg" width="460" alt="Getuser — Distribution as Code"></a>
 </p>
 
 <h1 align="center">Find the people already asking for what you built.</h1>
 
 <p align="center">
-  Getuser brings relevant conversations to your terminal, drafts a useful reply,<br>
-  and helps you see which conversations turn into product usage.
+  <strong>Distribution for developers, from the terminal.</strong><br>
+  Getuser finds relevant questions, drafts replies for review and shows which conversations lead to product usage.
+</p>
+
+<p align="center">
+  <strong><a href="https://getuser.io/">Website</a> · <a href="#quickstart">Documentation</a> · <a href="#distribution-as-code">getuser.yaml</a> · <a href="#the-first-conversation">Demo</a> · <a href="docs/channels/README.md">Channels</a> · <a href="#commands">Commands</a> · <a href="#measure-activation">Measurement</a></strong>
 </p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/getuser-cli"><img alt="Latest npm version" src="https://img.shields.io/npm/v/getuser-cli?color=14765c&amp;logo=npm"></a>
+  <a href="#quickstart"><img alt="Node.js 20+" src="https://img.shields.io/badge/Node.js-20%2B-317243?logo=nodedotjs&amp;logoColor=white"></a>
   <a href="https://github.com/polymerix-labs/getuser-cli/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/polymerix-labs/getuser-cli/actions/workflows/ci.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-14765c"></a>
+  <a href="https://github.com/polymerix-labs/getuser-cli/issues"><img alt="GitHub Issues" src="https://img.shields.io/badge/GitHub-Issues-25292e?logo=github"></a>
+  <a href="https://github.com/polymerix-labs/getuser-web#readme"><img alt="Web SDK for measuring activation" src="https://img.shields.io/badge/Web_SDK-Measure_activation-126f82"></a>
+</p>
+
+<p align="center">
+  <a href="https://www.youtube.com/results?search_query=%22getuser-cli%22"><img alt="Search YouTube for getuser-cli" src="https://img.shields.io/badge/YouTube-Search-c51b1b?logo=youtube&amp;logoColor=white"></a>
+  <a href="https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fpolymerix-labs%2Fgetuser-cli&amp;title=Getuser%20%E2%80%94%20Distribution%20as%20Code"><img alt="Share Getuser on Reddit" src="https://img.shields.io/badge/Reddit-Share-d83b01?logo=reddit&amp;logoColor=white"></a>
+  <a href="https://www.producthunt.com/search?q=getuser"><img alt="Search Product Hunt for Getuser" src="https://img.shields.io/badge/Product_Hunt-Search-da552f?logo=producthunt&amp;logoColor=white"></a>
 </p>
 
 ```sh
-npm install -g getuser-cli
+npm install -g getuser-cli@latest
 getuser
 ```
 
-Run inside your project with **Node.js 20+**. Start with manual review and a **€0 channel budget**. You can skip connecting a publishing account and try discovery without installing a tracking SDK.
+**Node.js 20+** · Run inside your project. [Private repo? Read this first.](#quickstart)
 
-<p align="center">
-  <a href="#the-first-conversation">See an example</a> · <a href="#quickstart">Quickstart</a> · <a href="#did-it-work">Measurement</a> · <a href="docs/channels/README.md">Channels</a> · <a href="#field-guide">Commands</a> · <a href="#help">Help</a>
-</p>
+Sign in once to explore demand. No publishing account, tracking SDK or ad budget needed to start.
+
+## Distribution as Code
+
+**Ship a feature and the experiment to find its first users in the same pull request.**
+
+Getuser creates `getuser.yaml` in your project. Keep your generated ID and SDK settings. Review the rules just like code:
+
+```yaml
+# getuser.yaml
+project: prj_example
+distribution:
+  approval: required  # Review first
+  budget:
+    monthly: 0        # EUR 0
+  test: true          # Compare channels
+```
+
+With `test: true`, you can compare eligible channels while keeping manual review and a **€0 budget**. With [activation tracking](#measure-activation), you can answer a better question than “Which post got more likes?” **Which one brought people who used the feature?**
+
+| Where you are | Start here | A useful result |
+| --- | --- | --- |
+| Validating an idea | `getuser discover` | The words people use to describe the problem. |
+| Launching an open source project | `getuser threads` | A specific question you can answer, with a draft to review. |
+| Running a SaaS | `getuser insights` | Evidence about which sources lead to activation, once [measurement](#measure-activation) is in place. |
+| Splitting time between projects | `getuser portfolio` | A comparison that shows how much data each recommendation rests on. |
+
+<details>
+<summary><strong>How to validate, sync and change your rules</strong></summary>
+
+Run `getuser validate` locally, then review `git diff -- getuser.yaml`. Validation checks the file, not account permissions. A Git push alone doesn't sync settings. When you record a shipped version, `getuser release <version>` sends the configuration without the `sdk` block, along with the Git remote.
+
+| Setting | What changes |
+| --- | --- |
+| `distribution.approval` | Review is the default. `auto` can publish eligible free actions without another prompt. |
+| `distribution.budget.monthly` | The EUR spending ceiling. Raising it doesn't fund your wallet. |
+| `distribution.test` | `true` requests a comparison. Actual destinations depend on channel capabilities and access. |
+| `distribution.schedule.at` | Request a publication time in ISO 8601 format. Check the resulting run with `getuser live`. |
+| `distribution.history` | Give context about previous posts. A URL doesn't authorize an account. |
+| `users.known` | Record confirmed roles and problems. Leave out personal details. |
+
+Keep login tokens and provider keys out of Git. Use `getuser connect <provider>` for channel access. The SDK token is a publishable event key, not your login.
+
+</details>
 
 ## The first conversation
 
-You just shipped a calendar tool. Your README says **“two-way calendar sync.”**
+You just shipped **“two-way calendar sync.”** You could spend the evening writing a launch post. Or you could find this question:
 
-Somewhere in a forum, a freelancer writes:
+> My clients keep booking me at the same time. Can I block time on both calendars without either client seeing who else I work for?
 
-> I have two clients. Both use their own calendars. How do I stop one client booking over the other without either of them seeing who I work for?
+The freelancer isn't searching for *two-way sync*. They're trying to protect a client relationship.
 
-They might never search for *two-way calendar sync*. And you might never think to search for *who I work for*.
-
-**That gap is where Getuser looks.** Here's how the conversation could land in your terminal. The project, thread and IDs in this example are fictional.
+Here's the CLI with a fictional thread and draft, shortened for clarity:
 
 ```console
 $ getuser threads
 
   1 conversation deserves attention:
-    · How do I block time across two client calendars privately?
+    · Can I block time across two client calendars privately?
       reddit · 2h ago
 
   Replies drafted — your yes sends each:
 
   1  reddit · r/freelance · act_demo
-  ╭─ reply ──────────────────────────────────────────────────────────╮
-  │ Try sharing availability only. Create a test event called         │
-  │ “Private test” and check the second calendar as a guest.          │
-  │ You should see “Busy”, with no title, attendees or meeting link.  │
-  ╰──────────────────────────────────────────────────────────────────╯
+  ╭─ reply ─────────────────────────────────────────────────────────╮
+  │ Try sharing availability only. Create an event called “Private  │
+  │ test” and check the second calendar as a guest. Can you see the │
+  │ title or the meeting link, or just “Busy”?                      │
+  ╰─────────────────────────────────────────────────────────────────╯
 ```
 
 The draft doesn't even need a link. Read the original thread, check the community rules and make sure the advice holds for those calendars. If you mention your tool, say you built it.
 
 Now imagine the follow-up: *“Does it also hide the meeting link when someone reschedules?”*
 
-That's a regression test, a line for your docs and a reason to get back to one person when you ship. It might even change the first sentence on your homepage:
+That's a regression test, a line for your docs and a reason to get back to one person when you ship. Once you've verified the behavior, it might even change the first sentence on your homepage:
 
 ```diff
 - Two-way calendar sync for professionals.
 + Stop double bookings without telling one client who the other is.
 ```
 
-You can learn that before spending anything on ads.
+**One conversation just gave you a test case, a better pitch and someone to follow up with.**
 
 ## Quickstart
 
 ### 1. Check what Getuser understood
 
-Run `getuser` from the repository you want to work on. Sign in through the browser. The CLI reads local project metadata, sends the project name and URL to the Getuser service, and links the folder through `getuser.yaml`.
+**Check your Git remote before setup.** Getuser sends the project name and URL to the service. Sync can also send the Git remote, even with a different `--url`. To share only a public product page, start in a folder without a Git remote and use `getuser onboard --url https://example.com` with your own URL.
 
-**Check your Git remote before setup.** Getuser can send the remote URL when it syncs a new project, even if you supplied a different product URL. To use only a public product page, start in a folder without a Git remote and run `getuser onboard --url https://example.com` with your own URL.
+Run `getuser` and sign in through the browser. Getuser reads local project metadata, links the folder through `getuser.yaml` and shows its understanding of your product.
 
 At the profile prompt, **`y` confirms, `e` pauses for corrections, Enter stops**. Run `getuser` again to resume. You can skip channel setup for now.
 
@@ -84,7 +136,7 @@ getuser discover      # Last scan and recent signals
 getuser inbox --unread
 ```
 
-Check the profile for the distinction that matters: does the calendar tool copy event details, or only mark time as busy? Fix a mistaken assumption before using a draft based on it.
+For our calendar tool, the key distinction is whether it copies meeting details or only marks time as busy. Check that before trusting a draft.
 
 ### 2. Give it the time you actually have
 
@@ -120,9 +172,15 @@ The terminal preview shows up to 12 lines per draft. Before approving, check the
 
 Replace `<action-id>` with the ID on the draft. **Approval queues execution. Delivery is a separate result.** Stopping the watch with Ctrl+C doesn't cancel the action.
 
-## Did it work?
+## Measure activation
 
-For the calendar tool, a useful first outcome is **one private conflict blocked**. A reaction on a post can't tell you whether that happened.
+For the calendar tool, the first win is **one busy block synced without revealing private details**. A reaction on a post can't tell you whether that happened. The [Getuser Web SDK](https://github.com/polymerix-labs/getuser-web#readme) lets you record that moment.
+
+```sh
+getuser instrument       # Print the setup for this project and check incoming events
+getuser insights         # Separate measured findings from hypotheses
+getuser insights --json  # Include attribution by source
+```
 
 | Question | Where to look | What to do with the answer |
 | --- | --- | --- |
@@ -134,7 +192,11 @@ For the calendar tool, a useful first outcome is **one private conflict blocked*
 <details>
 <summary><strong>Connect a web app to the outcome you care about</strong></summary>
 
-`getuser instrument` prints the project-specific setup and checks for incoming events. It doesn't edit your app. With the [Getuser Web SDK](https://github.com/polymerix-labs/getuser-web) installed, a browser integration could look like this:
+Install the [browser SDK](https://www.npmjs.com/package/getuser-web) in your web app. `getuser instrument` doesn't edit your code.
+
+```sh
+npm install getuser-web
+```
 
 ```js
 import { init, track } from "getuser-web";
@@ -168,34 +230,45 @@ getuser inbox
 
 `release` records an existing release. It doesn't deploy code. Go back to the original question with the tested behavior and any limitations. **That's a launch audience you already know how to help.**
 
-## Distribution as Code
+## Commands
 
-Keep the rules next to the product. In the generated `getuser.yaml`, keep your project ID and SDK settings and review the existing `distribution` block:
+Run `getuser help` for the short tour. **The three views people often mix up:**
 
-```yaml
-distribution:
-  approval: required
-  budget:
-    monthly: 0
-  test: false
-```
+| Command | What you see |
+| --- | --- |
+| `getuser discover` | What people are asking across the sources scanned. |
+| `getuser inbox` | What needs your attention, including replies and follow-ups. |
+| `getuser threads` | Conversations and pending drafts you can approve or cancel individually. |
 
-Want to compare channels? The whole proposal can fit in a pull request:
+<details>
+<summary><strong>Full command index · 31 registered commands in getuser-cli 0.10.1</strong></summary>
 
-```diff
--  test: false
-+  test: true
-```
+Run `getuser` on its own to set up, resume or see your brief. Replace values in angle brackets with your own. The index includes the commands missing from the short help screen.
 
-The spending ceiling stays at zero. Review stays manual. The change requests a comparison where eligible channels exist.
+| Goal | Commands |
+| --- | --- |
+| Sign in or clear your local session | `getuser login` · `getuser logout` |
+| Set up or link a folder | `getuser onboard` · `getuser init` |
+| Check the project file locally | `getuser validate` |
+| Inspect the product and its claims | `getuser product` · `getuser evidence` |
+| Record a version you've already shipped | `getuser release <version>` |
+| Find questions and triage conversations | `getuser discover` · `getuser inbox` |
+| Choose today's work or see the whole board | `getuser today` · `getuser tasks` |
+| Authorize a provider or review access | `getuser connect <provider>` · `getuser connections` |
+| Inspect drafts and confirm delivery | `getuser threads` · `getuser live` |
+| Review results and costs | `getuser report` · `getuser credits` |
+| Set up measurement and inspect usage | `getuser instrument` · `getuser users` · `getuser insights` |
+| Compare projects | `getuser portfolio` |
+| Review your progress and public links | `getuser progress` · `getuser share` |
+| Manage digests | `getuser notifications` |
+| Check recommendation membership | `getuser network` |
+| Pause or resume project activity | `getuser pause` · `getuser resume` |
+| Sandbox only · known routing issue in 0.10.1 | `getuser placements` |
+| Deprecated · older projects only | `getuser plan` · `getuser launch` |
 
-- **Validate locally** with `getuser validate`. A Git push alone doesn't sync the file. `getuser release <version>` sends the configuration without the `sdk` block, along with the Git remote.
-- **Keep secrets out of Git.** Use `getuser connect <provider>` for account access. Recording a prior channel under `distribution.history` doesn't authorize it.
-- **Choose automation deliberately.** `approval: auto` can publish eligible free actions without another prompt. `getuser pause` pauses the project; it doesn't retract live posts or reverse charges.
+**Version note:** In npm `0.10.1`, some positional subcommands fall back to the list view instead of performing the requested change. This affects task creation and transitions, individual evidence operations, insight actions and network changes. The placements command also misroutes requests. Don't rely on these operations in this version.
 
-## Field guide
-
-You can do the daily work with `getuser`, `getuser today` and `getuser inbox`. Open the sections below when you need more.
+</details>
 
 <details>
 <summary><strong>Find demand and check the evidence</strong></summary>
@@ -256,7 +329,7 @@ getuser portfolio --json
 
 On supported commands, `--json` writes data to stdout. It is **not** a dry run. For `getuser validate --json`, check the returned `errors` array. Use `NO_COLOR=1` for plain logs.
 
-`getuser init` links a project folder. `getuser login` and `getuser logout` manage the local session. `getuser pause --run <run-id>` targets one run; `getuser resume` resumes the project. Older projects may still expose `plan` and `launch`. For continuous projects, start with `inbox` and `threads`.
+`getuser pause --run <run-id>` targets one run; `getuser resume` resumes the project. Pausing doesn't retract live posts or reverse charges.
 
 </details>
 
@@ -264,12 +337,17 @@ On supported commands, `--json` writes data to stdout. It is **not** a dry run. 
 
 | What you see | What to try |
 | --- | --- |
+| `threads` is missing or help still starts with `plan` | Check `npm ls -g getuser-cli --depth=0`, then update with `npm install -g getuser-cli@latest`. The `0.10.1` package reports an older number with `--version`. |
 | `getuser` offers only `serve` and `migrate` | Your shell found the Python server. Run `npx getuser-cli@latest --help` or deactivate the Python environment. |
 | No Git remote | Run `getuser onboard --url https://example.com` with your public project URL during setup. |
 | No conversations yet | Check `getuser product`, then `getuser discover` for the last scan. Check source access with `getuser connections`. |
 | `Could not reach Getuser` | Help and validation work locally. Sign-in, discovery and reporting require the service. `GETUSER_API` defaults to `https://api.getuser.io`; only use an endpoint you trust with your token. |
 
-[Install or update on npm](https://www.npmjs.com/package/getuser-cli) · [Channel guides](docs/channels/README.md) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/polymerix-labs/getuser-cli/issues) · [MIT](LICENSE)
+## Try it on the feature you just shipped
+
+Pick one question your feature answers. Run `getuser` in the project, then `getuser discover`. If the words people use are better than the ones in your README, start there.
+
+[Get the CLI](https://www.npmjs.com/package/getuser-cli) · [Channel guides](docs/channels/README.md) · [Web SDK](https://github.com/polymerix-labs/getuser-web#readme) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/polymerix-labs/getuser-cli/issues) · [MIT](LICENSE)
 
 <details>
 <summary>Other languages · earlier editions</summary>
