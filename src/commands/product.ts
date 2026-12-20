@@ -2,6 +2,10 @@ import { api } from "../api.js";
 import { isJson, printJson, info, head, say, speak, note, banner, bold, dim, hi, ok, warn, accent } from "../out.js";
 import { plural } from "../types.js";
 import { needProject } from "./project.js";
+import { BASE } from "../api.js";
+import { runView, type StreamStatus } from "../live/view.js";
+import type { FooterState } from "../live/footer.js";
+import type { StreamEvent } from "../live/sse.js";
 
 // What Getuser believes about your product — the trust anchor. Every claim
 // carries a source or is labelled a hypothesis; corrections made anywhere
@@ -37,11 +41,82 @@ function src(c: Capability): string {
   return c.source ? ` ${dim(`· ${c.source}`)}` : "";
 }
 
+type State = { profile: Profile; engine: Record<string, unknown> };
+
+async function load(pid: string): Promise<State> {
+  const raw = await api(`/v1/projects/${pid}/product`) as Partial<Profile>;
+  // Absence of data is a normal state, never a crash: a partial profile
+  // renders what exists and labels what does not.
+  const profile: Profile = {
+    status: raw.status ?? "none",
+    tagline: raw.tagline,
+    product_type: raw.product_type,
+    capabilities: raw.capabilities ?? [],
+    limitations: raw.limitations ?? [],
+    audiences: raw.audiences ?? [],
+    hypotheses: raw.hypotheses ?? [],
+    unknowns: raw.unknowns ?? [],
+    sources: raw.sources ?? [],
+    corrected: raw.corrected ?? 0,
+    needs_review: raw.needs_review ?? [],
+    last_synced_at: raw.last_synced_at ?? null,
+  };
+  return { profile, engine: {} };
+}
+
+function footerFor(state: State, stream: StreamStatus): FooterState {
+  if (stream.kind === "denied") return { mode: "denied" };
+  if (stream.kind === "offline") return { mode: "offline", sinceSeconds: stream.retryInSeconds };
+  if (stream.kind === "reconnecting") return { mode: "reconnecting", attemptIn: stream.inSeconds };
+  if (stream.kind === "connecting") return { mode: "connecting" };
+  const eng = state.engine as { status?: string; reason?: string };
+  if (eng.status === "analyzing" || eng.status === "running") {
+    return { mode: "working", source: "product", stage: "analyzing", counter: `${state.profile.capabilities.length} capabilities` };
+  }
+  return {
+    mode: "idle",
+    lastChange: state.profile.last_synced_at ? `synced ${ago(state.profile.last_synced_at)}` : "no sync yet",
+  };
+}
+
 export async function product(argv: string[]): Promise<void> {
   const pid = needProject();
   if (argv.includes("--changes")) return showChanges(pid, argv);
-  const p = await api(`/v1/projects/${pid}/product`) as Profile;
-  if (isJson(argv)) return printJson(p);
+  await runView<State>(argv, {
+    base: BASE, project: pid, engine: "product",
+    shortcuts: "q quit — analysis continues server-side",
+  }, {
+    initial: () => load(pid),
+    apply: (state, ev: StreamEvent) => {
+      // Product events mean the persisted profile changed — re-reading
+      // it never triggers computation, it just reads newer rows.
+      if (ev.type === "capability.changed" || ev.type === "snapshot.ready"
+        || ev.type === "delivery.verified" || ev.type === "delivery.invalidated"
+        || ev.type === "snapshot.degraded") {
+        void loadAndMerge(state);
+        return `${ev.type.replace(".", " ")}`;
+      }
+      return null;
+    },
+    render: (state) => { void renderProfile(state.profile); },
+    toJson: (state) => state.profile,
+    engineStatus: (state, snap) => { state.engine = snap; },
+    footer: footerFor,
+  });
+}
+
+let merging = false;
+async function loadAndMerge(state: State): Promise<void> {
+  if (merging) return;
+  merging = true;
+  try {
+    const fresh = await api(`/v1/projects/${needProject()}/product`) as Profile;
+    state.profile = fresh;
+  } catch { /* the old render stays — never blank on a failed refresh */ }
+  finally { merging = false; }
+}
+
+async function renderProfile(p: Profile): Promise<void> {
   banner("What I believe about your product.");
   info("");
   if (p.status === "none") {

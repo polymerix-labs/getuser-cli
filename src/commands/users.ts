@@ -3,6 +3,10 @@ import { readConfig, setIn, FILE } from "../yaml.js";
 import { isJson, printJson, info, fail, head, say, speak, note, banner, bold, dim, hi, ok, accent } from "../out.js";
 import { pos, flag, plural } from "../types.js";
 import { needProject } from "./project.js";
+import { BASE } from "../api.js";
+import { runView, type StreamStatus } from "../live/view.js";
+import type { FooterState } from "../live/footer.js";
+import type { StreamEvent } from "../live/sse.js";
 
 // Understand: who uses the product, and what usage taught the agent.
 
@@ -131,15 +135,65 @@ export async function insights(argv: string[]): Promise<void> {
     return;
   }
 
-  const [data, attribution] = await Promise.all([
-    api(`/v1/projects/${pid}/learnings`) as Promise<LearningsResponse>,
-    api(`/v1/projects/${pid}/attribution`) as Promise<{
-      state: string;
-      sources?: Record<string, { sessions: number; trial: number; activation: number; purchase: number; retained: number }>;
-    }>,
-  ]);
-  if (isJson(argv)) return printJson({ ...data, attribution });
+  type Attribution = {
+    state: string;
+    sources?: Record<string, { sessions: number; trial: number; activation: number; purchase: number; retained: number }>;
+  };
+  type State = { data: LearningsResponse; attribution: Attribution; engine: Record<string, unknown> };
 
+  const load = async (): Promise<State> => {
+    const [data, attribution] = await Promise.all([
+      api(`/v1/projects/${pid}/learnings`) as Promise<LearningsResponse>,
+      api(`/v1/projects/${pid}/attribution`) as Promise<Attribution>,
+    ]);
+    return { data, attribution, engine: {} };
+  };
+
+  const footerFor = (state: State, stream: StreamStatus): FooterState => {
+    if (stream.kind === "denied") return { mode: "denied" };
+    if (stream.kind === "offline") return { mode: "offline", sinceSeconds: stream.retryInSeconds };
+    if (stream.kind === "reconnecting") return { mode: "reconnecting", attemptIn: stream.inSeconds };
+    if (stream.kind === "connecting") return { mode: "connecting" };
+    const eng = state.engine as { status?: string; pending?: number };
+    if (eng.status === "running" || eng.status === "working") {
+      return { mode: "working", source: "learn", stage: "distilling", counter: `${state.data.learnings.length} learnings` };
+    }
+    return { mode: "idle", lastChange: `${state.data.learnings.length} live learnings` };
+  };
+
+  await runView<State>(argv, {
+    base: BASE, project: pid, engine: "learn",
+    shortcuts: "q quit — passes continue server-side",
+  }, {
+    initial: load,
+    apply: (state, ev: StreamEvent) => {
+      if (ev.type === "finding.updated" || ev.type === "pass.completed") {
+        void mergeLearn(state);
+        return ev.type === "pass.completed" ? "learning pass completed" : (ev.excerpt?.slice(0, 60) ?? "finding updated");
+      }
+      return null;
+    },
+    render: (state) => { renderLearn(state.data, state.attribution); },
+    toJson: (state) => ({ ...state.data, attribution: state.attribution }),
+    engineStatus: (state, snap) => { state.engine = snap; },
+    footer: footerFor,
+  });
+}
+
+let mergingLearn = false;
+async function mergeLearn(state: { data: LearningsResponse }): Promise<void> {
+  if (mergingLearn) return;
+  mergingLearn = true;
+  try {
+    const pid = needProject();
+    const fresh = await api(`/v1/projects/${pid}/learnings`) as LearningsResponse;
+    state.data = fresh;
+  } catch { /* the old render stays — never blank on a failed refresh */ }
+  finally { mergingLearn = false; }
+}
+
+function renderLearn(data: LearningsResponse, attribution: unknown): void {
+  void attribution;
   banner("What the market taught me.");
   info("");
   note(`${hi("●")} measured   ${dim("○")} hypothesis   ${dim("·")} insufficient data — never a fake zero`);
