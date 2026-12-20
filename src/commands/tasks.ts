@@ -77,7 +77,7 @@ export async function tasks(argv: string[]): Promise<void> {
     if (to === "dismissed" && !reason)
       fail(4, `dismiss needs --reason — it teaches the engine`);
     await api(`/v1/projects/${pid}/tasks/${id}/transition`, {
-      method: "POST", body: JSON.stringify({ to, reason: reason ?? null }),
+      method: "POST", body: { to, reason: reason ?? null },
     });
     info(`  ${ok("✓")} ${id} → ${to}${reason ? ` (${reason})` : ""}`);
     return;
@@ -102,10 +102,14 @@ export async function tasks(argv: string[]): Promise<void> {
       depends_on: deps,
     };
     const r = await api(`/v1/projects/${pid}/tasks`,
-      { method: "POST", body: JSON.stringify(body) }) as { task_id: string };
+      { method: "POST", body }) as { task_id: string };
     info(`  ${ok("✓")} ${r.task_id} created`);
     return;
   }
+
+  // An unknown verb must not silently fall back to the listing.
+  if (id)
+    fail(4, `getuser tasks ${id} start|wait|done|dismiss|cancel${verb ? ` — no action "${verb}"` : " — which action?"}`);
 
   const state = flag(argv, "--state");
   const data = await api(`/v1/projects/${pid}/tasks${state ? `?state=${state}` : ""}`) as { tasks: Task[] };

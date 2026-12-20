@@ -40,7 +40,7 @@ export async function network(argv: string[]): Promise<void> {
       fail(2, "usage: getuser network join --slots <a,b>");
     }
     const r = await api(`/v1/projects/${pid}/network/membership`, {
-      method: "PUT", body: JSON.stringify({ slots }),
+      method: "PUT", body: { slots },
     });
     if (isJson(argv)) return printJson(r);
     ok(`joined — slots: ${slots.join(", ")}`);
@@ -51,7 +51,7 @@ export async function network(argv: string[]): Promise<void> {
     const state = sub === "pause" ? "paused" : "left";
     const r = await api(
       `/v1/projects/${pid}/network/membership/state`, {
-        method: "POST", body: JSON.stringify({ state }),
+        method: "POST", body: { state },
       });
     if (isJson(argv)) return printJson(r);
     ok(sub === "pause" ? "membership paused" : "left the network");
@@ -66,7 +66,7 @@ export async function network(argv: string[]): Promise<void> {
     }
     const r = await api(`/v1/projects/${pid}/network/recommendations`, {
       method: "POST",
-      body: JSON.stringify({ guest_project_id: guest, slot }),
+      body: { guest_project_id: guest, slot },
     }) as { recommendation: Rec };
     if (isJson(argv)) return printJson(r);
     ok(`proposed — both sides must consent before it goes live.`);
@@ -81,7 +81,7 @@ export async function network(argv: string[]): Promise<void> {
     const r = sub === "consent" || sub === "refuse"
       ? await api(`/v1/network/${id}/consent`, {
           method: "POST",
-          body: JSON.stringify({ approve: sub === "consent" }),
+          body: { approve: sub === "consent" },
         })
       : await api(`/v1/network/${id}/${sub}`, { method: "POST" });
     if (isJson(argv)) return printJson(r);

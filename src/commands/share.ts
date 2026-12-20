@@ -21,7 +21,7 @@ export async function share(argv: string[]): Promise<void> {
     for (const k of (on ?? "").split(",")) if (k.trim()) toggles[k.trim()] = true;
     for (const k of (off ?? "").split(",")) if (k.trim()) toggles[k.trim()] = false;
     const r = await api(`/v1/projects/${pid}/public-space/progress`, {
-      method: "PUT", body: JSON.stringify(toggles),
+      method: "PUT", body: toggles,
     }) as Vis;
     if (isJson(argv)) return printJson(r);
     const v = r.progress_visibility;

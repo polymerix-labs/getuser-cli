@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { isJson, printJson, info, head, say, dim, bold, ok, warn, hi, wrap, cols } from "../out.js";
+import { isJson, printJson, info, fail, head, say, dim, bold, ok, warn, hi, wrap, cols } from "../out.js";
 import { needProject } from "./project.js";
 
 // `getuser evidence` — the proof registry. Every publishable claim is
@@ -57,6 +57,9 @@ export async function evidence(args: string[]) {
     say(ok(`evidence ${args[1]} marked stale`));
     return;
   }
+
+  if (["show", "verify", "stale"].includes(sub ?? ""))
+    fail(4, `getuser evidence ${sub} <evidence_id>`);
 
   if (sub === "generate") {
     const data = (await api(

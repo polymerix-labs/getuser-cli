@@ -55,8 +55,8 @@ export async function placements(argv: string[]): Promise<void> {
     if (key) headers["idempotency-key"] = key;
     const r = await api(`/v1/projects/${pid}/placements/quotes`, {
       method: "POST", headers,
-      body: JSON.stringify({
-        provider, brief: briefRaw ? JSON.parse(briefRaw) : {} }),
+      body: {
+        provider, brief: briefRaw ? JSON.parse(briefRaw) : {} },
     }) as Order;
     if (isJson(argv)) return printJson(r);
     head("Placement quote");
@@ -75,7 +75,7 @@ export async function placements(argv: string[]): Promise<void> {
     }
     const r = await api(`/v1/placements/${id}/approve`, {
       method: "POST",
-      body: JSON.stringify({ amount_cents: Number(amount) }),
+      body: { amount_cents: Number(amount) },
     }) as Order;
     if (isJson(argv)) return printJson(r);
     ok(`approved ${cents(r.approved_cents)} — that is the spend ceiling.`);
