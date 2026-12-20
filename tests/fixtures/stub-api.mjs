@@ -62,6 +62,50 @@ const discovery = [
       decision: "recommend", last_seen_at: "2026-02-01T11:30:00Z" }] })],
 ];
 
+const discoverV2 = [
+  [/^GET \/v1\/projects\/[^/]+\/discover\/summary/, () => ({
+    project_id: "prj_smoke", period_days: 7, since: "2026-02-01T00:00:00Z",
+    unit: "discussion", dedupe: "channel+external_id",
+    examined: { count: 23, available: true },
+    scanned_total: { count: 140, available: true },
+    relevant: { count: 6, available: true },
+    qualified: { count: 2, available: true },
+    opportunities: { count: 1, available: true },
+    product_blockers: { count: 1, available: true },
+    blocker_list: ["offline mode"],
+  })],
+  [/^GET \/v1\/projects\/[^/]+\/discover\/cards/, () => ({
+    project_id: "prj_smoke",
+    cards: [{
+      id: "sig_c1", channel: "hackernews", community: "askhn",
+      age: new Date(Date.now() - 3600e3).toISOString(),
+      excerpt: "Is there a tool that benchmarks Cursor costs automatically?",
+      link: "https://news.ycombinator.com/item?id=1",
+      problem: "cursor cost opacity", intent: "question", need: "cost benchmark",
+      decision: "recommend", fit: "exact",
+      matched_capabilities: ["cost-tracking"], blocking_limitations: [],
+      rationale: "direct fit — cost benchmark is the core capability",
+      confidence: 0.9, next_step: "review",
+    }, {
+      id: "sig_c2", channel: "reddit", community: "r/selfhosted",
+      age: new Date(Date.now() - 7200e3).toISOString(),
+      excerpt: "Can I run this fully offline with Ollama?",
+      link: "https://reddit.com/r/x/2",
+      problem: "offline requirement", intent: "question",
+      decision: "follow_up", fit: "adjacent",
+      matched_capabilities: [], blocking_limitations: ["offline mode"],
+      rationale: "partial — offline unsupported, do not pitch",
+      confidence: 0.5, next_step: "revisit_when_unblocked",
+    }, {
+      id: "sig_c3", channel: "slack", community: "private-workspace",
+      age: new Date(Date.now() - 400e3).toISOString(),
+      excerpt: "private excerpt that must never render",
+      decision: "help", fit: "adjacent",
+      source_visibility: "private",
+    }],
+  })],
+];
+
 const canned = [
   [/^GET \/v1\/projects\/[^/]+\/learnings$/, {
     learnings: [{ id: "lrn_1", status: "recommend", kind: "demand",
@@ -171,6 +215,7 @@ createServer((req, res) => {
     const loginHit = LOGIN_ROUTES.find(([re]) => re.test(`${req.method} ${req.url}`));
     const obHit = onboarding.find(([re]) => re.test(`${req.method} ${req.url}`));
     const dHit = discovery.find(([re]) => re.test(`${req.method} ${req.url}`));
+    const d2Hit = discoverV2.find(([re]) => re.test(`${req.method} ${req.url}`));
     const hit = canned.find(([re]) => re.test(`${req.method} ${req.url}`));
     res.setHeader("content-type", "application/json");
     if (FORCED && !loginHit) {
@@ -195,6 +240,7 @@ createServer((req, res) => {
       return res.end(JSON.stringify(val));
     }
     res.end(JSON.stringify(obHit ? obHit[1](parsed)
+      : d2Hit ? d2Hit[1]()
       : dHit ? dHit[1]()
       : hit ? hit[1] : {}));
   });

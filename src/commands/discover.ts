@@ -1,97 +1,186 @@
 import { api, BASE } from "../api.js";
-import { isJson, printJson, info, fail, head, say, speak, banner, bold, dim, hi, ok, warn } from "../out.js";
+import { info, head, say, speak, banner, bold, dim, hi, ok, warn, accent } from "../out.js";
 import { needProject } from "./project.js";
 import { runView, type StreamStatus } from "../live/view.js";
 import type { FooterState } from "../live/footer.js";
 import type { StreamEvent } from "../live/sse.js";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
 
-// Discovery: what's already been seen, and — when following — what
-// arrives while you watch. The search runs server-side; closing the
-// terminal never cancels it. Snapshot, cursor, keyboard and footer are
-// the shared SWE-75 machinery — nothing here reimplements them.
+// Discover: qualified demand, shown immediately — history and follow
+// reunited (SWE-76). Counts are server-side aggregates over the period,
+// never the length of the display page; cards carry the full comparison
+// — problem, intent, need, capabilities vs limits, fit, decision and
+// the honest next step. Missing data stays absent, never invented.
 
-type Signal = {
-  id: string; channel: string; external_id: string; title?: string;
-  context?: { title?: string; place?: string };
-  canonical_url?: string; classification?: { class?: string; problem?: string };
-  decision?: string; last_seen_at?: string;
+type Counter = { count: number | null; available: boolean };
+type Summary = {
+  period_days: number; since: string; unit: string;
+  examined: Counter; scanned_total: Counter; relevant: Counter;
+  qualified: Counter; opportunities: Counter; product_blockers: Counter;
+  blocker_list: string[];
+};
+type Card = {
+  id: string; channel: string; community?: string; age?: string;
+  excerpt?: string; link?: string; problem?: string; intent?: string;
+  need?: string; decision?: string; fit?: string;
+  matched_capabilities?: string[]; blocking_limitations?: string[];
+  rationale?: string; confidence?: number; next_step?: string;
+  source_visibility?: string;
 };
 type Run = { id: string; trigger: string; status: string; scanned: number; recorded: number; finished_at?: string };
 
 type State = {
+  summary: Summary | null;
+  cards: Card[];
   runs: Run[];
-  signals: Signal[];
   scanning: boolean;
   engine: Record<string, unknown>;
+  novelties: Set<string>;
 };
 
 const DECISION_MARK: Record<string, string> = {
   recommend: ok("★"), show: hi("◆"), help: ok("●"),
   follow_up: warn("↺"), learn: dim("·"), skip: dim("—"), ask: hi("?"),
 };
+const FIT_LABEL: Record<string, string> = {
+  exact: ok("exact fit"), adjacent: warn("adjacent"), off_topic: dim("off topic"),
+  undecided: dim("undecided"),
+};
+
+// --- novelties since last visit — persisted per project ---------------
+
+function visitsFile(): string {
+  return join(homedir(), ".config", "getuser", "discover-visits.json");
+}
+function lastVisit(pid: string): string | null {
+  try { return (JSON.parse(readFileSync(visitsFile(), "utf8")) as Record<string, string>)[pid] ?? null; }
+  catch { return null; }
+}
+function markVisit(pid: string): void {
+  let all: Record<string, string> = {};
+  try { all = JSON.parse(readFileSync(visitsFile(), "utf8")) as Record<string, string>; } catch { /* first */ }
+  all[pid] = new Date().toISOString();
+  mkdirSync(join(homedir(), ".config", "getuser"), { recursive: true });
+  writeFileSync(visitsFile(), JSON.stringify(all, null, 2));
+}
 
 async function load(pid: string): Promise<State> {
-  const [runs, feed] = await Promise.all([
+  const [summary, cardsRes, runs] = await Promise.all([
+    api(`/v1/projects/${pid}/discover/summary`).catch(() => null) as Promise<Summary | null>,
+    api(`/v1/projects/${pid}/discover/cards?limit=25`).catch(() => ({ cards: [] })) as Promise<{ cards: Card[] }>,
     api(`/v1/projects/${pid}/discovery`) as Promise<{ runs: Run[] }>,
-    api(`/v1/projects/${pid}/signals?limit=25`) as Promise<{ signals: Signal[] }>,
   ]);
+  const since = lastVisit(pid);
+  const novelties = new Set<string>();
+  if (since) {
+    for (const c of cardsRes.cards) {
+      if (c.age && new Date(c.age) > new Date(since)) novelties.add(c.id);
+    }
+  } else {
+    for (const c of cardsRes.cards) novelties.add(c.id);
+  }
+  markVisit(pid);
   const last = runs.runs[0];
   return {
-    runs: runs.runs,
-    signals: feed.signals,
+    summary, cards: cardsRes.cards, runs: runs.runs,
     scanning: !!last && !last.finished_at && last.status !== "failed",
-    engine: {},
+    engine: {}, novelties,
   };
+}
+
+function excerptOf(c: Card): string {
+  // A private source never leaks an excerpt — the card shows the meta,
+  // never the content.
+  if (c.source_visibility && c.source_visibility !== "public_indexed") {
+    return dim("· private source — excerpt withheld");
+  }
+  return c.excerpt ? c.excerpt.slice(0, 90) : "";
+}
+
+function ago(iso?: string): string {
+  if (!iso) return "";
+  const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 3600) return `${Math.max(1, Math.floor(s / 60))}m`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h`;
+  return `${Math.floor(s / 86400)}d`;
+}
+
+function counter(c: Counter | undefined, label: string): string | null {
+  if (!c) return null;
+  if (!c.available) return `${label} ${warn("unavailable")}`;
+  return `${label} ${bold(String(c.count))}`;
+}
+
+function renderCard(c: Card, isNew: boolean): void {
+  const mark = DECISION_MARK[c.decision ?? ""] ?? dim("·");
+  const fit = c.fit ? FIT_LABEL[c.fit] ?? c.fit : "";
+  const fresh = isNew ? hi(" new") : "";
+  const where = [c.channel, c.community].filter(Boolean).join(" · ");
+  say(`${mark} ${bold(excerptOf(c) || "(no excerpt)")}${fresh}`);
+  say(`  ${dim(where)}${c.age ? ` ${dim("·")} ${ago(c.age)}` : ""}  ${fit}`, 4);
+  const lines: string[] = [];
+  if (c.problem) lines.push(`problem: ${c.problem}`);
+  if (c.intent) lines.push(`intent: ${c.intent}`);
+  if (c.need) lines.push(`need: ${c.need}`);
+  if (lines.length) say(`  ${dim(lines.join("  ·  "))}`, 4);
+  const cmp: string[] = [];
+  if (c.matched_capabilities?.length) cmp.push(`matches ${c.matched_capabilities.join(", ")}`);
+  if (c.blocking_limitations?.length) cmp.push(warn(`limited by ${c.blocking_limitations.join(", ")}`));
+  if (cmp.length) say(`  ${cmp.join("  ·  ")}`, 4);
+  if (c.rationale) say(`  ${dim(`why: ${c.rationale}`)}`, 4);
+  const actions: string[] = [];
+  if (c.next_step === "review") actions.push(`${accent("review")} → inbox`);
+  if (c.next_step === "open_inbox") actions.push(`${accent("inbox")} already open`);
+  if (c.next_step === "revisit_when_unblocked") actions.push(dim("revisit when the blocker ships"));
+  if (c.link) actions.push(dim(`open: ${c.link.slice(0, 60)}`));
+  if (actions.length) say(`  ${actions.join("   ")}`, 4);
 }
 
 async function renderBody(state: State): Promise<void> {
   banner("Who's looking for what you built.");
   info("");
-  const last = state.runs[0];
-  if (last) {
-    say(`${dim("last scan:")} ${last.status} — ${last.scanned} read, ${last.recorded} kept ${dim(`(${last.trigger})`)}`);
+  const s = state.summary;
+  if (s) {
+    const parts = [
+      counter(s.examined, "examined"),
+      counter(s.relevant, "relevant"),
+      counter(s.qualified, "qualified"),
+      counter(s.opportunities, "to review"),
+      counter(s.product_blockers, "blockers"),
+    ].filter(Boolean).join(dim("  ·  "));
+    say(`${dim(`last ${s.period_days} days — ${s.unit}s, dedup ${"channel+external_id"}`)}`);
+    say(parts);
+    if (s.scanned_total && !s.scanned_total.available) {
+      say(dim("read volume unavailable — no finished scan in the period; an empty scan is not a market conclusion"));
+    }
     info("");
   }
-  if (!state.signals.length) {
-    await speak("No signals yet — discovery runs between your sessions; check back or keep watching.");
+  if (!state.cards.length) {
+    await speak("No qualified demand yet — discovery runs between your sessions. A silent scan is not a verdict on the market.");
     info("");
     return;
   }
-  head("Recent signals");
-  for (const s of state.signals) {
-    const mark = DECISION_MARK[s.decision ?? ""] ?? dim("·");
-    const cls = s.classification?.class ? ` ${dim(s.classification.class)}` : "";
-    const title = s.context?.title ?? s.title ?? s.external_id;
-    say(`${mark} ${bold(title.slice(0, 72))}${cls} ${dim(`· ${s.channel}`)}`);
+  head("Demand cards", state.novelties.size ? hi(`${state.novelties.size} new since your last visit`) : undefined);
+  for (const c of state.cards) {
+    renderCard(c, state.novelties.has(c.id));
+    info("");
   }
-  info("");
 }
 
 function applyEvent(state: State, ev: StreamEvent): string | null {
-  const engine = ev.engine as string | undefined;
-  void engine;
   switch (ev.type ?? "") {
     case "search.started":
       state.scanning = true;
       return "scan started";
     case "search.finished":
       state.scanning = false;
-      return `scan finished — ${(ev as unknown as { scanned?: number }).scanned ?? "?"} read`;
+      return "scan finished";
     case "channel.progress":
       return ev.source ? `${ev.source} scanned` : null;
-    case "signal.found": {
-      const title = ev.excerpt ?? ev.ref ?? "new signal";
-      const channel = ev.source ?? "?";
-      // Dedupe by stable identity: overlap replays never double a row.
-      if (!state.signals.some((s) => s.external_id === ev.ref || s.canonical_url === ev.ref)) {
-        state.signals.unshift({
-          id: ev.uid, channel, external_id: ev.ref ?? ev.uid,
-          title, decision: ev.decision ?? undefined,
-        });
-        state.signals = state.signals.slice(0, 25);
-      }
-      return `signal: ${title.slice(0, 60)}`;
-    }
+    case "signal.found":
+      return ev.excerpt ? `signal: ${ev.excerpt.slice(0, 60)}` : "signal found";
     case "opportunity.qualified":
       return `opportunity qualified — ${ev.decision ?? "review"}`;
     default:
@@ -108,7 +197,7 @@ function footerFor(state: State, stream: StreamStatus): FooterState {
   if (eng.status === "paused") return { mode: "paused", reason: eng.reason };
   if (eng.status === "quota") return { mode: "quota", resumeAt: eng.next_at };
   if (state.scanning) {
-    return { mode: "working", source: "discovery", stage: "scanning", counter: `${state.signals.length} signals` };
+    return { mode: "working", source: "discovery", stage: "scanning", counter: `${state.cards.length} cards` };
   }
   const last = state.runs[0];
   return {
@@ -127,20 +216,16 @@ export async function discover(argv: string[]): Promise<void> {
     initial: () => load(pid),
     apply: applyEvent,
     render: (state) => { void renderBody(state); },
-    append: (state, ev) => {
-      // Incremental rows for the events that change the visible list —
-      // the rest of the screen stays exactly where it was.
-      if (ev.type === "signal.found") {
-        const title = (ev.excerpt ?? ev.ref ?? "new signal").slice(0, 72);
-        return [`  ${ok("+")} ${bold(title)} ${dim(`· ${ev.source ?? "?"}`)}`];
-      }
+    append: (_state, ev) => {
       if (ev.type === "opportunity.qualified") {
-        return [`  ${warn("★")} ${bold(`opportunity — ${ev.decision ?? "review"}`)} ${dim(`· ${ev.source ?? ""}`)}`];
+        return [`  ${warn("★")} ${bold(`new opportunity — ${ev.decision ?? "review"}`)} ${dim("· just arrived")}`];
       }
-      if (ev.type === "search.finished") return [`  ${dim("— scan finished, watching for the next one")}`];
+      if (ev.type === "signal.found" && ev.excerpt) {
+        return [`  ${ok("+")} ${bold(ev.excerpt.slice(0, 72))} ${dim(`· ${ev.source ?? "?"}`)}`];
+      }
       return null;
     },
-    toJson: (state) => ({ runs: state.runs, signals: state.signals }),
+    toJson: (state) => ({ summary: state.summary, cards: state.cards, runs: state.runs }),
     engineStatus: (state, snap) => { state.engine = snap; if (snap.status === "running") state.scanning = true; },
     footer: footerFor,
   });

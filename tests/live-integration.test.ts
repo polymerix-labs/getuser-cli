@@ -89,7 +89,7 @@ test("--json is one document, finite, machine-clean", async () => {
   const r = run(["discover", "--json"], cwd);
   assert.equal(r.status, 0);
   const doc = JSON.parse(r.stdout);
-  assert.ok(Array.isArray(doc.signals), "the document carries the persisted signals");
+  assert.ok(doc.summary && Array.isArray(doc.cards), "the document carries persisted summary + cards");
   const conns = await streamConnections();
   assert.equal(conns.length, 0);
 });
@@ -147,4 +147,66 @@ test("reconnect after server close resumes with Last-Event-ID and dedupes overla
   const uids = events.map((e) => e.event.uid);
   assert.equal(new Set(uids).size, uids.length,
     `no uid ever surfaces twice across reconnections: ${uids.join(",")}`);
+});
+
+// SWE-76 — qualified demand cards on the real binary.
+
+test("--once renders server aggregates and full cards", async () => {
+  const cwd = projectDir();
+  const r = run(["discover", "--once"], cwd);
+  assert.equal(r.status, 0, `stderr: ${r.stderr.slice(-400)}`);
+  // server-side aggregates — never a page-length count
+  assert.match(r.stderr, /examined\s+23/);
+  assert.match(r.stderr, /to review\s+1/);
+  assert.match(r.stderr, /blockers\s+1/);
+  // the card carries the full comparison
+  assert.match(r.stderr, /benchmarks Cursor costs/);
+  assert.match(r.stderr, /exact fit/);
+  assert.match(r.stderr, /problem: cursor cost opacity/);
+  assert.match(r.stderr, /matches cost-tracking/);
+  // case B: partial fit shows the limit honestly, no lying pitch
+  assert.match(r.stderr, /limited by offline mode/);
+  assert.match(r.stderr, /revisit when the blocker ships/);
+});
+
+test("a private source never leaks its excerpt", async () => {
+  const cwd = projectDir();
+  const r = run(["discover", "--once"], cwd);
+  assert.equal(r.status, 0);
+  assert.ok(!r.stderr.includes("private excerpt that must never render"),
+    "the private excerpt must not appear anywhere");
+  assert.match(r.stderr, /private source/);
+});
+
+test("--json carries summary and cards as one document", async () => {
+  const cwd = projectDir();
+  const r = run(["discover", "--json"], cwd);
+  assert.equal(r.status, 0);
+  const doc = JSON.parse(r.stdout);
+  assert.equal(doc.summary.examined.count, 23);
+  assert.equal(doc.summary.opportunities.count, 1);
+  assert.equal(doc.cards.length, 3);
+  assert.equal(doc.cards[0].fit, "exact");
+  assert.equal(doc.cards[1].blocking_limitations[0], "offline mode");
+});
+
+test("novelties since last visit are marked, second visit drops the mark", async () => {
+  // Isolated HOME: the very first visit ever marks everything as new.
+  const freshHome = mkdtempSync(join(tmpdir(), "gu-novhome-"));
+  mkdirSync(join(freshHome, ".config", "getuser"), { recursive: true });
+  writeFileSync(join(freshHome, ".config", "getuser", "credentials.json"),
+    JSON.stringify({ access_token: "test" }));
+  const cwd = projectDir();
+  const bin = entry.endsWith(".js") ? process.execPath : tsx;
+  const opts = {
+    encoding: "utf8" as const, timeout: 12000, cwd,
+    env: { ...process.env, HOME: freshHome, GETUSER_API: base, NO_COLOR: "1" },
+  };
+  const first = spawnSync(bin, [entry, "discover", "--once"], opts);
+  assert.equal(first.status, 0);
+  assert.match(first.stderr, /new since your last visit/);
+  const second = spawnSync(bin, [entry, "discover", "--once"], opts);
+  assert.equal(second.status, 0);
+  const lines = second.stderr.split("\n").filter((l) => l.includes("new since"));
+  assert.equal(lines.length, 0, "no novelty banner when nothing changed");
 });
