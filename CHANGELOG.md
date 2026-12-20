@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.14.1...getuser-cli-v0.15.0) (2026-12-20)
+
+
+### Features
+
+* **cli:** enforce the public command contract ([#62](https://github.com/polymerix-labs/getuser-cli/issues/62)) ([69cea92](https://github.com/polymerix-labs/getuser-cli/commit/69cea9281c5e3639dbd26331f31707d536936ad9))
+
 ## [0.14.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.14.0...getuser-cli-v0.14.1) (2026-12-20)
 
 
