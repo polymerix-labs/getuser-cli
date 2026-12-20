@@ -4,6 +4,21 @@
 import { createServer } from "node:http";
 
 const PID = "prj_smoke";
+// STUB_STATUS=401 makes every API call unauthorized (expired-session test).
+const FORCED = process.env.STUB_STATUS ? Number(process.env.STUB_STATUS) : 0;
+// Device-login simulation: two pending answers then the token.
+let exchanges = 0;
+const LOGIN_ROUTES = [
+  [/^POST \/v1\/sessions\/device$/, () => ({
+    device_code: "dc_test", user_code: "UC-TEST",
+    verification_uri: "http://localhost/verify", interval: 0, expires_in: 30 })],
+  [/^POST \/v1\/sessions\/exchange$/, () => {
+    exchanges += 1;
+    return exchanges < 3
+      ? { __status: 400, code: "authorization_pending" }
+      : { access_token: "tok_new" };
+  }],
+];
 
 const canned = [
   [/^GET \/v1\/projects\/[^/]+\/learnings$/, {
@@ -37,8 +52,20 @@ createServer((req, res) => {
     }
     requests.push({ method: req.method, url: req.url,
       body: raw ? JSON.parse(raw) : null });
+    const loginHit = LOGIN_ROUTES.find(([re]) => re.test(`${req.method} ${req.url}`));
     const hit = canned.find(([re]) => re.test(`${req.method} ${req.url}`));
     res.setHeader("content-type", "application/json");
+    if (FORCED && !loginHit) {
+      res.statusCode = FORCED;
+      return res.end(JSON.stringify({ code: "unauthorized" }));
+    }
+    if (loginHit) {
+      const val = loginHit[1]();
+      const status = val.__status ?? 200;
+      delete val.__status;
+      res.statusCode = status;
+      return res.end(JSON.stringify(val));
+    }
     res.end(JSON.stringify(hit ? hit[1] : {}));
   });
 }).listen(0, "127.0.0.1", function () {

@@ -51,6 +51,8 @@ export type Run = {
 // Small helpers shared across commands.
 
 export const openUrl = (url: string): void => {
+  // GETUSER_NO_BROWSER keeps CI and tests from popping a browser open.
+  if (process.env.GETUSER_NO_BROWSER) return;
   try { execSync(`open "${url}"`, { stdio: "ignore" }); } catch { /* the URL is printed anyway */ }
 };
 
