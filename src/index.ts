@@ -30,6 +30,7 @@ const table: Record<string, (a: string[]) => Promise<void> | void> = {
   tasks: cmd.tasks,
   progress: cmd.progress,
   notifications: cmd.notifications,
+  placements: cmd.placements,
   share: cmd.share,
   evidence: cmd.evidence,
   pause: cmd.pause,
