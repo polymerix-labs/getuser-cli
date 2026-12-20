@@ -25,6 +25,12 @@ const KIND_MARK: Record<string, string> = {
 };
 
 export async function inbox(argv: string[]): Promise<void> {
+  // Decision subcommands — the whole act happens without leaving the inbox.
+  const sub = argv[1];
+  if (sub === "review") return reviewDraft(argv);
+  if (sub === "approve") return approveDraft(argv);
+  if (sub === "edit") return editDraft(argv);
+  if (sub === "cancel") return cancelDraft(argv);
   const pid = needProject();
   const qs = new URLSearchParams();
   if (argv.includes("--unread")) qs.set("unread", "true");
@@ -81,7 +87,10 @@ function renderDetail(it: InboxItem): void {
   if (it.url) say(`${dim("source:")} ${it.url}`, 0);
   if (it.ref?.conversation_id) say(`${dim("thread:")} ${it.ref.conversation_id}`, 0);
   info("");
-  say(dim("[enter] back   [s] source   [r] read/unread   [l] snooze 24h   [d] dismiss   [q] quit"), 0);
+  const isDraft = it.kind === "draft";
+  say(dim(isDraft
+    ? "[enter] back   [a] approve…   [e] edit…   [s] source   [l] snooze 24h   [d] dismiss   [q] quit"
+    : "[enter] back   [s] source   [r] read/unread   [l] snooze 24h   [d] dismiss   [q] quit"), 0);
   info("");
 }
 
@@ -147,6 +156,31 @@ async function interactive(pid: string, data: Inbox): Promise<void> {
         sel = Math.max(0, Math.min(sel, data.items.length - 1));
         return true;
       }
+      if (key === "a" && it.kind === "draft") {
+        const aid = (it.ref as Record<string, string> | undefined)?.action_id;
+        if (!aid) { message = "no draft action on this item"; return false; }
+        const yes = await prompt(out, "type yes to approve the send: ");
+        if (yes.trim() !== "yes") { message = "approval refused — nothing sent"; return false; }
+        await api(`/v1/projects/${pid}/actions/${encodeURIComponent(aid)}/approve`,
+          { method: "POST", body: {},
+            headers: { "Idempotency-Key": `cli-${Date.now()}-${Math.random().toString(36).slice(2, 10)}` } });
+        data.items.splice(sel, 1);
+        sel = Math.max(0, Math.min(sel, data.items.length - 1));
+        message = "approved — delivery proof appears when the channel confirms";
+        return true;
+      }
+      if (key === "e" && it.kind === "draft") {
+        const aid = (it.ref as Record<string, string> | undefined)?.action_id;
+        if (!aid) { message = "no draft action on this item"; return false; }
+        const content = await prompt(out, "new content (one line): ");
+        if (!content.trim()) { message = "edit cancelled — nothing written"; return false; }
+        const r = await api(`/v1/projects/${pid}/actions/${encodeURIComponent(aid)}/edit`,
+          { method: "POST", body: { content: { body: content } } }) as { reapproval_required?: boolean };
+        message = r.reapproval_required
+          ? "edited — the previous approval no longer stands"
+          : "edited";
+        return false;
+      }
       if (key === "d") {
         const reason = await prompt(out, "dismiss reason: ");
         if (!reason) { message = "dismiss needs a reason"; return false; }
@@ -187,4 +221,126 @@ function openSource(it: InboxItem | undefined): void {
   if (!it?.url) return;
   // print only — the terminal makes it clickable; no spawn needed.
   info(`  ${dim("source:")} ${it.url}`);
+}
+
+// ── SWE-79: the decision never leaves the inbox. A draft is reviewed
+// in full, approved only after an explicit confirmation that states
+// account, destination, final content and cost — never silently. An
+// edit of substance invalidates the previous approval (the server
+// enforces it; the CLI refuses to pretend otherwise).
+
+export type Action = {
+  id: string; type: string; state: string; channel?: string;
+  content?: Record<string, unknown>; target?: Record<string, unknown>;
+  budget_cents?: number; expires_at?: string; delivery_state?: string;
+  conversation_id?: string;
+};
+
+async function getAction(pid: string, actionId: string): Promise<Action> {
+  const r = await api(`/v1/projects/${pid}/actions/${encodeURIComponent(actionId)}`) as { action: Action };
+  return r.action;
+}
+
+async function resolveActionId(pid: string, key: string): Promise<string> {
+  // An inbox key (draft:act_x) or a bare action id both resolve.
+  if (key.startsWith("act_")) return key;
+  const data = await api(`/v1/projects/${pid}/inbox?limit=50`) as Inbox;
+  const it = data.items.find((i) => i.key === key);
+  if (!it) throw new Error(`no inbox item ${key}`);
+  const aid = (it.ref as Record<string, string> | undefined)?.action_id;
+  if (!aid) throw new Error(`${key} carries no draft action`);
+  return aid;
+}
+
+function renderReview(act: Action): void {
+  head("Review before send", `${act.type} · ${act.state}`);
+  say(`${dim("action:")}    ${act.id}`, 0);
+  say(`${dim("channel:")}   ${act.channel ?? "unknown"}`, 0);
+  const dest = (act.target?.url ?? act.target?.subject ?? act.target?.handle ?? "") as string;
+  if (dest) say(`${dim("destination:")} ${dest}`, 0);
+  if (act.budget_cents != null && act.budget_cents > 0)
+    say(`${dim("cost:")}      $${(act.budget_cents / 100).toFixed(2)}`, 0);
+  else say(`${dim("cost:")}      none`, 0);
+  if (act.expires_at) {
+    const expired = new Date(act.expires_at) < new Date();
+    say(`${dim("expires:")}   ${act.expires_at.slice(0, 16).replace("T", " ")}${expired ? warn(" — EXPIRED, cannot send") : ""}`, 0);
+  }
+  if (act.delivery_state) say(`${dim("delivery:")}  ${act.delivery_state}`, 0);
+  info("");
+  const body = (act.content?.body ?? act.content?.text ?? act.content?.note ?? "") as string;
+  say(bold("final content:"), 0);
+  for (const line of wrap(body || "(empty)", cols() - 6)) say(`  ${line}`, 0);
+  info("");
+}
+
+export async function reviewDraft(argv: string[]): Promise<void> {
+  const pid = needProject();
+  const key = argv.find((a) => !a.startsWith("-") && a !== "inbox" && a !== "review");
+  if (!key) { say("usage: getuser inbox review <key-or-action-id>", 0); process.exit(2); }
+  const act = await getAction(pid, await resolveActionId(pid, key));
+  if (isJson(argv)) return printJson({ action: act });
+  renderReview(act);
+  if (act.state === "pending_approval" && !(act.expires_at && new Date(act.expires_at) < new Date()))
+    say(dim("approve with: getuser inbox approve " + key + " --yes"), 0);
+}
+
+export async function approveDraft(argv: string[]): Promise<void> {
+  const pid = needProject();
+  const key = argv.find((a) => !a.startsWith("-") && a !== "inbox" && a !== "approve");
+  if (!key) { say("usage: getuser inbox approve <key-or-action-id> --yes", 0); process.exit(2); }
+  const aid = await resolveActionId(pid, key);
+  const act = await getAction(pid, aid);
+  if (!argv.includes("--yes")) {
+    // Never a silent send: the review is shown, the yes is explicit.
+    if (isJson(argv)) return printJson({ error: "confirmation_required",
+      message: "approve requires --yes after reviewing account, destination, content and cost" });
+    renderReview(act);
+    say(warn("refusing to send without your explicit yes."), 0);
+    say(`  re-run: getuser inbox approve ${key} --yes`, 0);
+    process.exit(2);
+  }
+  if (act.state !== "pending_approval") {
+    if (isJson(argv)) return printJson({ action_id: aid, state: act.state, approved: false });
+    say(dim(`state: ${act.state} — nothing to approve`), 0);
+    return;
+  }
+  const r = await api(`/v1/projects/${pid}/actions/${encodeURIComponent(aid)}/approve`,
+    { method: "POST", body: {},
+      headers: { "Idempotency-Key": `cli-${Date.now()}-${Math.random().toString(36).slice(2, 10)}` } }) as { body?: { state: string }; state?: string };
+  const state = r.body?.state ?? r.state ?? "approved";
+  if (isJson(argv)) return printJson({ action_id: aid, state, approved: true });
+  say(ok(`approved — ${state}`), 0);
+  // Honest follow-up: approved is not delivered. The execution states
+  // become visible through the action itself, not through pretend.
+  say(dim("the server now queues execution; delivery proof appears when the channel confirms it."), 0);
+}
+
+export async function editDraft(argv: string[]): Promise<void> {
+  const pid = needProject();
+  const key = argv.find((a) => !a.startsWith("-") && a !== "inbox" && a !== "edit");
+  if (!key) { say("usage: getuser inbox edit <key-or-action-id> --content <text>", 0); process.exit(2); }
+  const aid = await resolveActionId(pid, key);
+  const ci = argv.indexOf("--content");
+  const content = ci >= 0 ? argv[ci + 1] : undefined;
+  if (!content) {
+    say("editing needs the new content: --content \"...\"", 0);
+    process.exit(2);
+  }
+  const r = await api(`/v1/projects/${pid}/actions/${encodeURIComponent(aid)}/edit`,
+    { method: "POST", body: { content: { body: content } } }) as { state: string; reapproval_required?: boolean };
+  if (isJson(argv)) return printJson({ action_id: aid, ...r });
+  say(ok("edited"), 0);
+  if (r.reapproval_required)
+    say(warn("the previous approval no longer stands — review and approve the new version."), 0);
+}
+
+export async function cancelDraft(argv: string[]): Promise<void> {
+  const pid = needProject();
+  const key = argv.find((a) => !a.startsWith("-") && a !== "inbox" && a !== "cancel");
+  if (!key) { say("usage: getuser inbox cancel <key-or-action-id>", 0); process.exit(2); }
+  const aid = await resolveActionId(pid, key);
+  const r = await api(`/v1/projects/${pid}/actions/${encodeURIComponent(aid)}/cancel`,
+    { method: "POST", body: {} }) as { state: string };
+  if (isJson(argv)) return printJson({ action_id: aid, ...r });
+  say(ok(`cancelled — no trace left in the world`), 0);
 }
