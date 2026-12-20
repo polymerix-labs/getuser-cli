@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFileSync } from "node:fs";
 import { ApiError, BASE } from "./api.js";
 import { info } from "./out.js";
 import * as cmd from "./commands.js";
@@ -43,7 +44,8 @@ const table: Record<string, (a: string[]) => Promise<void> | void> = {
 if (name === "--help" || name === "-h" || name === "help") {
   cmd.help();
 } else if (name === "--version" || name === "-v") {
-  console.log("getuser 0.2.0");
+  const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  console.log(`getuser ${version}`);
 } else if (!name || table[name]) {
   try {
     await (name ? table[name](argv) : cmd.guide(argv));
