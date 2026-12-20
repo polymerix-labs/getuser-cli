@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.7.0...getuser-cli-v0.8.0) (2026-12-20)
+
+
+### Features
+
+* getuser share — public progress links, badges, toggles (SWE-58) ([#23](https://github.com/polymerix-labs/getuser-cli/issues/23)) ([11b75e0](https://github.com/polymerix-labs/getuser-cli/commit/11b75e0e777212f46d52e92a4a0841ad1d6ddbb6))
+
 ## [0.7.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.6.0...getuser-cli-v0.7.0) (2026-12-20)
 
 
