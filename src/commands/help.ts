@@ -13,11 +13,10 @@ export function help(): void {
   head("Ship");
   next([
     ["getuser release <version>", "tell me you shipped — I study the product"],
-    ["getuser plan", "your distribution plan: where, what, week by week"],
-    ["getuser threads", "people asking for what you built, replies drafted"],
-    ["getuser launch [plan]", "approve and publish what is ready"],
+    ["getuser threads", "replies drafted, each waiting for your yes"],
+    ["getuser threads --approve <id>", "approve one intervention"],
     ["getuser live [--watch]", "what is out there right now"],
-    ["getuser report [--run id]", "what each launch brought"],
+    ["getuser report [--run id]", "what each intervention brought"],
   ]);
   head("Listen");
   next([
@@ -39,6 +38,11 @@ export function help(): void {
     ["getuser pause | resume", "stop or restart everything  [--run id]"],
     ["getuser validate", "check getuser.yaml"],
     ["getuser login | logout", "session"],
+  ]);
+  head("Legacy", "deprecation window — continuous projects use inbox + threads");
+  next([
+    ["getuser plan", "(deprecated) request a distribution plan"],
+    ["getuser launch [plan]", "(deprecated) approve and publish a plan"],
   ]);
   info("");
   note(`Use --json on supported commands · GETUSER_API to target another server (now ${BASE})`);

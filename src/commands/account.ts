@@ -21,7 +21,7 @@ export async function credits(argv: string[]): Promise<void> {
   if (isJson(argv)) return printJson(wallet);
   banner("Your wallet — the most I can ever spend.");
   info("");
-  kv([["Available", bold(eur(wallet.available_cents))], ["Reserved", `${eur(wallet.reserved_cents)} ${dim("held for running launches, released if they fail")}`]]);
+  kv([["Available", bold(eur(wallet.available_cents))], ["Reserved", `${eur(wallet.reserved_cents)} ${dim("held for running interventions, released if they fail")}`]]);
   info("");
   note(wallet.available_cents ? "Paid channels are also capped by distribution.budget.monthly in getuser.yaml."
     : "Empty: I use free channels only. getuser credits add 20 opens paid reach.");
@@ -35,12 +35,12 @@ export async function pause(argv: string[]): Promise<void> {
     ? await api(`/v1/runs/${runId}/pause`, { method: "POST", body: {} })
     : await api(`/v1/projects/${pid}/pause`, { method: "POST", body: {} });
   if (isJson(argv)) return printJson(res);
-  info(`  ${ok("✓")} Pausing ${runId ?? "the whole project"} — I plan nothing new until getuser resume.`);
+  info(`  ${ok("✓")} Pausing ${runId ?? "the whole project"} — I draft nothing new until getuser resume.`);
 }
 
 export async function resume(argv: string[]): Promise<void> {
   const pid = needProject();
   const res = await api(`/v1/projects/${pid}/resume`, { method: "POST", body: {} });
   if (isJson(argv)) return printJson(res);
-  info(`  ${ok("✓")} Resumed — I'm allowed to plan again.`);
+  info(`  ${ok("✓")} Resumed — I'm allowed to work again.`);
 }
