@@ -41,9 +41,5 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci && npm run build
-      - name: packed tarball installs and runs
-        run: |
-          npm pack --silent
-          TGZ=$(ls getuser-cli-*.tgz | head -1)
-          cd "$(mktemp -d)" && npm init -y >/dev/null && npm install "$OLDPWD/$TGZ" >/dev/null
-          ./node_modules/.bin/getuser --version
+      # SWE-68: pack → install → routing suite on the installed artifact.
+      - run: npm run smoke:pack

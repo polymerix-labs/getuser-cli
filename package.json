@@ -18,7 +18,8 @@
     "build": "tsc -p tsconfig.json",
     "test": "node --import tsx --test tests/*.test.ts",
     "dev": "tsx src/index.ts",
-    "prepare": "node scripts/prepare.mjs"
+    "prepare": "node scripts/prepare.mjs",
+    "smoke:pack": "node scripts/pack-smoke.mjs"
   },
   "engines": {
     "node": ">=20"

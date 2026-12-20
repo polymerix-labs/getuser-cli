@@ -34,6 +34,9 @@ jobs:
           PKG=$(node -p "require('./package.json').version")
           [ "$TAG" = "$PKG" ] || { echo "tag v$TAG != package.json $PKG"; exit 1; }
       - run: npm ci && npm run build && npm test
+      # SWE-68: the packed artifact must pass the routing suite before
+      # a GitHub release is created or anything reaches npm.
+      - run: npm run smoke:pack
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
