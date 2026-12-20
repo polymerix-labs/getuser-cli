@@ -81,7 +81,7 @@ jobs:
       - name: Publish via npm trusted publishing
         run: |
           FILE=$(node -p "JSON.parse(require('fs').readFileSync('pack-artifact/artifact.json')).file")
-          npm publish "pack-artifact/$FILE" --access public --provenance --registry=https://registry.npmjs.org
+          npm publish "./pack-artifact/$FILE" --access public --provenance --registry=https://registry.npmjs.org
       # Registry diffusion check — documented proof of what actually
       # reached npm: version, dist shasum and provenance attestation.
       - name: Verify registry diffusion
