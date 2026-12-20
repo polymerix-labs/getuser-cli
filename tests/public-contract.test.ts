@@ -63,12 +63,12 @@ async function seen(): Promise<Seen[]> {
   throw lastError;
 }
 
-function run(args: string[], cwd: string, homeDir = home) {
+function run(args: string[], cwd: string, homeDir = home, answers = "") {
   const bin = entry.endsWith(".js") ? process.execPath : tsx;
   return spawnSync(bin, [entry, ...args], {
     encoding: "utf8", timeout: 15000, cwd,
     env: { ...process.env, HOME: homeDir, GETUSER_API: base,
-      GETUSER_NO_BROWSER: "1", GETUSER_ANSWERS: "", NO_COLOR: "1" },
+      GETUSER_NO_BROWSER: "1", GETUSER_ANSWERS: answers, NO_COLOR: "1" },
   });
 }
 
@@ -183,6 +183,20 @@ test("legacy init points a folder without identity at the bare --url flow, never
   assert.doesNotMatch(r.stderr, /getuser init\b/,
     `transitional init must not keep recommending itself — stderr: ${r.stderr.slice(0, 500)}`);
   assert.match(r.stderr, /getuser --url <repo or site>|getuser --url/);
+});
+
+test("onboarding edit never routes correction to the unavailable CLI command", async () => {
+  await seen();
+  setControl({
+    flow: { step: "profile_ready", done: false,
+      context: { project_id: PID }, console_url: "http://console.test" },
+  });
+  const r = run([], projectDir(), home, "e");
+  assert.equal(r.status, 0, r.stderr.slice(-500));
+  assert.doesNotMatch(r.stderr, /Correct it with `getuser product`/,
+    `the edit branch must not promise unavailable CLI correction — stderr: ${r.stderr.slice(-600)}`);
+  assert.match(r.stderr, /console/);
+  assert.match(r.stderr, /CLI correction is[\s\S]*temporarily unavailable|correction is[\s\S]*temporarily unavailable/i);
 });
 
 test("product never recommends the temporarily unavailable correction command", async () => {
@@ -396,5 +410,8 @@ test("README and the documentation index teach only the public surface as primar
       `${file} must not send readers to retired commands`);
     assert.doesNotMatch(doc, /README\.md#walkthrough/,
       `${file} must not link to the retired walkthrough anchor`);
+    if (doc.includes("## Connect · Key or connection fields"))
+      assert.match(doc, /not available in this version|temporarily unavailable/,
+        `${file} must not pretend key-based console connection exists yet`);
   }
 });

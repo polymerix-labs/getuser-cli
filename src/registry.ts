@@ -82,7 +82,7 @@ export const registry: Record<string, Command> = {
   evidence: { run: cmd.evidence,
     note: "Evidence is attached to `getuser product` and inbox items." },
   connect: { run: cmd.connect,
-    note: "Channels are connected in the console — `getuser` can open it." },
+    note: "Channels are connected in the console." },
   connections: { run: cmd.connections,
     note: "Channel state lives in the console." },
   credits: { run: cmd.credits,
