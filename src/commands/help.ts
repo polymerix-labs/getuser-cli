@@ -23,6 +23,7 @@ export function help(): void {
     ["getuser today", "your daily distribution habit — bounded, justified"],
     ["getuser tasks", "the whole board; tasks new/start/done/dismiss"],
     ["getuser progress", "the contribution calendar + explained score"],
+    ["getuser notifications", "daily/weekly digest — configure or read the latest"],
     ["getuser inbox", "what deserves your attention — keyboard driven"],
     ["getuser discover [--live]", "who's looking for what you built"],
     ["getuser product", "the living profile of what you shipped"],
