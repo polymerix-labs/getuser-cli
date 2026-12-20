@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.8.0...getuser-cli-v0.9.0) (2026-12-20)
+
+
+### Features
+
+* **placements:** quote/approve/cancel/track command ([#25](https://github.com/polymerix-labs/getuser-cli/issues/25)) ([707a429](https://github.com/polymerix-labs/getuser-cli/commit/707a4294e5b0b8c91c02a7c50be85ba3b22b2023))
+
 ## [0.8.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.7.0...getuser-cli-v0.8.0) (2026-12-20)
 
 
