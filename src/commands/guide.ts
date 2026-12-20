@@ -25,10 +25,15 @@ export async function guide(argv: string[]): Promise<void> {
   if (flow && !flow.done) return runFlow(flow, argv);
   let pid = existsSync(FILE) ? projectId() : null;
   if (!pid && flow?.context.project_id) {
+    // SWE-92 — a finished flow proves a project exists, not that this
+    // folder IS that project. Never write the link without an explicit yes.
+    const { confirmRelink } = await import("./onboard.js");
+    const candidate = String(flow.context.project_id);
+    if (!(await confirmRelink(candidate))) return;
     const { writeRaw } = await import("../yaml.js");
     const { yamlFile } = await import("./project.js");
-    writeRaw(yamlFile(String(flow.context.project_id), ""));
-    pid = String(flow.context.project_id);
+    writeRaw(yamlFile(candidate, ""));
+    pid = candidate;
     info(`  ${dim(`linked ${FILE} to ${pid}`)}\n`);
   }
   if (!pid) {

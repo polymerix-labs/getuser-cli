@@ -27,6 +27,10 @@ let dir: string;
 const env: Record<string, string | undefined> = {};
 
 beforeEach(async () => {
+  // SWE-92 — isolate HOME before ANY credential write. The developer's real
+  // ~/.config/getuser must never be touched by this suite.
+  const home = mkdtempSync(join(tmpdir(), "gu-obhome-"));
+  setEnv("HOME", home);
   const { writeToken } = await import("../src/creds.js");
   writeToken("tok_test");
   dir = mkdtempSync(join(tmpdir(), "gu-ob-"));

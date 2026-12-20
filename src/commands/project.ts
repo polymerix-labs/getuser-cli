@@ -15,8 +15,16 @@ const STACKS: [string, string][] = [
 
 export function gitRemote(): string | undefined {
   try {
-    return execSync("git remote get-url origin", { stdio: ["pipe", "pipe", "pipe"] }).toString().trim()
+    const raw = execSync("git remote get-url origin", { stdio: ["pipe", "pipe", "pipe"] }).toString().trim()
       .replace(/^git@github\.com:/, "https://github.com/").replace(/\.git$/, "");
+    // Never carry embedded credentials — a private remote like
+    // https://user:token@host/repo must not leak into display or API (SWE-92).
+    try {
+      const u = new URL(raw);
+      u.username = "";
+      u.password = "";
+      return u.toString().replace(/\/$/, "");
+    } catch { return raw; }
   } catch { return undefined; }
 }
 
@@ -39,10 +47,13 @@ export function detectProject(): {
 }
 
 // getuser.yaml is the source of truth: push it before the agent decides anything.
-export async function syncConfig(pid: string): Promise<void> {
+export async function syncConfig(pid: string, repository?: string): Promise<void> {
   const { sdk: _sdk, ...config } = readConfig() ?? {};
+  // `repository` is the URL the user actually consented to. Falling back to
+  // the git remote is only acceptable for explicit legacy commands — never
+  // retransmit a remote the user declined during onboarding (SWE-92).
   await api(`/v1/projects/${pid}/config`, {
-    method: "POST", body: { config, repository: gitRemote() },
+    method: "POST", body: { config, repository: repository ?? gitRemote() },
   });
 }
 
