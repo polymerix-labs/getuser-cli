@@ -40,7 +40,7 @@ export async function guide(argv: string[]): Promise<void> {
     banner();
     info("");
     await speak("This folder isn't linked to a project — and there's nothing to resume.");
-    next([["getuser init", "link this folder to a project"]]);
+    next([["getuser --url <repo-or-site>", "link this folder to a project"]]);
     info("");
     return;
   }
@@ -84,6 +84,8 @@ export async function guide(argv: string[]): Promise<void> {
     note("I can't see your users yet, so I can't tell which place works — getuser sdk.");
   }
   info("");
-  next(steps);
+  // One suggestion per destination — the brief is a finite day, not a
+  // menu that repeats itself (SWE-91).
+  next(steps.filter((s2, i) => steps.findIndex((o) => o[0] === s2[0]) === i));
   info("");
 }

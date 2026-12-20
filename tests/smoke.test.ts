@@ -32,7 +32,7 @@ test("--help lists the public contract, nothing retired", () => {
     assert.match(r.stderr + r.stdout, new RegExp(`getuser ${cmd}\\b`));
   }
   for (const retired of ["init", "onboard", "login", "release", "plan", "launch", "threads", "today", "tasks", "live", "report", "users", "insights", "instrument", "evidence", "connect", "connections", "credits", "network", "portfolio", "placements"]) {
-    assert.doesNotMatch(r.stdout, new RegExp(`getuser ${retired}\\b`));
+    assert.doesNotMatch(r.stderr + r.stdout, new RegExp(`getuser ${retired}\\b`));
   }
 });
 

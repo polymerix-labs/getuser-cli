@@ -14,7 +14,10 @@ if (name === "--help" || name === "-h" || name === "help") {
 } else if (name === "--version" || name === "-v") {
   const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   console.log(`getuser ${version}`);
-} else if (!name || spec) {
+} else if (!name || spec || name.startsWith("-")) {
+  // Flags without a command belong to the bare experience itself:
+  // `getuser --json`, `getuser --url …` reach onboarding/the brief,
+  // never the unknown-command error (SWE-91).
   try {
     // Handlers always receive argv without the command name — one
     // convention for every command (SWE-65/70).
