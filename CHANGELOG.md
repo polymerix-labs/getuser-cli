@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.12.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.11.0...getuser-cli-v0.12.0) (2026-12-20)
+
+
+### Features
+
+* **cli:** consent, recovery and continuity guards in onboarding ([#38](https://github.com/polymerix-labs/getuser-cli/issues/38)) ([42f2c48](https://github.com/polymerix-labs/getuser-cli/commit/42f2c480292e7107a075f150c578d21242dffc50))
+* **config:** compare-before-push with honest conflict detection (SWE-72) ([#44](https://github.com/polymerix-labs/getuser-cli/issues/44)) ([b5ecd02](https://github.com/polymerix-labs/getuser-cli/commit/b5ecd029cd44f8f667f5c5de5e3c005ca5e8cfe7))
+
+
+### Bug Fixes
+
+* **ci:** publish exactly the tested artifact, gate bites on sabotage (SWE-90) ([#43](https://github.com/polymerix-labs/getuser-cli/issues/43)) ([0d75d80](https://github.com/polymerix-labs/getuser-cli/commit/0d75d803b989ffbf525e3170ba5f0488463c15ab))
+* **cli:** align help, bare flags and suggestions with the public contract (SWE-91) ([#41](https://github.com/polymerix-labs/getuser-cli/issues/41)) ([19567e4](https://github.com/polymerix-labs/getuser-cli/commit/19567e4964dcf78b7652fb0da42f9dbd64337a0c))
+* **cli:** project identity, resume and config safety in onboarding (SWE-92) ([#40](https://github.com/polymerix-labs/getuser-cli/issues/40)) ([3f03766](https://github.com/polymerix-labs/getuser-cli/commit/3f037668febf5d6c1c225746aebb8195ea0a173b))
+* **cli:** reads never mutate, option values never become verbs (SWE-89) ([#42](https://github.com/polymerix-labs/getuser-cli/issues/42)) ([c997e44](https://github.com/polymerix-labs/getuser-cli/commit/c997e44209c551f15b1df1f6970dcca92a040997))
+
 ## [0.11.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.10.1...getuser-cli-v0.11.0) (2026-12-20)
 
 
