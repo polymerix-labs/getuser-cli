@@ -13,16 +13,29 @@ type Inbox = { items: { kind: string; title: string; read?: boolean }[]; count: 
 type Actions = { actions: { id: string; type: string; channel: string }[] };
 
 export async function guide(argv: string[]): Promise<void> {
-  const pid = existsSync(FILE) ? projectId() : null;
-  if (!readToken() || !pid) {
+  // SWE-53 — `getuser` is the single entrypoint: no token → onboarding,
+  // unfinished flow → resume at the server's step, done but unlinked
+  // folder → re-link and continue to the daily view.
+  if (!readToken()) {
+    const { onboard } = await import("./onboard.js");
+    return onboard(argv);
+  }
+  const { getFlow, runFlow } = await import("./onboard.js");
+  const flow = await getFlow();
+  if (flow && !flow.done) return runFlow(flow, argv);
+  let pid = existsSync(FILE) ? projectId() : null;
+  if (!pid && flow?.context.project_id) {
+    const { writeRaw } = await import("../yaml.js");
+    const { yamlFile } = await import("./project.js");
+    writeRaw(yamlFile(String(flow.context.project_id), ""));
+    pid = String(flow.context.project_id);
+    info(`  ${dim(`linked ${FILE} to ${pid}`)}\n`);
+  }
+  if (!pid) {
     banner();
     info("");
-    await speak(
-      "Find your first users without leaving your terminal. Start in your project "
-      + "to see who might need it, where they're asking for help, and what to do next.",
-    );
-    info("");
-    next([["getuser init", pid ? "sign in and continue" : "run it inside your project — about 30 seconds"]]);
+    await speak("This folder isn't linked to a project — and there's nothing to resume.");
+    next([["getuser init", "link this folder to a project"]]);
     info("");
     return;
   }

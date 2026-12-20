@@ -7,8 +7,8 @@ export function help(): void {
   banner();
   head("Start");
   next([
-    ["getuser", "where things stand and what to do next"],
-    ["getuser init", "set up this project (once)"],
+    ["getuser", "the entrypoint — first run sets up, later runs brief you"],
+    ["getuser init", "re-link this folder to a project"],
   ]);
   head("Ship");
   next([
