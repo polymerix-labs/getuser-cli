@@ -141,9 +141,10 @@ export async function insights(argv: string[]): Promise<void> {
   };
   type State = { data: LearningsResponse; attribution: Attribution; engine: Record<string, unknown> };
 
+  const hist = argv.includes("--history") ? "?history=true" : "";
   const load = async (): Promise<State> => {
     const [data, attribution] = await Promise.all([
-      api(`/v1/projects/${pid}/learnings`) as Promise<LearningsResponse>,
+      api(`/v1/projects/${pid}/learnings${hist}`) as Promise<LearningsResponse>,
       api(`/v1/projects/${pid}/attribution`) as Promise<Attribution>,
     ]);
     return { data, attribution, engine: {} };
@@ -192,10 +193,45 @@ async function mergeLearn(state: { data: LearningsResponse }): Promise<void> {
   finally { mergingLearn = false; }
 }
 
-function renderLearn(data: LearningsResponse, attribution: unknown): void {
-  void attribution;
-  banner("What the market taught me.");
+type Funnel = { sessions: number; trial: number; activation: number;
+                purchase: number; retained: number };
+type AttributionView = {
+  state: string; window_days?: number;
+  sources?: Record<string, Funnel>;
+};
+
+function renderAttribution(attr: AttributionView): void {
+  head("What produced real usage",
+       attr.window_days ? `last ${attr.window_days} days` : "");
+  if (attr.state !== "measured" || !attr.sources) {
+    // honest unknown — never a fake zero table
+    note("Unknown — nothing instrumented yet. `getuser sdk` starts measuring;", 4);
+    note("market learnings below stay valid without it.", 4);
+    info("");
+    return;
+  }
+  const rows = Object.entries(attr.sources);
+  if (!rows.length) { note("No attributed session in the window yet.", 4); info(""); return; }
+  say(`  ${dim("source".padEnd(16))}${dim("sessions".padStart(9))}${dim("trial".padStart(7))}${dim("active".padStart(8))}${dim("paying".padStart(8))}`, 0);
+  // totals are computed independently — never trust one row to sum itself
+  const tot = { sessions: 0, trial: 0, activation: 0, purchase: 0 };
+  for (const [src, f] of rows) {
+    tot.sessions += f.sessions; tot.trial += f.trial;
+    tot.activation += f.activation; tot.purchase += f.purchase;
+    say(`  ${src.padEnd(16)}${String(f.sessions).padStart(9)}${String(f.trial).padStart(7)}${String(f.activation).padStart(8)}${String(f.purchase).padStart(8)}`, 0);
+  }
+  say(`  ${bold("total".padEnd(16))}${bold(String(tot.sessions).padStart(9))}${bold(String(tot.trial).padStart(7))}${bold(String(tot.activation).padStart(8))}${bold(String(tot.purchase).padStart(8))}`, 0);
+  note("a session is not a person — activation means the product proved value once", 4);
   info("");
+}
+
+function renderLearn(data: LearningsResponse, attribution: unknown): void {
+  banner("What the market taught me.");
+  // period header — every number below lives inside this window
+  const attr = attribution as AttributionView;
+  if (attr?.window_days) note(`window: last ${attr.window_days} days · a reaction is not an activation`, 0);
+  info("");
+  renderAttribution(attr ?? { state: "unknown" });
   note(`${hi("●")} measured   ${dim("○")} hypothesis   ${dim("·")} insufficient data — never a fake zero`);
   info("");
 
@@ -204,6 +240,18 @@ function renderLearn(data: LearningsResponse, attribution: unknown): void {
     const rows = data.learnings.filter((l) => q.kinds.includes(l.kind));
     if (!rows.length) note(q.empty, 4);
     for (const l of rows) show(l, data.console_url);
+    info("");
+  }
+
+  // Contradictions — a replaced claim keeps its history and motive.
+  const dead = data.learnings.filter((l) => l.status === "invalidated"
+    || (l as { superseded_at?: string | null }).superseded_at);
+  if (dead.length) {
+    head("What changed its mind", "history is never deleted");
+    for (const l of dead) {
+      say(`${dim("✕")} ${dim(l.claim)}  ${meta(l)}`, 0);
+      note(`replaced — see the live claim that supersedes it · ${l.id}`, 4);
+    }
     info("");
   }
 
