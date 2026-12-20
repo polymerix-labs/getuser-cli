@@ -180,7 +180,7 @@ async function channelsStep(flow: Flow, ask: (q: string) => Promise<string>): Pr
   const pid = String(flow.context.project_id);
   // Channel connection is optional — non-interactive runs skip it.
   const a = (await ask(
-    `\n  Connect a channel now in the console? ${dim("[o]pen · Enter to skip — you can always \`getuser connect\` later")} `,
+    `\n  Connect a channel now in the console? ${dim("[o]pen · Enter to skip — you can connect later in the console")} `,
   )).trim().toLowerCase();
   if (a !== "o" && a !== "open") {
     return advance("channels_done", { channels: "skipped" });
@@ -244,7 +244,7 @@ export async function runFlow(flow: Flow, argv: string[]): Promise<void> {
       await speak(`${ok("✓")} You're set. I keep listening between your sessions — answers land in your inbox.`);
       info("");
       next([["getuser inbox", "what deserves your attention"],
-            ["getuser today", "your ~30 minutes of distribution"]]);
+            ["getuser", "your daily brief"]]);
       info("");
     }
   } finally {

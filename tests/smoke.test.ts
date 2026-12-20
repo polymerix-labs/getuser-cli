@@ -25,11 +25,14 @@ test("--version prints the version", () => {
   assert.match(r.stdout, /getuser \d+\.\d+\.\d+/);
 });
 
-test("--help lists the command journey", () => {
+test("--help lists the public contract, nothing retired", () => {
   const r = run(["--help"]);
   assert.equal(r.status, 0);
-  for (const cmd of ["init", "release", "plan", "threads", "launch", "connect", "login"]) {
-    assert.match(r.stderr + r.stdout, new RegExp(`getuser ${cmd}`));
+  for (const cmd of ["discover", "inbox", "learn", "product", "progress", "sdk", "validate", "notifications", "share", "logout"]) {
+    assert.match(r.stderr + r.stdout, new RegExp(`getuser ${cmd}\\b`));
+  }
+  for (const retired of ["init", "onboard", "login", "release", "plan", "launch", "threads", "today", "tasks", "live", "report", "users", "insights", "instrument", "evidence", "connect", "connections", "credits", "network", "portfolio", "placements"]) {
+    assert.doesNotMatch(r.stdout, new RegExp(`getuser ${retired}\\b`));
   }
 });
 

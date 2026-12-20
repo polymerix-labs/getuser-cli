@@ -7,7 +7,7 @@ import { needProject } from "./project.js";
 // Channel connections — where the agent is allowed to publish.
 
 export async function connect(argv: string[]): Promise<void> {
-  const provider = argv[1];
+  const provider = argv[0];
   if (!provider || provider.startsWith("--")) {
     fail(2, "Which channel?  getuser connect devto --key <api key>   ·   getuser connect reddit");
   }
@@ -25,7 +25,7 @@ export async function connect(argv: string[]): Promise<void> {
     info("");
     await speak(`${ok("✓")} ${bold(provider)} is mine to use. I can now publish there — still only after you approve each post.`);
     info("");
-    next([["getuser plan", "I'll take this channel into account"]]);
+    next([["getuser inbox", "where new conversations land"]]);
     info("");
     return;
   }
@@ -48,7 +48,7 @@ export async function connections(argv: string[]): Promise<void> {
   if (isJson(argv)) return printJson(data);
   banner("Where I'm allowed to publish.");
   info("");
-  if (!data.connections.length) await speak(`${warn("●")} Nowhere yet — getuser connect <channel> gives me a first one.`);
+  if (!data.connections.length) await speak(`${warn("●")} Nowhere yet — connect one in the console to give me a first.`);
   for (const c of data.connections) say(`${ok("●")} ${bold(c.provider)}  ${dim(c.kind)}`);
   info("");
 }

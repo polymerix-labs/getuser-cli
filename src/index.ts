@@ -1,58 +1,29 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { ApiError, BASE } from "./api.js";
-import { info } from "./out.js";
+import { info, dim } from "./out.js";
 import * as cmd from "./commands.js";
+import { registry } from "./registry.js";
 
 const argv = process.argv.slice(2);
 const [name] = argv;
-
-const table: Record<string, (a: string[]) => Promise<void> | void> = {
-  init: cmd.init,
-  onboard: cmd.onboard,
-  login: cmd.login,
-  logout: () => cmd.logout(),
-  release: cmd.release,
-  users: cmd.users,
-  insights: cmd.insights,
-  instrument: cmd.instrument,
-  plan: cmd.plan,
-  threads: cmd.threads,
-  launch: cmd.launch,
-  live: cmd.live,
-  report: cmd.report,
-  credits: cmd.credits,
-  connect: cmd.connect,
-  connections: cmd.connections,
-  product: cmd.product,
-  discover: cmd.discover,
-  inbox: cmd.inbox,
-  today: cmd.today,
-  tasks: cmd.tasks,
-  progress: cmd.progress,
-  notifications: cmd.notifications,
-  placements: cmd.placements,
-  portfolio: cmd.portfolio,
-  network: cmd.network,
-  share: cmd.share,
-  evidence: cmd.evidence,
-  pause: cmd.pause,
-  resume: cmd.resume,
-  validate: cmd.validateCmd,
-};
+const spec = name ? registry[name] : undefined;
 
 if (name === "--help" || name === "-h" || name === "help") {
   cmd.help();
 } else if (name === "--version" || name === "-v") {
   const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   console.log(`getuser ${version}`);
-} else if (!name || table[name]) {
+} else if (!name || spec) {
   try {
-    await (name ? table[name](argv) : cmd.guide(argv));
+    // Handlers always receive argv without the command name — one
+    // convention for every command (SWE-65/70).
+    if (spec?.note) process.stderr.write(`  ${dim(spec.note)}\n\n`);
+    await (spec ? spec.run(argv.slice(1)) : cmd.guide(argv));
   } catch (err) {
     if (err instanceof ApiError) {
       if (err.status === 401) {
-        info("\n  Your session is no longer valid — run getuser login.\n");
+        info("\n  Your session is no longer valid — run getuser again to sign in.\n");
         process.exit(3);
       }
       const message = (err.body as { message?: string })?.message;

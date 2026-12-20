@@ -17,18 +17,18 @@ export async function live(argv: string[]): Promise<void> {
     if (isJson(argv)) return printJson({ sdk, ...runs, ...pending, wallet });
     banner("What is out there right now.");
     info("");
-    if (!runs.runs.length) await speak("Nothing yet — getuser threads shows what's drafted, getuser discover what I see.");
+    if (!runs.runs.length) await speak("Nothing yet — getuser inbox shows what's drafted, getuser discover what I see.");
     for (const r of runs.runs) {
       const dot = ["active", "delivered"].includes(r.state) ? ok("●") : r.state === "failed" ? warn("●") : hi("●");
       say(`${dot} ${bold(String(r.provider ?? "?"))}  ${r.state}  ${dim(`${eur(r.reserved_cents)} reserved · ${r.id}`)}`);
     }
     for (const a of pending.actions) {
-      say(`${accent("◇")} ${a.channel} ${a.type} is waiting for your yes — getuser threads --approve ${a.id}`);
+      say(`${accent("◇")} ${a.channel} ${a.type} is waiting for your yes — getuser inbox — approve ${a.id}`);
     }
     info("");
     say(`Your wallet: ${bold(eur(wallet.available_cents))} available · ${eur(wallet.reserved_cents)} held for running launches.`);
     say(sdk.state === "receiving" ? `${ok("●")} I can see — real usage is flowing in.`
-      : `${dim("○")} I'm publishing blind (SDK ${sdk.state}) — getuser instrument gives me eyes.`);
+      : `${dim("○")} I'm publishing blind (SDK ${sdk.state}) — getuser sdk gives me eyes.`);
     info("");
   };
   await render();

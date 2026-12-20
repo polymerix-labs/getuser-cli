@@ -30,7 +30,7 @@ export async function users(argv: string[]): Promise<void> {
     ...data.learned.map((l) => ({ ...l, origin: "learned from usage", confirmed: false }))];
   if (!all.length) {
     info("");
-    await speak("No portrait yet — they appear once I can see real sessions. That needs the SDK: getuser instrument.");
+    await speak("No portrait yet — they appear once I can see real sessions. That needs the SDK: getuser sdk.");
   } else {
     head("What I've learned about them");
     for (const p of all) say(`${hi("●")} ${bold(p.id)}  ${dim(p.origin)}${p.role ? `\n  ${p.role}` : ""}`);
@@ -92,7 +92,7 @@ const QUESTIONS: { title: string; kinds: string[]; empty: string }[] = [
   { title: "Why some don't adopt", kinds: ["objection_theme", "feedback"],
     empty: "No objection recorded yet." },
   { title: "What produced real usage", kinds: ["channel_performance", "feature_adoption", "acquisition_cost"],
-    empty: "Unknown — nothing instrumented yet (getuser instrument)." },
+    empty: "Unknown — nothing instrumented yet (getuser sdk)." },
 ];
 
 export async function insights(argv: string[]): Promise<void> {
@@ -101,7 +101,7 @@ export async function insights(argv: string[]): Promise<void> {
   // Reject — the reason feeds learning, the row is never deleted.
   if (argv[0] === "reject") {
     const id = argv[1];
-    if (!id) fail(4, "getuser insights reject <learning-id> --reason <why>");
+    if (!id) fail(4, "getuser learn reject <learning-id> --reason <why>");
     const reason = flag(argv, "--reason");
     const r = await api(`/v1/projects/${pid}/learnings/${id}/dismiss`,
       { method: "POST", body: JSON.stringify({ reason: reason ?? null }) }) as { dismissed: boolean };
@@ -112,7 +112,7 @@ export async function insights(argv: string[]): Promise<void> {
   // Convert to a task — an action draft; approval stays with you.
   if (argv[0] === "act") {
     const id = argv[1];
-    if (!id) fail(4, "getuser insights act <learning-id>");
+    if (!id) fail(4, "getuser learn act <learning-id>");
     const data = await api(`/v1/projects/${pid}/learnings`) as LearningsResponse;
     const l = data.learnings.find((x) => x.id === id);
     if (!l) fail(4, `No live learning called ${id}.`);
@@ -164,7 +164,7 @@ export async function insights(argv: string[]): Promise<void> {
   for (const l of actionable) {
     const rec = l.recommendation!;
     say(`${accent("◆")} ${bold(rec.action_type)}${rec.channel ? ` on ${rec.channel}` : ""}  ${dim(`— ${l.claim}`)}`);
-    note(`${l.id} · ${rec.basis} · getuser insights act ${l.id} | reject ${l.id} --reason "..."`, 4);
+    note(`${l.id} · ${rec.basis} · getuser learn act ${l.id} | reject ${l.id} --reason "..."`, 4);
   }
   info("");
 }

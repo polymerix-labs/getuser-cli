@@ -95,7 +95,7 @@ export async function init(argv: string[]): Promise<void> {
     info("");
     await speak(`I have already been here — ${FILE} points to ${bold(projectId() ?? "an unknown project")} and I left it untouched.`);
     info("");
-    next([["getuser", "where things stand"], ["getuser release <version>", "put me to work"]]);
+    next([["getuser", "where things stand"], ["getuser discover", "see what the market says"]]);
     info("");
     return;
   }
