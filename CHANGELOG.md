@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.15.0...getuser-cli-v0.15.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **cli:** ship and enforce the public contract artifact ([#64](https://github.com/polymerix-labs/getuser-cli/issues/64)) ([429b5d5](https://github.com/polymerix-labs/getuser-cli/commit/429b5d5c3b3bc846f2e2580dee107c516456d6e9))
+
 ## [0.15.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.14.1...getuser-cli-v0.15.0) (2026-12-20)
 
 
