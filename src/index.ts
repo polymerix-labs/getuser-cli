@@ -25,6 +25,7 @@ const table: Record<string, (a: string[]) => Promise<void> | void> = {
   product: cmd.product,
   discover: cmd.discover,
   inbox: cmd.inbox,
+  evidence: cmd.evidence,
   pause: cmd.pause,
   resume: cmd.resume,
   validate: cmd.validateCmd,

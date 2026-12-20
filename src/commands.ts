@@ -16,5 +16,6 @@ export { connect, connections } from "./commands/connect.js";
 export { product } from "./commands/product.js";
 export { discover } from "./commands/discover.js";
 export { inbox } from "./commands/inbox.js";
+export { evidence } from "./commands/evidence.js";
 export { validateCmd } from "./commands/validate.js";
 export { help } from "./commands/help.js";
