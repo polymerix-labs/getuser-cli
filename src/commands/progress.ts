@@ -12,6 +12,7 @@ type Progress = {
   calendar: { day: string; categories: string[]; intensity: number }[];
   score: {
     state: string; total: number | null; formula_version: string;
+    delta?: number | null; compared_to?: string; delta_reason?: string;
     dimensions: Record<string, {
       state: string; points: number | null; weight: number; why: string;
     }>;
@@ -56,7 +57,11 @@ export async function progress(argv: string[]): Promise<void> {
   if (p.score.state === "insufficient_data" || p.score.total === null) {
     await speak("Not enough data yet — days of real work and observable outcomes will build it. Missing pieces are never counted as failures.");
   } else {
-    say(`${bold(String(p.score.total))}/100`);
+    const d = p.score.delta;
+    const arrow = d == null ? "" : d > 0 ? ` ↑${d}` : d < 0 ? ` ↓${Math.abs(d)}` : " —";
+    say(`${bold(String(p.score.total))}/100${d != null ? dim(arrow + (p.score.compared_to ? ` vs ${p.score.compared_to}` : "")) : ""}`);
+    if (d == null && p.score.delta_reason)
+      say(dim(`  no delta — ${p.score.delta_reason}`), 0);
   }
   for (const [name, d] of Object.entries(p.score.dimensions)) {
     const label = name.replace("_", " ").padEnd(14);
