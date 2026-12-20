@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.4.1...getuser-cli-v0.5.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* getuser threads and bare getuser read the inbox/actions API instead of /v1/plans — requires server with the continuous engine.
+* getuser threads and bare getuser read the inbox/actions API instead of /v1/plans — requires server with the continuous engine.
+
+### SWE-49
+
+* insights shows the attribution funnel ([#15](https://github.com/polymerix-labs/getuser-cli/issues/15)) ([112d5b6](https://github.com/polymerix-labs/getuser-cli/commit/112d5b61fc56618b3375275dce8d8b476a138854))
+
+
+### Features
+
+* retire the plan UX — guide/threads/launch move to inbox + actions (SWE-47) ([#13](https://github.com/polymerix-labs/getuser-cli/issues/13)) ([f076abf](https://github.com/polymerix-labs/getuser-cli/commit/f076abfc4680ff5bbe9d47635272453e2da53188))
+
 ## [0.4.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.4.0...getuser-cli-v0.4.1) (2026-12-20)
 
 
