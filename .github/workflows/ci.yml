@@ -47,7 +47,7 @@ jobs:
       # checkout → verify the real bin (exact version, both streams,
       # JSON, exit codes, retired leaks) → routing suite on the artifact.
       - run: npm run smoke:pack
-      # Proof the gate bites: four sabotage scenarios must be rejected,
+      # Proof the gate bites: five sabotage scenarios must be rejected,
       # the pristine artifact accepted.
       - run: npm run selftest:pack
 

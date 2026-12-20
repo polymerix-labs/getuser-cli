@@ -1,11 +1,12 @@
 // SWE-90 — proof that the pack gate actually bites. Installs the real
-// artifact once, then applies four sabotage scenarios to copies of the
+// artifact once, then applies five sabotage scenarios to copies of the
 // installed package and asserts verifyInstalled() REJECTS each one:
 //   1. substring version  — bin reports "0.x.y-rc1", the old
 //      `.includes(version)` check would have passed; exact match must not
 //   2. broken bin         — corrupted dist makes every command crash
 //   3. altered route      — a mutation hits a wrong endpoint
 //   4. retired leak       — help output mentions a retired command
+//   5. missing migration  — the README link targets a file absent from the package
 // Then asserts the pristine copy PASSES. A gate that cannot fail is not
 // a gate.
 import { spawnSync } from "node:child_process";
@@ -91,6 +92,12 @@ expectRejected("retired leak", (pkgDir) => {
   if (!src.includes(point)) throw new Error("mutation point missing");
   writeFileSync(f, src.replace(point, "getuser network"));
 }, /leaks retired command/);
+
+// 5. Missing migration contract — the README points at a file that is
+// absent from the installed package.
+expectRejected("missing migration contract", (pkgDir) => {
+  rmSync(join(pkgDir, "MIGRATION.md"), { force: true });
+}, /missing MIGRATION\.md/);
 
 // The pristine copy must pass — a gate that rejects everything is useless.
 try {

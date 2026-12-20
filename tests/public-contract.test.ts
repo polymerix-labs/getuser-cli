@@ -177,6 +177,26 @@ test("unlinked folder: the only setup suggestion is bare getuser --url, never in
   assert.doesNotMatch(r.stderr, /network|placements|portfolio/i);
 });
 
+test("legacy init points a folder without identity at the bare --url flow, never back at init", async () => {
+  await seen();
+  const r = run(["init"], emptyDir());
+  assert.doesNotMatch(r.stderr, /getuser init\b/,
+    `transitional init must not keep recommending itself — stderr: ${r.stderr.slice(0, 500)}`);
+  assert.match(r.stderr, /getuser --url <repo or site>|getuser --url/);
+});
+
+test("product never recommends the temporarily unavailable correction command", async () => {
+  setControl({});
+  const r = run(["product", "--once"], projectDir());
+  assert.equal(r.status, 0, r.stderr.slice(0, 400));
+  assert.doesNotMatch(r.stderr, /getuser product correct\b/,
+    `an unavailable correction must not be the next action — stderr: ${r.stderr.slice(-600)}`);
+  assert.match(r.stderr, /manual correction[\s\S]*unavailable/i);
+  assert.match(r.stderr, /--changes/);
+  assert.match(r.stderr, /holds back 2 conversations/);
+  assert.doesNotMatch(r.stderr, /2 2 conversations/);
+});
+
 test("tasks alone never fall back to an Inbox suggestion", async () => {
   setControl({
     brief_status: 503,
@@ -320,7 +340,8 @@ test("legacy contextual help exits before any HTTP and names its replacement hon
 });
 
 test("public contextual help is local and states current limits honestly", async () => {
-  for (const cmd of ["inbox", "validate", "product"]) {
+  for (const cmd of ["discover", "inbox", "learn", "product", "progress",
+    "sdk", "validate", "notifications", "share", "logout"]) {
     await seen();
     const r = run([cmd, "--help"], projectDir());
     assert.equal(r.status, 0, `${cmd}: ${r.stderr.slice(0, 200)}`);
@@ -361,6 +382,8 @@ test("README and the documentation index teach only the public surface as primar
 
   const channels = readFileSync(join(process.cwd(), "docs", "channels", "README.md"), "utf8");
   assert.doesNotMatch(channels, /`getuser (init|plan|live|report)`/);
+  assert.doesNotMatch(channels, /getuser inbox (review|approve|edit|cancel)\b/,
+    "the channel guide must not route readers to temporarily unavailable scripted decisions");
   assert.match(channels, /`getuser`/);
   assert.match(channels, /`getuser inbox`/);
   assert.match(readme, /MIGRATION\.md/, "README must point readers at the migration contract");

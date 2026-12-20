@@ -221,7 +221,7 @@ async function renderBody(state: State): Promise<void> {
     head("Impact on your users");
     for (const r of held) {
       const convos = r.conversations
-        ? `${bold(String(r.conversations))} ${plural(r.conversations, "conversation")}`
+        ? bold(plural(r.conversations, "conversation"))
         : "";
       const sigs = r.signals_held > r.conversations
         ? ` ${dim(`(+${r.signals_held - r.conversations} demand not yet in inbox)`)}` : "";
@@ -237,7 +237,7 @@ async function renderBody(state: State): Promise<void> {
   const bits = [`${plural(p.sources.length, "source")}`];
   if (p.corrected) bits.push(`${p.corrected} correction${p.corrected > 1 ? "s" : ""} applied`);
   if (p.needs_review.length) bits.push(`${p.needs_review.length} correction${p.needs_review.length > 1 ? "s" : ""} need review`);
-  note(`${bits.join(" · ")}. correct with: getuser product correct <capability> --status <s> --reason <why>. --changes for full history.`);
+  note(`${bits.join(" · ")}. Manual correction is temporarily unavailable in this version; use --changes for full history.`);
   info("");
 }
 

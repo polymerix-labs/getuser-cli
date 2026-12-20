@@ -34,7 +34,8 @@ export async function login(): Promise<void> {
     } catch (err) {
       if (err instanceof ApiError && err.code === "authorization_pending") continue;
       spin.stop();
-      if (err instanceof ApiError && err.code === "access_denied") fail(3, "Sign-in was denied in the browser.");
+      if (err instanceof ApiError && err.code === "access_denied")
+        fail(3, "Sign-in was denied in the browser. Run getuser again when you are ready to retry.");
       throw err;
     }
   }
