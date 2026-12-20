@@ -77,6 +77,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ inputs.tag || github.ref_name }}
         run: gh release create "$TAG_NAME" --generate-notes || gh release view "$TAG_NAME"
+      # Trusted publishing (OIDC) requires npm >= 11.5.1; Node 22 ships
+      # npm 10.x which silently falls back to token auth → ENEEDAUTH.
+      - name: Upgrade npm for trusted publishing
+        run: npm install -g npm@^11.5.1
       # Publish EXACTLY the tested tarball — no rebuild, no repack.
       - name: Publish via npm trusted publishing
         run: |
