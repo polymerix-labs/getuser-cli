@@ -111,7 +111,7 @@ export async function init(argv: string[]): Promise<void> {
   if (url) {
     await speak(`${host(url)}${d.readme ? ` and ${d.readme}` : ""} — that is everything I need to work out who this is for. You never fill a form.`, { delay: 8 });
   } else {
-    await speak(`${warn("No git remote and no repository URL.")} I learn a product by reading where it lives — add a GitHub remote (I'll pick it up) or run ${bold("getuser init --url <repo or site>")}.`, { delay: 8 });
+    await speak(`${warn("No git remote and no repository URL.")} I learn a product by reading where it lives — add a GitHub remote (I'll pick it up) or run ${bold("getuser --url <repo or site>")}.`, { delay: 8 });
   }
 
   await ensureAuth();

@@ -12,17 +12,12 @@ Select the publication where you have editorial permission. Review code fences a
 
 ## Connect · Key or connection fields
 
-Set the shell variables below locally. Use a trusted machine: arguments may be visible to other processes. Keep private values out of Git and `getuser.yaml`.
+A key-based console connection form is not available in this version. The connection requires the provider API key or token and `publication_id`. Until the console collects those values, new key-based connections for this channel are unavailable. Existing transitional scripts remain governed by [the migration contract](../../MIGRATION.md); do not treat that compatibility as the public setup path. Keep private values out of Git, `getuser.yaml` and public issues.
 
-```sh
-getuser connect hashnode --key "$API_KEY" --set publication_id="$PUBLICATION_ID"
-getuser connections
-```
-
-Check for `hashnode` in the list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and use `getuser plan` to review the proposed action. Connecting a channel does not force its selection.
+Check `hashnode` in the console connection list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and review the proposed action in `getuser inbox` before approval. Connecting a channel does not force its selection.
 
 ## After submission
 
 The current metrics reader does not collect engagement here. Check the destination itself; a run status is not a measure of adoption.
 
-[Provider reference](https://apidocs.hashnode.com/) · [Review and launch](../../README.md#walkthrough)
+[Provider reference](https://apidocs.hashnode.com/) · [Public commands](../../README.md#commands)

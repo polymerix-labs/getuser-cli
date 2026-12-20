@@ -163,7 +163,7 @@ async function verifyStep(flow: Flow, ask: (q: string) => Promise<string>): Prom
   info("");
   const a = (await ask(`  Looks right? ${dim("[Y]es · [e]dit · Enter to stop")} `)).trim().toLowerCase();
   if (a === "e" || a === "edit") {
-    note(`Correct it with \`getuser product\` or in the console (${flow.console_url}) — \`getuser\` resumes here.`);
+    note(`Correct it in the console (${flow.console_url}) — CLI correction is temporarily unavailable in this version. \`getuser\` resumes here.`);
     return flow;
   }
   if (a !== "y" && a !== "yes") {

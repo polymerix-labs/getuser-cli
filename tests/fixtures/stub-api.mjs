@@ -16,13 +16,20 @@ function control() {
 const PID = "prj_smoke";
 // STUB_STATUS=401 makes every API call unauthorized (expired-session test).
 const FORCED = process.env.STUB_STATUS ? Number(process.env.STUB_STATUS) : 0;
-// Device-login simulation: two pending answers then the token.
+// Device-login simulation: two pending answers then the token. With
+// STUB_DENY_LOGIN=1 the first exchange is a refusal; a later attempt can
+// still complete, proving that a refusal is not a terminal state.
 let exchanges = 0;
+let denyLogin = process.env.STUB_DENY_LOGIN === "1";
 const LOGIN_ROUTES = [
   [/^POST \/v1\/sessions\/device$/, () => ({
     device_code: "dc_test", user_code: "UC-TEST",
     verification_uri: "http://localhost/verify", interval: 0, expires_in: 30 })],
   [/^POST \/v1\/sessions\/exchange$/, () => {
+    if (denyLogin) {
+      denyLogin = false;
+      return { __status: 400, code: "access_denied" };
+    }
     exchanges += 1;
     return exchanges < 3
       ? { __status: 400, code: "authorization_pending" }

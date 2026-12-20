@@ -12,17 +12,12 @@ Verify the collection alias and visibility. Use a dedicated publishing identity 
 
 ## Connect · Key or connection fields
 
-Set the shell variables below locally. Use a trusted machine: arguments may be visible to other processes. Keep private values out of Git and `getuser.yaml`.
+A key-based console connection form is not available in this version. The connection requires `instance`, `username`, `password` and `collection`. Until the console collects those values, new key-based connections for this channel are unavailable. Existing transitional scripts remain governed by [the migration contract](../../MIGRATION.md); do not treat that compatibility as the public setup path. Keep private values out of Git, `getuser.yaml` and public issues.
 
-```sh
-getuser connect writefreely --set instance="$INSTANCE" --set username="$USERNAME" --set password="$PASSWORD" --set collection="$COLLECTION"
-getuser connections
-```
-
-Check for `writefreely` in the list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and use `getuser plan` to review the proposed action. Connecting a channel does not force its selection.
+Check `writefreely` in the console connection list. This confirms a saved connection, not delivery rights. Keep `distribution.approval: required` and review the proposed action in `getuser inbox` before approval. Connecting a channel does not force its selection.
 
 ## After submission
 
 The current metrics reader does not collect engagement here. Check the destination itself; a run status is not a measure of adoption.
 
-[Provider reference](https://developers.write.as/docs/api/) · [Review and launch](../../README.md#walkthrough)
+[Provider reference](https://developers.write.as/docs/api/) · [Public commands](../../README.md#commands)
