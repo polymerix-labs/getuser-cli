@@ -1,9 +1,9 @@
 import { createInterface } from "node:readline/promises";
-import { api } from "../api.js";
+import { ApiError, api } from "../api.js";
 import { FILE } from "../yaml.js";
 import {
   isJson, printJson, info, head, say, note, box, next, banner, spinner, wrap, cols,
-  bold, dim, ok, accent, hi,
+  bold, dim, ok, accent, hi, warn, fail,
 } from "../out.js";
 import { sleep, eur, type Plan, type Content, type Owner, type Strategy, type Thread } from "../types.js";
 import { ensureAuth } from "./session.js";
@@ -11,6 +11,13 @@ import { needProject, syncConfig } from "./project.js";
 
 // The distribution plan: where the product stands, who needs it and where
 // they are, what to do each week, what to repeat — then the user's yes or no.
+// Deprecated (SWE-47): the continuous engine replaced it — signals land in
+// the inbox, drafts become actions, approval is per-intervention. This
+// command still serves legacy projects during the deprecation window.
+
+export const DEPRECATED_NOTE =
+  "plans are retired — I now watch continuously and draft each intervention on its own. "
+  + "getuser inbox = what needs you · getuser threads = replies awaiting your yes · getuser discover = what I see";
 
 const BLOCKED: Record<string, string> = {
   plan_unavailable: "My model did not return a usable plan. Nothing is wrong on your side — ask again in a minute.",
@@ -193,8 +200,20 @@ export async function plan(argv: string[]): Promise<void> {
   await ensureAuth();
   const pid = needProject();
   await syncConfig(pid);
-  const created = await api("/v1/plans", { method: "POST", body: { project_id: pid } }) as { plan_id: string };
   const json = isJson(argv);
+  if (!json) {
+    note(`${warn("deprecated")} ${DEPRECATED_NOTE}`);
+    info("");
+  }
+  let created: { plan_id: string };
+  try {
+    created = await api("/v1/plans", { method: "POST", body: { project_id: pid } }) as { plan_id: string };
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "plan_deprecated") {
+      fail(4, `${e.message}  Try: getuser inbox · getuser discover --live`);
+    }
+    throw e;
+  }
   if (!json) { banner(); info(""); }
   const spin = spinner("Reading your repository");
   const p = await waitPlan(created.plan_id, spin);

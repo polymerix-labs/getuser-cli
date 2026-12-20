@@ -40,11 +40,11 @@ async function interview(pid: string): Promise<void> {
     ? (q: string) => rl.question(q)
     : async (q: string) => { process.stderr.write(q + "\n"); return lines.shift() ?? ""; };
   try {
-    head("Before I plan — tell me what already happened");
+    head("Before I work — tell me what already happened");
     const done = (await ask(`  Have you already distributed ${bold("yourself")} — posts, listings, communities? ${dim("[y/N]")} `))
       .trim().toLowerCase();
     if (done !== "y" && done !== "yes") {
-      note("\n  Then we start from zero: the plan earns presence first, launches second.");
+      note("\n  Then we start from zero: I listen first, publish second.");
       return;
     }
     const raw = await ask(`\n  Where exactly? ${dim("(comma-separated — devto, reddit, producthunt, hn, twitter…) ")}`);
@@ -82,7 +82,7 @@ async function interview(pid: string): Promise<void> {
     info("");
     await speak(
       `Noted — it's all in ${bold(FILE)} under ${bold("distribution.history")}. `
-      + `I treat those places as proven ground: what already worked comes first in my plans.`,
+      + `I treat those places as proven ground: what already worked comes first.`,
     );
   } finally {
     rl?.close();
@@ -132,17 +132,17 @@ export async function init(argv: string[]): Promise<void> {
   ]) info(`    ${key.padEnd(10)}${bold(value.padEnd(10))}${dim(why)}`);
 
   // The interview: scripted questions about past distribution — the agent's
-  // intelligence fills the plan, this part is deliberately programmed.
+  // intelligence does the discovery, this part is deliberately programmed.
   const interactive = process.stdin.isTTY || !!process.env.GETUSER_INTERVIEW;
   if (interactive && !isJson(argv) && !argv.includes("--non-interactive") && !argv.includes("--yes")) {
     await interview(created.project_id);
   }
 
-  // The agent starts reading the product in the background — the first
-  // `getuser plan` will already be warm.
+  // The agent starts reading the product in the background — discovery
+  // and the inbox are already warm by the first check.
   void api(`/v1/projects/${created.project_id}/snapshot`, { method: "POST" }).catch(() => undefined);
 
   info("");
-  next([["getuser plan", "your distribution plan"]]);
+  next([["getuser inbox", "what deserves your attention"], ["getuser discover --live", "watch me find people asking"]]);
   info("");
 }

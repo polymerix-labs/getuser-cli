@@ -8,22 +8,22 @@ import { needProject } from "./project.js";
 export async function live(argv: string[]): Promise<void> {
   const pid = needProject();
   const render = async () => {
-    const [sdk, runs, plans, wallet] = await Promise.all([
+    const [sdk, runs, pending, wallet] = await Promise.all([
       api(`/v1/projects/${pid}/sdk`) as Promise<{ state: string }>,
       api(`/v1/projects/${pid}/runs`) as Promise<{ runs: Run[] }>,
-      api(`/v1/projects/${pid}/plans`) as Promise<{ plans: { id: string; state: string }[] }>,
+      api(`/v1/projects/${pid}/actions?state=pending_approval`) as Promise<{ actions: { id: string; channel: string; type: string }[] }>,
       api(`/v1/wallet?project=${pid}`) as Promise<{ available_cents: number; reserved_cents: number }>,
     ]);
-    if (isJson(argv)) return printJson({ sdk, ...runs, ...plans, wallet });
+    if (isJson(argv)) return printJson({ sdk, ...runs, ...pending, wallet });
     banner("What is out there right now.");
     info("");
-    if (!runs.runs.length) await speak("Nothing yet — getuser plan, then your yes.");
+    if (!runs.runs.length) await speak("Nothing yet — getuser threads shows what's drafted, getuser discover what I see.");
     for (const r of runs.runs) {
       const dot = ["active", "delivered"].includes(r.state) ? ok("●") : r.state === "failed" ? warn("●") : hi("●");
       say(`${dot} ${bold(String(r.provider ?? "?"))}  ${r.state}  ${dim(`${eur(r.reserved_cents)} reserved · ${r.id}`)}`);
     }
-    for (const pl of plans.plans.filter((x) => x.state === "ready")) {
-      say(`${accent("◇")} ${pl.id} is waiting for your yes — getuser launch`);
+    for (const a of pending.actions) {
+      say(`${accent("◇")} ${a.channel} ${a.type} is waiting for your yes — getuser threads --approve ${a.id}`);
     }
     info("");
     say(`Your wallet: ${bold(eur(wallet.available_cents))} available · ${eur(wallet.reserved_cents)} held for running launches.`);

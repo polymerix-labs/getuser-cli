@@ -54,7 +54,7 @@ export function needProject(): string {
 
 export const yamlFile = (pid: string, token: string): string => `# getuser.yaml — how Getuser distributes this product.
 # Written by \`getuser init\`. Every value is a default; change it and the
-# agent follows from your next \`getuser release\` or \`getuser plan\`.
+# agent follows on its next discovery scan or \`getuser release\`.
 
 # Your project. Safe to commit.
 project: ${pid}
@@ -70,19 +70,19 @@ distribution:
     # Spending ceiling for paid channels, in EUR. 0 = free channels only:
     # the agent cannot commit money until you raise this AND add credits.
     monthly: 0
-  # true = spread one launch over up to 3 channels and measure which converts.
+  # true = spread an intervention over up to 3 channels and measure which converts.
   test: false
   # Publish at a chosen time instead of right after you approve:
   # schedule:
   #   at: 2030-01-15T09:00:00Z
 
 # Manual review is the default. Setting distribution.approval to auto
-# allows eligible zero-cost plans to launch without a confirmation.
+# allows eligible zero-cost actions to publish without a confirmation.
 
 # What you already did by hand (written by the init interview). The agent
 # records prior channels separately from account access. Add history
 # inside the existing distribution block, not as a second distribution key.
 #   history:
 #     - provider: devto
-#       url: https://dev.to/you/your-launch-post
+#       url: https://dev.to/you/your-first-post
 `;
