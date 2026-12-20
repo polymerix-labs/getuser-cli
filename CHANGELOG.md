@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.10.0...getuser-cli-v0.10.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **ci:** publish npm from release.yml directly ([#30](https://github.com/polymerix-labs/getuser-cli/issues/30)) ([39c4c23](https://github.com/polymerix-labs/getuser-cli/commit/39c4c234f85d28d38558a4f9cd8493202525ef76))
+
 ## [0.10.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.9.0...getuser-cli-v0.10.0) (2026-12-20)
 
 
