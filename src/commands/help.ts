@@ -19,6 +19,12 @@ export function help(): void {
     ["getuser live [--watch]", "what is out there right now"],
     ["getuser report [--run id]", "what each launch brought"],
   ]);
+  head("Listen");
+  next([
+    ["getuser inbox", "what deserves your attention — keyboard driven"],
+    ["getuser discover [--live]", "who's looking for what you built"],
+    ["getuser product", "the living profile of what you shipped"],
+  ]);
   head("Understand");
   next([
     ["getuser users [--pin id]", "who uses the product"],
