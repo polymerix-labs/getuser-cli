@@ -11,7 +11,10 @@ import { join } from "node:path";
 // silent fallback or a misrouted call fails the assertion.
 
 const tsx = join(process.cwd(), "node_modules", ".bin", "tsx");
-const entry = join(process.cwd(), "src", "index.ts");
+// SMOKE_ENTRY lets the packed-artifact gate (npm run smoke:pack) point the
+// same suite at the installed dist/index.js instead of the TS source.
+const entry = process.env.SMOKE_ENTRY
+  ?? join(process.cwd(), "src", "index.ts");
 const stubFile = join(process.cwd(), "tests", "fixtures", "stub-api.mjs");
 const PID = "prj_smoke";
 
@@ -45,7 +48,8 @@ async function seen(): Promise<Seen[]> {
 function run(args: string[]) {
   const cwd = mkdtempSync(join(tmpdir(), "gu-route-"));
   writeFileSync(join(cwd, "getuser.yaml"), `project: ${PID}\n`);
-  return spawnSync(tsx, [entry, ...args], {
+  const bin = entry.endsWith(".js") ? process.execPath : tsx;
+  return spawnSync(bin, [entry, ...args], {
     encoding: "utf8",
     env: { ...process.env, HOME: home, GETUSER_API: base },
     cwd,
