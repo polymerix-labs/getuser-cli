@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.9.0...getuser-cli-v0.10.0) (2026-12-20)
+
+
+### Features
+
+* **network:** network management command (SWE-64) ([#29](https://github.com/polymerix-labs/getuser-cli/issues/29)) ([886c99c](https://github.com/polymerix-labs/getuser-cli/commit/886c99c5ebac677f000b542624babf22bcb96170))
+* **portfolio:** cross-project comparison command (SWE-63) ([#27](https://github.com/polymerix-labs/getuser-cli/issues/27)) ([d8d346e](https://github.com/polymerix-labs/getuser-cli/commit/d8d346e307c95d038f9917f56d540a8ceeda8e27))
+
 ## [0.9.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.8.0...getuser-cli-v0.9.0) (2026-12-20)
 
 
