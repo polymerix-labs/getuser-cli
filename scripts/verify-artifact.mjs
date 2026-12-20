@@ -39,13 +39,44 @@ export function verifyInstalled({ bin, distEntry, version, root }) {
       fail(`--help leaks retired command "getuser ${retired}"`);
   if (!/While you build, Getuser finds your users/.test(helpText))
     fail("--help missing the product slogan");
-  passed.push("--help public contract, no retired leak");
+  let at = -1;
+  for (const section of ["Explore", "Setup", "Preferences"]) {
+    const nextAt = helpText.indexOf(section);
+    if (nextAt <= at) fail(`--help missing or misordered section "${section}"`);
+    at = nextAt;
+  }
+  if (help.stdout.trim() !== "")
+    fail("--help must stay on stderr so stdout remains machine-clean");
+  passed.push("--help public contract, exact sections, no retired leak");
 
   // Unknown command exits exactly 2.
   const unknown = run(["boguscmd"]);
   if (unknown.status !== 2)
     fail(`unknown command exit ${unknown.status}, want 2`);
   passed.push("unknown command exits 2");
+
+  // SWE-91 — a bare unknown option is also exactly 2 and never starts
+  // onboarding. GETUSER_API is deliberately absent/unused here.
+  const badFlag = run(["--bad-option"]);
+  if (badFlag.status !== 2)
+    fail(`bare unknown option exit ${badFlag.status}, want 2`);
+  if (/sign in|browser|onboarding/i.test(badFlag.stderr))
+    fail("bare unknown option must not enter onboarding");
+  passed.push("bare unknown option exits 2 before onboarding");
+
+  const missingUrl = run(["--url"]);
+  if (missingUrl.status !== 2)
+    fail(`bare --url without value exit ${missingUrl.status}, want 2`);
+  passed.push("bare --url requires a value");
+
+  // The advertised remote validation must never silently report success
+  // while the remote contract is unavailable.
+  const remoteValidation = run(["validate", "--remote", "--json"], home);
+  if (remoteValidation.status === 0)
+    fail("validate --remote must never be green while unavailable");
+  if (!/remote/i.test(remoteValidation.stdout + remoteValidation.stderr))
+    fail("validate --remote failure must explicitly mention the remote check");
+  passed.push("validate --remote honestly unavailable");
 
   // validate --json on a valid config: pure parseable JSON, exit 0.
   const proj = mkdtempSync(join(tmpdir(), "gu-verifyproj-"));
@@ -69,7 +100,8 @@ export function verifyInstalled({ bin, distEntry, version, root }) {
 
   // The routing suite against the installed artifact.
   const test = spawnSync(process.execPath,
-    ["--import", "tsx", "--test", "tests/routing.test.ts", "tests/entry.test.ts"],
+    ["--import", "tsx", "--test", "tests/routing.test.ts", "tests/entry.test.ts",
+      "tests/public-contract.test.ts", "tests/migration-contract.test.ts"],
     { cwd: root, encoding: "utf8",
       env: { ...process.env, SMOKE_ENTRY: distEntry } });
   if (test.status !== 0)

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { api } from "../api.js";
 import { readToken } from "../creds.js";
 import { projectId, FILE } from "../yaml.js";
-import { isJson, printJson, info, say, speak, note, next, banner, dim, bold } from "../out.js";
+import { isJson, printJson, info, say, speak, note, next, banner, dim, bold, fail } from "../out.js";
 import type { Run } from "../types.js";
 
 // Bare `getuser` — where things stand and what to do next.
@@ -10,7 +10,9 @@ import type { Run } from "../types.js";
 // for a yes, live runs — no plan anywhere.
 
 type Inbox = { items: { kind: string; title: string; read?: boolean }[]; count: number; empty: boolean };
-type Actions = { actions: { id: string; type: string; channel: string }[] };
+type Actions = { actions: { id: string; type: string; channel?: string }[] };
+type TodayTask = { id?: string; title?: string; status?: string; kind?: string };
+type Engines = { discover?: unknown; product?: unknown; learn?: unknown };
 type Brief = {
   first_brief: boolean; window_since: string | null; snapshot_at: string;
   budget_minutes: number; total_minutes: number;
@@ -19,6 +21,43 @@ type Brief = {
            est_minutes: number; priority?: string }[];
   empty_day: boolean;
 };
+
+
+// Bare `getuser` accepts exactly two flags. Everything else is a usage
+// error before authentication, onboarding, browser opening or any HTTP
+// request — an unknown option must never become a product launch (SWE-91).
+export function validateBareArgs(argv: string[]): void {
+  let url: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--json") continue;
+    if (a === "--url") {
+      if (url !== undefined) fail(2, "usage: getuser [--json] [--url <http(s)-url>] — duplicate --url.");
+      const value = argv[i + 1];
+      if (!value || value.startsWith("-")) {
+        fail(2, "usage: getuser [--json] [--url <http(s)-url>] — --url requires a valid URL.");
+      }
+      try {
+        const parsed = new URL(value);
+        if (!["http:", "https:"].includes(parsed.protocol) || !parsed.hostname) throw new Error("bad protocol");
+      } catch {
+        fail(2, `usage: getuser [--json] [--url <http(s)-url>] — "${value}" is not a valid http(s) URL.`);
+      }
+      url = value;
+      i++;
+      continue;
+    }
+    if (a.startsWith("-")) {
+      fail(2, `unknown option ${a} — bare getuser accepts only --json and --url <http(s)-url>.`);
+    }
+    fail(2, `unexpected argument ${a} — usage: getuser [--json] [--url <http(s)-url>].`);
+  }
+}
+
+function validBrief(b: Brief | null): b is Brief {
+  return !!b && Array.isArray(b.window) && Array.isArray(b.tasks)
+    && typeof b.budget_minutes === "number" && typeof b.total_minutes === "number";
+}
 
 export async function guide(argv: string[]): Promise<void> {
   // SWE-53 — `getuser` is the single entrypoint: no token → onboarding,
@@ -52,21 +91,23 @@ export async function guide(argv: string[]): Promise<void> {
     info("");
     return;
   }
-  const [sdk, inbox, pending, runs, day] = await Promise.all([
+  const [sdk, engines, inbox, pending, runs, day] = await Promise.all([
     api(`/v1/projects/${pid}/sdk`) as Promise<{ state: string }>,
+    api(`/v1/projects/${pid}/engines`) as Promise<Engines>,
     api(`/v1/projects/${pid}/inbox?limit=30`) as Promise<Inbox>,
     api(`/v1/projects/${pid}/actions?state=pending_approval`) as Promise<Actions>,
     api(`/v1/projects/${pid}/runs`) as Promise<{ runs: Run[] }>,
-    api(`/v1/projects/${pid}/today?minutes=30`) as Promise<{ tasks: unknown[] }>,
+    api(`/v1/projects/${pid}/today?minutes=30`) as Promise<{ tasks: TodayTask[] }>,
   ]);
   let brief: Brief | null = null;
   try {
-    brief = await api(`/v1/projects/${pid}/brief?minutes=30`) as Brief;
+    const candidate = await api(`/v1/projects/${pid}/brief?minutes=30`) as Brief;
+    brief = validBrief(candidate) ? candidate : null;
   } catch { /* the flat brief below still renders — never blank on one endpoint */ }
-  if (isJson(argv)) return printJson({ project: pid, sdk, inbox, pending, runs, today: day, brief });
-  const live = runs.runs.filter((r) => ["reserved", "active", "order_open", "scheduled"].includes(r.state));
-  const unread = inbox.items.filter((i) => !i.read);
-  const drafts = pending.actions.filter((a) => ["reply", "follow_up", "post"].includes(a.type));
+  if (isJson(argv)) return printJson({ project: pid, engines, sdk, inbox, pending, runs, today: day, brief });
+  const live = (runs.runs ?? []).filter((r) => ["reserved", "active", "order_open", "scheduled"].includes(r.state));
+  const unread = (inbox.items ?? []).filter((i) => !i.read);
+  const drafts = (pending.actions ?? []).filter((a) => ["reply", "follow_up", "post"].includes(a.type));
   banner(pid);
   info("");
   if (brief) {
@@ -78,14 +119,25 @@ export async function guide(argv: string[]): Promise<void> {
         { method: "POST", body: { snapshot_at: brief.snapshot_at } }).catch(() => undefined);
     }
     info("");
-    next([[ "getuser inbox", "act on what matters" ]]);
+    const steps: [string, string][] = [];
+    if (brief.window.length)
+      steps.push(["getuser inbox", "act on the new replies and opportunities"]);
+    if (brief.tasks.length)
+      note("acting on individual tasks from the brief is not available yet — this gap is explicit, never rerouted to Inbox.");
+    if (!steps.length && !brief.tasks.length)
+      steps.push(["getuser discover", "see what the market is doing while nothing needs you"]);
+    if (steps.length) next(steps.filter((s2, i) => steps.findIndex((o) => o[0] === s2[0]) === i));
     info("");
     return;
   }
   const steps: [string, string][] = [];
-  if (day.tasks.length) {
-    say(`${bold(String(day.tasks.length))} ready ${day.tasks.length === 1 ? "task" : "tasks"} today — each one says why.`);
-    steps.push(["getuser inbox", "act on them"]);
+  const tasks = day.tasks ?? [];
+  if (tasks.length) {
+    say(`${bold(String(tasks.length))} ready ${tasks.length === 1 ? "task" : "tasks"} today — each one says why.`);
+    for (const t of tasks.slice(0, 5)) if (t.title) say(`• ${t.title}`, 4);
+    // Task execution is not yet part of the public brief contract. Say so
+    // honestly instead of sending the person to an unrelated inbox.
+    note("acting on individual tasks from the brief is not available yet — this gap is explicit, never rerouted to Inbox.", 4);
   }
   if (drafts.length) {
     say(`${bold(String(drafts.length))} ${drafts.length === 1 ? "reply is" : "replies are"} drafted — your yes sends them.`);
@@ -106,7 +158,8 @@ export async function guide(argv: string[]): Promise<void> {
   }
   if (sdk.state !== "receiving") {
     info("");
-    note("I can't see your users yet, so I can't tell which place works — getuser sdk.");
+    note("I can't see your users yet, so I can't tell which place works.");
+    steps.push(["getuser sdk", "measure real product usage"]);
   }
   info("");
   // One suggestion per destination — the brief is a finite day, not a
@@ -132,7 +185,7 @@ function renderBrief(b: {
     say(`  ${dim((w.channel ?? "").padEnd(10))} ${w.title}`, 0);
   }
   if (b.window.length > 10)
-    note(`+${b.window.length - 10} more — getuser inbox`, 4);
+    note(`+${b.window.length - 10} more in the window`, 4);
   info("");
   say(bold("What matters today"), 0);
   if (b.empty_day) {

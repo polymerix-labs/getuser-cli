@@ -255,7 +255,7 @@ export async function confirmRelink(pid: string): Promise<boolean> {
     const a = (lines.shift() ?? "").trim().toLowerCase();
     process.stderr.write(q + "\n");
     if (!["y", "yes"].includes(a)) {
-      note(`Nothing written — run getuser interactively to confirm, or getuser init to link this folder explicitly.`);
+      note(`Nothing written — run getuser --url <repo-or-site> to link this folder explicitly, or run getuser interactively to confirm.`);
       return false;
     }
     return true;

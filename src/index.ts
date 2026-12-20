@@ -19,6 +19,13 @@ if (name === "--help" || name === "-h" || name === "help") {
   // `getuser --json`, `getuser --url …` reach onboarding/the brief,
   // never the unknown-command error (SWE-91).
   try {
+    // Command help is a local contract lookup, never a command execution:
+    // even legacy write commands must produce zero HTTP and zero mutation.
+    if (spec && argv.slice(1).some((a) => a === "--help" || a === "-h")) {
+      cmd.commandHelp(name);
+      process.exit(0);
+    }
+    if (!spec) cmd.validateBareArgs(argv);
     // Handlers always receive argv without the command name — one
     // convention for every command (SWE-65/70).
     if (spec?.note) process.stderr.write(`  ${dim(spec.note)}\n\n`);

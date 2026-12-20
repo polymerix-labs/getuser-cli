@@ -40,7 +40,16 @@ const onboarding = [
   [/^POST \/v1\/projects\/[^/]+\/discovery\/scan$/, () => ({ run_id: "run_1" })],
   [/^POST \/v1\/projects\/resolve$/, () => control().resolve
     ?? { project_id: PID, resolved: false, sdk: { token: "sdk_tok" } }],
-  [/^GET \/v1\/projects\/[^/]+\/sdk$/, () => ({ state: "receiving" })],
+  [/^GET \/v1\/projects\/[^/]+\/sdk$/, () => control().sdk ?? { state: "receiving" }],
+  [/^GET \/v1\/projects\/[^/]+\/engines$/, () => control().engines ?? {
+    project_id: PID, at: new Date().toISOString(),
+    discover: { status: "idle" }, product: { status: "ready" }, learn: { status: "idle" } }],
+  [/^GET \/v1\/projects\/[^/]+\/brief/, () => {
+    if (control().brief_status) return { __status: control().brief_status, code: "brief_unavailable" };
+    return control().brief ?? {
+      first_brief: false, window_since: null, snapshot_at: new Date().toISOString(),
+      budget_minutes: 30, total_minutes: 0, window: [], tasks: [], empty_day: true };
+  }],
   [/^GET \/v1\/projects\/[^/]+\/product$/, () => control().product
     ?? { status: "ready", tagline: "Import merge requests from anywhere",
          product_type: "devtool",
@@ -52,10 +61,10 @@ const onboarding = [
          audiences: ["platform teams"], hypotheses: [], unknowns: ["bitbucket interest"],
          sources: ["README.md"], corrected: 1, needs_review: [],
          last_synced_at: new Date(Date.now() - 3600e3).toISOString() }],
-  [/^GET \/v1\/projects\/[^/]+\/inbox/, () => ({ items: [], count: 0, empty: true })],
-  [/^GET \/v1\/projects\/[^/]+\/actions/, () => ({ actions: [] })],
+  [/^GET \/v1\/projects\/[^/]+\/inbox/, () => control().inbox ?? { items: [], count: 0, empty: true }],
+  [/^GET \/v1\/projects\/[^/]+\/actions/, () => control().actions ?? { actions: [] }],
   [/^GET \/v1\/projects\/[^/]+\/runs$/, () => ({ runs: [] })],
-  [/^GET \/v1\/projects\/[^/]+\/today/, () => ({ tasks: [] })],
+  [/^GET \/v1\/projects\/[^/]+\/today/, () => control().today ?? { tasks: [] }],
   [/^GET \/v1\/projects\/[^/]+\/tasks/, () => ({ tasks: [] })],
   [/^POST \/v1\/projects\/[^/]+\/tasks$/, () => ({ task_id: "tsk_new" })],
   [/^POST \/v1\/projects\/[^/]+\/tasks\/[^/]+\/transition$/, () => ({ ok: true })],
@@ -254,8 +263,9 @@ createServer((req, res) => {
     const pHit = productV2.find(([re]) => re.test(`${req.method} ${req.url}`));
     const hit = canned.find(([re]) => re.test(`${req.method} ${req.url}`));
     res.setHeader("content-type", "application/json");
-    if (FORCED && !loginHit) {
-      res.statusCode = FORCED;
+    const forced = Number(control().forced_status ?? FORCED);
+    if (forced && !loginHit) {
+      res.statusCode = forced;
       return res.end(JSON.stringify({ code: "unauthorized" }));
     }
     if (loginHit) {
@@ -275,11 +285,15 @@ createServer((req, res) => {
       res.statusCode = status;
       return res.end(JSON.stringify(val));
     }
-    res.end(JSON.stringify(obHit ? obHit[1](parsed)
+    const val = obHit ? obHit[1](parsed)
       : pHit ? pHit[1]()
       : d2Hit ? d2Hit[1]()
       : dHit ? dHit[1]()
-      : hit ? hit[1] : {}));
+      : hit ? hit[1] : {};
+    const status = val?.__status ?? 200;
+    if (val && typeof val === "object") delete val.__status;
+    res.statusCode = status;
+    res.end(JSON.stringify(val));
   });
 }).listen(0, "127.0.0.1", function () {
   console.log(`ready ${this.address().port}`);

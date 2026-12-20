@@ -23,6 +23,8 @@ export interface Command {
   section?: Section;
   /** Migration note printed to stderr before running a retired command. */
   note?: string;
+  /** Canonical public destination when this entry is only a rename. */
+  aliasOf?: string;
 }
 
 export const registry: Record<string, Command> = {
@@ -61,9 +63,9 @@ export const registry: Record<string, Command> = {
     note: "Onboarding runs automatically on the first `getuser`." },
   release: { run: cmd.release,
     note: "Releases are picked up from your integrations — `getuser product` shows what changed." },
-  insights: { run: cmd.insights,
+  insights: { run: cmd.insights, aliasOf: "learn",
     note: "Renamed: `getuser learn`." },
-  instrument: { run: cmd.instrument,
+  instrument: { run: cmd.instrument, aliasOf: "sdk",
     note: "Renamed: `getuser sdk`." },
   users: { run: cmd.users,
     note: "Usage now surfaces in `getuser learn`." },
@@ -111,3 +113,18 @@ export function publicCommands(section: Section): [string, Command][] {
   return Object.entries(registry).filter(
     ([, c]) => c.section === section && c.summary);
 }
+
+export interface HiddenCommand {
+  name: string;
+  note?: string;
+  aliasOf?: string;
+}
+
+// Hidden transitional entries — scripts may still use them, but they are
+// outside the public contract and must never be promoted.
+export const hidden: HiddenCommand[] = Object.entries(registry)
+  .filter(([, c]) => !c.summary)
+  .map(([name, c]) => ({ name, note: c.note, aliasOf: c.aliasOf }));
+
+export const aliases: Record<string, string> = Object.fromEntries(
+  hidden.filter((c) => c.aliasOf).map((c) => [c.name, c.aliasOf!]));
