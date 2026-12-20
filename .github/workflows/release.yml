@@ -82,16 +82,43 @@ jobs:
       - name: Upgrade npm for trusted publishing
         run: npm install -g npm@^11.5.1
       # Publish EXACTLY the tested tarball — no rebuild, no repack.
+      # Idempotent publish: npm ingestion is asynchronous and has
+      # silently dropped provenance publishes before. If the registry
+      # already serves this version, only byte-identical bytes mean the
+      # release is already done — anything else is a hard failure.
       - name: Publish via npm trusted publishing
         run: |
           FILE=$(node -p "JSON.parse(require('fs').readFileSync('pack-artifact/artifact.json')).file")
-          npm publish "./pack-artifact/$FILE" --access public --provenance --registry=https://registry.npmjs.org
+          PKG=$(node -p "require('./package.json').version")
+          WANT=$(shasum -a 256 "pack-artifact/$FILE" | cut -d' ' -f1)
+          EXISTING=$(npm view getuser-cli@$PKG dist.tarball --prefer-online --registry=https://registry.npmjs.org 2>/dev/null || true)
+          if [ -n "$EXISTING" ]; then
+            echo "registry already serves $PKG — publish step skipped, diffusion check will verify bytes"
+          else
+            npm publish "./pack-artifact/$FILE" --access public --provenance --registry=https://registry.npmjs.org
+          fi
       # Registry diffusion check — documented proof of what actually
       # reached npm: version, dist shasum and provenance attestation.
       - name: Verify registry diffusion
         run: |
           PKG=$(node -p "require('./package.json').version")
-          sleep 10
-          META=$(npm view getuser-cli@$PKG dist --json --registry=https://registry.npmjs.org)
+          FILE=$(node -p "JSON.parse(require('fs').readFileSync('pack-artifact/artifact.json')).file")
+          WANT_SHA1=$(node -e "
+            const c=require('crypto'),fs=require('fs');
+            console.log(c.createHash('sha1').update(fs.readFileSync('pack-artifact/$FILE')).digest('hex'))")
+          # npm ingests publishes asynchronously — a 404 seconds after a
+          # successful publish means 'not yet', not 'never'. Poll up to
+          # 10 minutes; --prefer-online because npm caches packuments.
+          META=""
+          for i in $(seq 1 40); do
+            META=$(npm view getuser-cli@$PKG dist --json --prefer-online --registry=https://registry.npmjs.org 2>/dev/null) && [ -n "$META" ] && break
+            echo "registry not yet serving $PKG (attempt $i/40) — waiting 15s"
+            sleep 15
+          done
+          [ -n "$META" ] || { echo "version $PKG never became visible on the registry within 10 minutes"; exit 1; }
           echo "registry dist: $META"
           echo "$META" | grep -q shasum || { echo "registry metadata missing shasum"; exit 1; }
+          GOT_SHA1=$(echo "$META" | node -p "JSON.parse(require('fs').readFileSync(0)).shasum")
+          [ "$GOT_SHA1" = "$WANT_SHA1" ] || { echo "registry serves DIFFERENT bytes: sha1 $GOT_SHA1 != artifact $WANT_SHA1 — published ≠ tested"; exit 1; }
+          echo "diffusion confirmed: registry serves exactly the tested bytes (sha1:$GOT_SHA1)"
+
