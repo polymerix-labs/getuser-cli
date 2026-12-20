@@ -19,7 +19,8 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "dev": "tsx src/index.ts",
     "prepare": "node scripts/prepare.mjs",
-    "smoke:pack": "node scripts/pack-smoke.mjs"
+    "smoke:pack": "node scripts/pack-smoke.mjs",
+    "selftest:pack": "node scripts/pack-selftest.mjs"
   },
   "engines": {
     "node": ">=20"

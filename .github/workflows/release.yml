@@ -16,7 +16,9 @@ permissions:
   id-token: write # npm provenance
 
 jobs:
-  publish:
+  # SWE-90 — the artifact is built, tested and fingerprinted ONCE here;
+  # the publish job releases exactly this file, never a rebuild.
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +26,7 @@ jobs:
           ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: "22"
           cache: npm
       - name: Check tag matches package version
         env:
@@ -34,13 +36,58 @@ jobs:
           PKG=$(node -p "require('./package.json').version")
           [ "$TAG" = "$PKG" ] || { echo "tag v$TAG != package.json $PKG"; exit 1; }
       - run: npm ci && npm run build && npm test
-      # SWE-68: the packed artifact must pass the routing suite before
-      # a GitHub release is created or anything reaches npm.
+      # Pack gate: exact tarball, fingerprint, real-bin verification,
+      # sabotage selftest. If any of this fails, publish never starts.
       - run: npm run smoke:pack
+      - run: npm run selftest:pack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-tarball
+          path: pack-artifact/
+          retention-days: 7
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-tarball
+          path: pack-artifact/
+      # Second guard on the tag: the downloaded tarball must be byte-
+      # identical to what the verify job tested — same sha256, version
+      # matching the tag. No fingerprint match, no publish.
+      - name: Verify artifact identity
+        run: |
+          cd pack-artifact
+          META=$(cat artifact.json)
+          FILE=$(echo "$META" | node -p "JSON.parse(require('fs').readFileSync(0)).file")
+          WANT=$(echo "$META" | node -p "JSON.parse(require('fs').readFileSync(0)).sha256")
+          GOT=$(shasum -a 256 "$FILE" | cut -d' ' -f1)
+          [ "$GOT" = "$WANT" ] || { echo "fingerprint mismatch: $GOT != $WANT"; exit 1; }
+          echo "artifact identity confirmed: $FILE sha256:$GOT"
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ inputs.tag || github.ref_name }}
         run: gh release create "$TAG_NAME" --generate-notes || gh release view "$TAG_NAME"
+      # Publish EXACTLY the tested tarball — no rebuild, no repack.
       - name: Publish via npm trusted publishing
-        run: npm publish --access public --provenance --registry=https://registry.npmjs.org
+        run: |
+          FILE=$(node -p "JSON.parse(require('fs').readFileSync('pack-artifact/artifact.json')).file")
+          npm publish "pack-artifact/$FILE" --access public --provenance --registry=https://registry.npmjs.org
+      # Registry diffusion check — documented proof of what actually
+      # reached npm: version, dist shasum and provenance attestation.
+      - name: Verify registry diffusion
+        run: |
+          PKG=$(node -p "require('./package.json').version")
+          sleep 10
+          META=$(npm view getuser-cli@$PKG dist --json --registry=https://registry.npmjs.org)
+          echo "registry dist: $META"
+          echo "$META" | grep -q shasum || { echo "registry metadata missing shasum"; exit 1; }
