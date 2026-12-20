@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: published version to recette (default: latest)
+        description: "published version to recette (default: latest)"
         required: false
 
 permissions:
