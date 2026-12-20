@@ -1,0 +1,38 @@
+name: recette
+
+# SWE-87 — the end-to-end recette runs against the genuinely published
+# artifact: after every release, and on demand with an explicit version.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: published version to recette (default: latest)
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  journey:
+    strategy:
+      matrix:
+        node: ["20", "22"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: resolve version
+        id: v
+        run: |
+          V="${{ inputs.version }}"
+          if [ -z "$V" ]; then V=$(npm view getuser-cli version); fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: recette the installed artifact
+        run: node scripts/recette.mjs
+        env:
+          RECETTE_VERSION: ${{ steps.v.outputs.version }}
