@@ -74,5 +74,23 @@ export function validate(config: unknown): { path: string; message: string }[] {
   if (priv?.mode && !["anonymous", "consented"].includes(priv.mode as string)) {
     errors.push({ path: "privacy.mode", message: "anonymous or consented" });
   }
+  if (dist?.trigger && !["release", "manual"].includes(dist.trigger as string)) {
+    errors.push({ path: "distribution.trigger", message: "release or manual" });
+  }
+  const currency = (dist?.budget as Record<string, unknown> | undefined)?.currency;
+  if (currency !== undefined && (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency))) {
+    errors.push({ path: "distribution.budget.currency", message: "expected a 3-letter code, e.g. EUR" });
+  }
+  // contradictions — the file may be well-typed and still not mean anything
+  if (dist?.approval === "auto" && monthly !== undefined && typeof monthly === "number" && monthly === 0) {
+    errors.push({ path: "distribution", message: "approval auto with a zero budget contradicts itself — either cap spend or require approval" });
+  }
+  if (users?.learn === false && Array.isArray(users?.known) && (users.known as unknown[]).length > 0) {
+    errors.push({ path: "users", message: "learn is false but portraits are declared — pick one source of truth" });
+  }
+  if (c.sdk && typeof c.sdk === "object" && (c.sdk as Record<string, unknown>).token !== undefined
+      && typeof (c.sdk as Record<string, unknown>).token !== "string") {
+    errors.push({ path: "sdk.token", message: "expected a string" });
+  }
   return errors;
 }

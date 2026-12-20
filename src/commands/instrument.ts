@@ -1,6 +1,6 @@
 import { api, BASE } from "../api.js";
 import { readConfig, FILE } from "../yaml.js";
-import { isJson, printJson, info, fail, say, speak, box, banner, bold, dim, ok, warn } from "../out.js";
+import { isJson, printJson, info, fail, say, note, speak, box, banner, bold, dim, ok, warn } from "../out.js";
 import { ensureAuth } from "./session.js";
 import { needProject } from "./project.js";
 
@@ -28,8 +28,21 @@ export async function instrument(argv: string[]): Promise<void> {
     + "and obtain any required consent before initialization. The key above is publishable; it can only send events.",
   );
   info("");
-  if (st.state === "receiving") say(`${ok("●")} I can see — events are flowing and I'm learning from real usage.`);
-  else if (st.state === "silent") say(`${warn("●")} I'm installed but haven't seen anything for 10+ minutes.`);
-  else say(`${dim("○")} Nothing yet. Deploy the snippet, open your app once, then run ${bold("getuser")}.`);
+  // the states are distinct and honest: a key in the file is not an
+  // installation, receiving is not activation
+  type Platform = { last_signal_at?: string; activation_seen?: boolean };
+  const platforms = (st as { platforms?: Platform[] }).platforms ?? [];
+  const last = platforms[0]?.last_signal_at;
+  const lastStr = last ? ` — last event ${last.slice(0, 16).replace("T", " ")}` : "";
+  if (st.state === "receiving") {
+    say(`${ok("●")} receiving events${lastStr}.`);
+    if (platforms[0]?.activation_seen === false)
+      note("receiving is not activation — activation means the product proved value once; keep watching.", 4);
+  } else if (st.state === "silent") {
+    say(`${warn("●")} silence after activity${lastStr} — events stopped 10+ minutes ago.`);
+  } else {
+    say(`${dim("○")} nothing received yet — installation unknown until the first event arrives.`);
+    note("a key in the file is not an installation: deploy the snippet, open the app once.", 4);
+  }
   info("");
 }
