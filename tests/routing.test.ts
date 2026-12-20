@@ -197,3 +197,51 @@ test("threads --approve still approves one action (regression)", async () => {
   assert.equal(last(s).method, "POST");
   assert.equal(last(s).url, `/v1/projects/${PID}/actions/act_1/approve`);
 });
+
+// SWE-89 — reads must never mutate, option values must never become
+// verbs or identifiers, and a task literally titled "done" is created,
+// never transitioned.
+test("tasks --json and --state are reads, never errors or mutations", async () => {
+  const json = run(["tasks", "--json"]);
+  assert.equal(json.status, 0, `stderr: ${json.stderr.slice(0, 200)}`);
+  const s1 = await seen();
+  assert.ok(s1.some((r) => r.method === "GET" && r.url === `/v1/projects/${PID}/tasks`));
+  assert.ok(!s1.some((r) => r.method === "POST"));
+
+  const state = run(["tasks", "--state", "ready"]);
+  assert.equal(state.status, 0);
+  const s2 = await seen();
+  assert.ok(s2.some((r) => r.url === `/v1/projects/${PID}/tasks?state=ready`));
+  assert.ok(!s2.some((r) => r.method === "POST"));
+});
+
+test("tasks new done creates a task titled done — never a transition", async () => {
+  const r = run(["tasks", "new", "done", "--reason", "why"]);
+  assert.equal(r.status, 0, `stderr: ${r.stderr.slice(0, 200)}`);
+  const s = await seen();
+  const posts = s.filter((x) => x.method === "POST");
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].url, `/v1/projects/${PID}/tasks`);
+  assert.equal((posts[0].body as { title?: string }).title, "done");
+  assert.ok(!s.some((x) => x.url.includes("transition")));
+});
+
+test("learn reject without an id makes zero requests", async () => {
+  const r = run(["learn", "reject", "--reason", "why"]);
+  assert.notEqual(r.status, 0);
+  const s = await seen();
+  assert.equal(s.length, 0, `no request may leave — got ${JSON.stringify(s)}`);
+});
+
+test("evidence unknown verb fails without any request; --json reads", async () => {
+  const bad = run(["evidence", "bogusverb"]);
+  assert.notEqual(bad.status, 0);
+  const s1 = await seen();
+  assert.equal(s1.length, 0);
+
+  const json = run(["evidence", "--json"]);
+  assert.equal(json.status, 0, `stderr: ${json.stderr.slice(0, 200)}`);
+  const s2 = await seen();
+  assert.ok(s2.some((r) => r.method === "GET"));
+  assert.ok(!s2.some((r) => r.method === "POST"));
+});

@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { readConfig, setIn, FILE } from "../yaml.js";
 import { isJson, printJson, info, fail, head, say, speak, note, banner, bold, dim, hi, ok, accent } from "../out.js";
-import { flag, plural } from "../types.js";
+import { pos, flag, plural } from "../types.js";
 import { needProject } from "./project.js";
 
 // Understand: who uses the product, and what usage taught the agent.
@@ -99,8 +99,8 @@ export async function insights(argv: string[]): Promise<void> {
   const pid = needProject();
 
   // Reject — the reason feeds learning, the row is never deleted.
-  if (argv[0] === "reject") {
-    const id = argv[1];
+  if (pos(argv)[0] === "reject") {
+    const id = pos(argv)[1];
     if (!id) fail(4, "getuser learn reject <learning-id> --reason <why>");
     const reason = flag(argv, "--reason");
     const r = await api(`/v1/projects/${pid}/learnings/${id}/dismiss`,
@@ -110,8 +110,8 @@ export async function insights(argv: string[]): Promise<void> {
   }
 
   // Convert to a task — an action draft; approval stays with you.
-  if (argv[0] === "act") {
-    const id = argv[1];
+  if (pos(argv)[0] === "act") {
+    const id = pos(argv)[1];
     if (!id) fail(4, "getuser learn act <learning-id>");
     const data = await api(`/v1/projects/${pid}/learnings`) as LearningsResponse;
     const l = data.learnings.find((x) => x.id === id);

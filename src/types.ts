@@ -58,6 +58,28 @@ export const openUrl = (url: string): void => {
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// Flags that consume the next token as their value. An option value must
+// never be mistaken for a verb, a title or an identifier (SWE-89).
+const VALUE_FLAGS = new Set([
+  "--reason", "--depends", "--external", "--est", "--priority", "--state",
+  "--channel", "--pin", "--provider", "--brief", "--amount", "--slots",
+  "--guest", "--slot", "--rec", "--kind", "--minutes", "--limit", "--url",
+]);
+
+// Positionals with every flag — and the values of value-flags — removed.
+export function pos(argv: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith("-")) {
+      if (VALUE_FLAGS.has(a)) i++;
+      continue;
+    }
+    out.push(a);
+  }
+  return out;
+}
+
 export const flag = (argv: string[], name: string): string | undefined => {
   const i = argv.indexOf(name);
   return i === -1 ? undefined : argv[i + 1];
