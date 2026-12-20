@@ -45,9 +45,8 @@ const COMMAND_HELP: Record<string, CommandHelp> = {
   ] },
   product: { usage: [
     "getuser product [--json]",
-    "getuser product correct <capability> --status <status> --reason <why> [--yes]",
     "getuser product --changes [--json]",
-  ] },
+  ], limits: "manual capability correction is temporarily unavailable because the CLI/backend correction contract disagrees; the read view and change history remain available" },
   progress: { usage: ["getuser progress [--json]"] },
   sdk: { usage: ["getuser sdk [--json]"] },
   validate: { usage: ["getuser validate [--json]"] },
@@ -77,7 +76,7 @@ const COMMAND_HELP: Record<string, CommandHelp> = {
   users: { usage: ["getuser users [--json]"], migration: "use `getuser learn`",
     limits: "the old usage table is incomplete compared with the learn view" },
   threads: { usage: ["getuser threads [--json]", "getuser threads --approve <action>"], migration: "use `getuser inbox`",
-    limits: "kept for scripts; inbox review/approve is the public decision path" },
+    limits: "kept for scripts; the interactive inbox is the working decision path, while scripted inbox decisions are temporarily unavailable" },
   today: { usage: ["getuser today [--minutes <n>]"], migration: "use bare `getuser`",
     limits: "the separate today view is transitional; the brief owns the daily budget" },
   tasks: { usage: [
@@ -124,9 +123,9 @@ const COMMAND_HELP: Record<string, CommandHelp> = {
   ], migration: "review paid placement opportunities in the console",
     limits: "sandbox-only commercial flow; never suggested by the public brief" },
   plan: { usage: ["getuser plan [--json]"], migration: "act on conversations in `getuser inbox`",
-    limits: "the old plan workflow is retired; it is not the distribution model anymore" },
+    limits: "the old plan workflow is retired; it is not the distribution model anymore; scripted inbox decisions are temporarily unavailable" },
   launch: { usage: ["getuser launch <plan> --yes"], migration: "approve the exact inbox draft instead",
-    limits: "retired plan publishing remains only until active legacy plans are drained" },
+    limits: "retired plan publishing remains only until active legacy plans are drained; scripted inbox approval is temporarily unavailable" },
 };
 
 export function commandHelp(name: string): void {

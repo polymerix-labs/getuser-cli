@@ -320,7 +320,7 @@ test("legacy contextual help exits before any HTTP and names its replacement hon
 });
 
 test("public contextual help is local and states current limits honestly", async () => {
-  for (const cmd of ["inbox", "validate"]) {
+  for (const cmd of ["inbox", "validate", "product"]) {
     await seen();
     const r = run([cmd, "--help"], projectDir());
     assert.equal(r.status, 0, `${cmd}: ${r.stderr.slice(0, 200)}`);
@@ -330,6 +330,8 @@ test("public contextual help is local and states current limits honestly", async
   }
   const inboxHelp = run(["inbox", "--help"], projectDir());
   assert.match(inboxHelp.stderr, /positional-routing regression|temporarily unavailable/i);
+  const productHelp = run(["product", "--help"], projectDir());
+  assert.match(productHelp.stderr, /correction contract disagrees|temporarily unavailable/i);
 });
 
 test("validate --remote is honest: nonzero, explicit unavailability, zero HTTP", async () => {
