@@ -23,6 +23,7 @@ const table: Record<string, (a: string[]) => Promise<void> | void> = {
   connect: cmd.connect,
   connections: cmd.connections,
   product: cmd.product,
+  discover: cmd.discover,
   pause: cmd.pause,
   resume: cmd.resume,
   validate: cmd.validateCmd,
