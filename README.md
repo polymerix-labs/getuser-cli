@@ -79,11 +79,11 @@ Run bare `getuser` any time. You get the brief: novelties since your last visit 
 
 `getuser inbox` is interactive: move through items, open one, approve the draft, edit it first, or cancel it. Editing invalidates the previous approval — what ships is what you last saw. Every mutation asks for confirmation; a bare `getuser inbox` never writes anything.
 
-Non-interactive for scripts: `getuser inbox review <item>` prints the draft, `getuser inbox approve <item> --yes` sends it (idempotency-keyed, so a retried command never double-posts), `getuser inbox edit` and `getuser inbox cancel` round out the set. Everything is also available as `--json`.
+Non-interactive decision commands (`review`, `approve`, `edit`, `cancel`) are part of the target contract, but they are **unavailable in this version** because of a positional-routing regression. They must not be used in scripts yet: the incomplete migration is explicit here rather than silently falling back to the inbox list. The interactive inbox remains the working decision surface; the scripted repair is the next Inbox migration step.
 
 ## Product — a living profile
 
-`getuser product` shows what Getuser actually knows about your product: the claims it uses to match demand, the evidence behind each claim, the limits it has learned — and which conversations are currently blocked by which limit. Correct a claim and the correction propagates to matching: the memory is the project's, and it stays honest because you can see it.
+`getuser product` shows what Getuser actually knows about your product: the claims it uses to match demand, the evidence behind each claim, the limits it has learned — and which conversations are currently blocked by which limit. Manual capability correction is part of the target contract, but it is **unavailable in this version** because the CLI/backend correction contract disagrees; the read view and change history remain available, and the incomplete migration is stated rather than silently retried.
 
 ## Learn — what the market teaches
 

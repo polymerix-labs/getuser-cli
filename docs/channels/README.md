@@ -20,7 +20,7 @@ These guides describe the service adapters, not a promise that every provider is
 ## How to read a guide
 
 1. Choose a destination where you have permission to participate. Check the linked provider reference and any local rules.
-2. Run `getuser init` in your project. Keep `approval: required` and `budget.monthly: 0` under `distribution` for a manually reviewed, free-only plan. Third-party fees can still apply.
+2. Run bare `getuser` in your project to link it. Keep `approval: required` and `budget.monthly: 0` under `distribution` in `getuser.yaml` for manually reviewed, free-only distribution. Third-party fees can still apply.
 3. Follow the connection instructions. `$VARIABLE` values are shell placeholders, not configuration files. Don't paste private values into a public issue.
-4. Inspect `getuser plan --json` for the selected destination and draft. Decline if a required field, review step or permission is missing.
-5. After approval, inspect `getuser live` and `getuser report`. When in doubt, verify the destination directly before retrying.
+4. Inspect the proposed conversation or draft with `getuser inbox --json` (or `getuser inbox review <item>` for one item). Decline if a required field, review step or permission is missing.
+5. After approval, inspect the outcome in `getuser inbox` and the attribution in `getuser learn`. When in doubt, verify the destination directly before retrying.
