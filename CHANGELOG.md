@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.13.0...getuser-cli-v0.14.0) (2026-12-20)
+
+
+### Features
+
+* **progress:** render the delta with its comparison date (SWE-84) ([#56](https://github.com/polymerix-labs/getuser-cli/issues/56)) ([ec670fb](https://github.com/polymerix-labs/getuser-cli/commit/ec670fba46dabc251c1d69eaddff66d80248b875))
+
 ## [0.13.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.12.0...getuser-cli-v0.13.0) (2026-12-20)
 
 
