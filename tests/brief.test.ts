@@ -98,7 +98,7 @@ function firstJsonDocument(buf: string): unknown {
 
 test("window novelties render with their channel", async () => {
   wire();
-  await guide(["getuser"]);
+  await guide([]);
   assert.match(stderrBuf, /While you were building/);
   assert.match(stderrBuf, /ana answered about offline mode/);
   assert.match(stderrBuf, /offline-inference/);
@@ -106,7 +106,7 @@ test("window novelties render with their channel", async () => {
 
 test("tasks render with minutes and the honest total", async () => {
   wire();
-  await guide(["getuser"]);
+  await guide([]);
   assert.match(stderrBuf, /What matters today/);
   assert.match(stderrBuf, /8m\s+reply to ana/);
   assert.match(stderrBuf, /13 of 30 minutes — then back to code/);
@@ -114,7 +114,7 @@ test("tasks render with minutes and the honest total", async () => {
 
 test("a successful render confirms the snapshot back", async () => {
   wire();
-  await guide(["getuser"]);
+  await guide([]);
   await new Promise((r) => setTimeout(r, 50));
   const conf = calls.find((c) => /brief\/rendered/.test(c.url));
   assert.ok(conf, "render confirmed");
@@ -124,7 +124,7 @@ test("a successful render confirms the snapshot back", async () => {
 
 test("--json never consumes the window", async () => {
   wire();
-  await guide(["getuser", "--json"]);
+  await guide(["--json"]);
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(calls.filter((c) => /brief\/rendered/.test(c.url)).length, 0);
   const parsed = firstJsonDocument(stdoutBuf) as { brief: { total_minutes: number } };
@@ -133,13 +133,13 @@ test("--json never consumes the window", async () => {
 
 test("first brief says so honestly", async () => {
   wire({ brief: { ...BRIEF, first_brief: true, window_since: null } });
-  await guide(["getuser"]);
+  await guide([]);
   assert.match(stderrBuf, /first brief/);
 });
 
 test("empty window and empty day are valid answers, not padding", async () => {
   wire({ brief: { ...BRIEF, window: [], tasks: [], empty_day: true, total_minutes: 0 } });
-  await guide(["getuser"]);
+  await guide([]);
   assert.match(stderrBuf, /nothing new since your last brief/);
   assert.match(stderrBuf, /never padded/);
 });
@@ -161,7 +161,7 @@ test("brief endpoint failure falls back without blanking", async () => {
   const dir = mkdtempSync(join(tmpdir(), "gu-brief-"));
   writeFileSync(join(dir, "getuser.yaml"), "project: prj_test\n");
   process.chdir(dir);
-  await guide(["getuser"]);
+  await guide([]);
   assert.match(stderrBuf, /Nothing needs you right now|inbox/);
   assert.equal(calls.filter((c) => /brief\/rendered/.test(c.url)).length, 0);
 });

@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import "./test-scratch.mjs";
 
 const VERSION = process.env.RECETTE_VERSION ?? "0.13.0";
 const here = dirname(fileURLToPath(import.meta.url));

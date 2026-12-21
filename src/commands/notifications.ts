@@ -52,11 +52,11 @@ export async function notifications(argv: string[]): Promise<void> {
     }) as { prefs: Prefs };
     if (isJson(argv)) return printJson(r);
     if (r.prefs.frequency === "off") {
-      ok("Notifications off — effective immediately.");
+      info(ok("Notifications off — effective immediately."));
       return;
     }
-    ok(`${r.prefs.frequency} digest · ${r.prefs.hour}:00 ${r.prefs.timezone}`
-       + ` · ${r.prefs.categories.join(", ")}`);
+    info(ok(`${r.prefs.frequency} digest · ${r.prefs.hour}:00 ${r.prefs.timezone}`
+       + ` · ${r.prefs.categories.join(", ")}`));
     return;
   }
 

@@ -63,25 +63,23 @@ distribution:
 | أين أنت الآن | ابدأ من | نتيجة مفيدة |
 | --- | --- | --- |
 | التحقق من فكرة | `getuser discover` | الكلمات التي يستخدمها الناس لوصف المشكلة. |
-| إطلاق مشروع مفتوح المصدر | `getuser threads` | سؤال محدد يمكنك الإجابة عنه مع مسودة للمراجعة. |
-| تشغيل SaaS | `getuser insights` | أدلة عن المصادر التي تؤدي للتفعيل بعد تفعيل [القياس](#قياس-التفعيل). |
-| تقسيم الوقت بين مشاريع | `getuser portfolio` | مقارنة تُظهر كم من البيانات تستند إليه كل توصية. |
+| إطلاق مشروع مفتوح المصدر | `getuser inbox` | سؤال محدد يمكنك الإجابة عنه مع مسودة للمراجعة. |
+| تشغيل SaaS | `getuser learn` | أدلة عن المصادر التي تؤدي للتفعيل بعد تفعيل [القياس](#قياس-التفعيل). |
 
 <details>
 <summary><strong>كيفية التحقق من القواعد ومزامنتها وتغييرها</strong></summary>
 
-نفّذ `getuser validate` محليًا ثم راجع `git diff -- getuser.yaml`. التحقق يفحص الملف لا صلاحيات الحسابات. دفع git وحده لا يزامن الإعدادات. عند تسجيل إصدار مسلَّم، يرسل `getuser release <version>` الإعدادات دون كتلة `sdk` مع Git remote.
+راجع الملف باستخدام `getuser validate` و`git diff -- getuser.yaml`.
 
 | الإعداد | ما الذي يتغير |
 | --- | --- |
 | `distribution.approval` | المراجعة هي الافتراضي. `auto` قد ينشر الإجراءات المجانية المؤهلة دون مطالبة أخرى. |
 | `distribution.budget.monthly` | سقف الإنفاق باليورو. رفعه لا يموّل محفظتك. |
 | `distribution.test` | `true` يطلب مقارنة. الوجهات الفعلية تعتمد على قدرات القنوات والوصول. |
-| `distribution.schedule.at` | اطلب وقت نشر بصيغة ISO 8601. تحقق من التشغيل عبر `getuser live`. |
 | `distribution.history` | يعطي سياقًا عن منشورات سابقة. الرابط لا يخوّل حسابًا. |
 | `users.known` | يسجل الأدوار والمشكلات المؤكدة. لا تضع بيانات شخصية. |
 
-أبقِ رموز تسجيل الدخول ومفاتيح المزوّدين خارج Git. استخدم `getuser connect <provider>` للوصول إلى القنوات. رمز SDK هو مفتاح أحداث قابل للنشر، ليس بيانات دخولك.
+لا تحفظ المفاتيح الخاصة في Git. أدِر الاتصالات من لوحة التحكم.
 
 </details>
 
@@ -93,24 +91,9 @@ distribution:
 
 المستقل لا يبحث عن *مزامنة ثنائية*. هو يحاول حماية علاقة بعميل.
 
-إليك CLI مع سلسلة ومسودة افتراضيتين، مختصرتين للوضوح:
+`getuser inbox`
 
-```console
-$ getuser threads
-
-  1 conversation deserves attention:
-    · Can I block time across two client calendars privately?
-      reddit · 2h ago
-
-  Replies drafted — your yes sends each:
-
-  1  reddit · r/freelance · act_demo
-  ╭─ reply ─────────────────────────────────────────────────────────╮
-  │ Try sharing availability only. Create an event called “Private  │
-  │ test” and check the second calendar as a guest. Can you see the │
-  │ title or the meeting link, or just “Busy”?                      │
-  ╰─────────────────────────────────────────────────────────────────╯
-```
+> Try sharing availability only. Create an event called “Private test” and check the second calendar as a guest. Can you see the title or the meeting link, or just “Busy”?
 
 المسودة لا تحتاج حتى رابطًا. اقرأ السلسلة الأصلية، وتحقق من قواعد المجتمع، وتأكد أن النصيحة تنطبق على تلك التقاويم. إن ذكرت أداتك، قل إنك بنيتها.
 
@@ -129,7 +112,7 @@ $ getuser threads
 
 ### 1. تحقق مما فهمه Getuser
 
-**تحقق من Git remote قبل الإعداد.** يرسل Getuser اسم المشروع ورابطه إلى الخدمة. وقد ترسل المزامنة Git remote أيضًا حتى مع `--url` مختلف. لمشاركة صفحة منتج عامة فقط، ابدأ في مجلد بلا Git remote واستخدم `getuser onboard --url https://example.com` مع رابطك.
+`getuser --url https://example.com`
 
 شغّل `getuser` وسجّل الدخول عبر المتصفح. يقرأ Getuser بيانات المشروع المحلية، ويربط المجلد عبر `getuser.yaml`، ويعرض فهمه لمنتجك.
 
@@ -145,59 +128,36 @@ getuser inbox --unread
 
 ### 2. أعطه الوقت الذي تملكه فعلًا
 
-```sh
-getuser today --minutes 15
-```
-
-يختار `today` مهامًا تناسب وقتك، بالترتيب، لكل منها سبب. الافتراضي 30 دقيقة. في يوم هادئ، هذه نتيجة جيدة تمامًا:
-
-```text
-Nothing worth doing today — that's a real answer. Every task needs a reason,
-and I won't invent filler for your 15 minutes.
-```
-
-أغلق الطرفية. الاكتشاف يعمل على الخدمة بين الجلسات. غدًا يفتح `getuser` موجزك: مهام جاهزة ومسودات وعناصر غير مقروءة وتشغيلات نشطة. استخدم `getuser tasks` للوحة كاملة، بما فيها عمل ينتظر اعتمادًا كطلب دمج GitHub مرتبط.
+افتح الملخص اليومي باستخدام `getuser`.
 
 ### 3. قرر ما يستحق ردًا
 
 ```sh
-getuser threads          # قائمة المحادثات ومعاينات المسودات
-getuser threads --json   # الإجراءات المعلقة كاملة مع المسودات الطويلة
-getuser connections      # أي الحسابات موصولة
+getuser inbox
+getuser inbox --json
 ```
 
-معاينة الطرفية تُظهر حتى 12 سطرًا لكل مسودة. قبل الموافقة تحقق من النص الكامل والهدف والحساب. تغطي [أدلة القنوات](channels/README.md) الصلاحيات والقواعد المحلية لـ[Reddit](channels/reddit.md) و[GitHub Discussions](channels/github-discussions.md) و[DEV](channels/devto.md) و[Bluesky](channels/bluesky.md) وغيرها. دعم الاكتشاف والنشر والتقارير يختلف حسب المزوّد.
-
-| قرارك | الأمر |
-| --- | --- |
-| أجّله | `getuser inbox` للمراجعة أو التأجيل |
-| احذف المسودة | `getuser threads --cancel <action-id>` |
-| وافق على إجراء حقيقي | `getuser threads --approve <action-id>` |
-| تحقق من النشر | `getuser live --watch` |
-
-استبدل `<action-id>` بمعرّف المسودة. **الموافقة تُدرج التنفيذ في الطابور. التسليم نتيجة منفصلة.** Ctrl+C يوقف المراقبة ولا يلغي الإجراء.
+راجع الوجهة والحساب والمحتوى في صندوق الوارد التفاعلي. الموافقة ليست إثباتًا للتسليم.
 
 ## قياس التفعيل
 
 لأداة التقويم، أول انتصار هو **كتلة مشغول متزامنة دون كشف تفاصيل خاصة**. تفاعل على منشور لا يخبرك إن حدث ذلك. يتيح [Getuser Web SDK](https://github.com/polymerix-labs/getuser-web#readme) تسجيل تلك اللحظة.
 
 ```sh
-getuser instrument       # اطبع إعداد هذا المشروع وتحقق من وصول الأحداث
-getuser insights         # افصل النتائج المقاسة عن الفرضيات
-getuser insights --json  # يشمل الإسناد حسب المصدر
+getuser sdk       # اطبع إعداد هذا المشروع وتحقق من وصول الأحداث
+getuser learn         # افصل النتائج المقاسة عن الفرضيات
+getuser learn --json  # يشمل الإسناد حسب المصدر
 ```
 
 | سؤال | أين تنظر | ماذا تفعل بالجواب |
 | --- | --- | --- |
-| هل ردّ أحد؟ | `getuser report --run <run-id>` | اقرأ التفاعلات والتعليقات والتكلفة المُبلغ عنها مع السلسلة. |
-| هل استخدم أحد الميزة؟ | `getuser instrument` → `getuser insights` | تأكد من وصول الأحداث قبل تفسير غياب التفعيلات. |
-| ما الذي يوقف التبنّي؟ | `getuser inbox` → `getuser insights` | ابحث عن اعتراضات متكررة. سؤال واحد دليل لا اتجاه. |
-| أي مشروع يستحق ساعتي القادمة؟ | `getuser portfolio` | قارن التفعيلات مع الجلسات وأعداد الإشارات وجودة البيانات. |
+| هل استخدم أحد الميزة؟ | `getuser sdk` → `getuser learn` | تأكد من وصول الأحداث قبل تفسير غياب التفعيلات. |
+| ما الذي يوقف التبنّي؟ | `getuser inbox` → `getuser learn` | ابحث عن اعتراضات متكررة. سؤال واحد دليل لا اتجاه. |
 
 <details>
 <summary><strong>ربط تطبيق ويب بالنتيجة التي تهمك</strong></summary>
 
-ثبّت [SDK المتصفح](https://www.npmjs.com/package/getuser-web) في تطبيق الويب. `getuser instrument` لا يعدّل شيفرتك.
+ثبّت [SDK المتصفح](https://www.npmjs.com/package/getuser-web) في تطبيق الويب. `getuser sdk` لا يعدّل شيفرتك.
 
 ```sh
 npm install getuser-web
@@ -225,55 +185,26 @@ document.addEventListener("calendar:busy-block-confirmed", () => {
 
 ### أغلق الحلقة عند التسليم
 
-لنفترض أنك اختبرت إعادة الجدولة وأصلحت تسريبًا في تفاصيل الاجتماع. بعد النشر، سجّل الإصدار وراجع ما تغيّر:
-
 ```sh
-getuser release 1.4.0
 getuser product --changes
 getuser inbox
 ```
 
-يسجّل `release` إصدارًا موجودًا. لا ينشر شيفرة. عُد إلى السؤال الأصلي بالسلوك المختبر والقيود. **هذا جمهور إطلاق تعرف كيف تساعده.**
-
 ## الأوامر
 
-نفّذ `getuser help` للجولة القصيرة. **العروض الثلاثة التي تُخلط غالبًا:**
-
-| الأمر | ما تراه |
-| --- | --- |
-| `getuser discover` | ما يسأل عنه الناس عبر المصادر المفحوصة. |
-| `getuser inbox` | ما يحتاج انتباهك: ردود ومتابعات. |
-| `getuser threads` | محادثات ومسودات معلقة يمكنك الموافقة عليها أو إلغاؤها فرديًا. |
-
-<details>
-<summary><strong>الفهرس الكامل · 31 أمرًا مسجلًا في getuser-cli 0.10.1</strong></summary>
-
-شغّل `getuser` وحده للإعداد أو المتابعة أو رؤية موجزك. استبدل القيم بين قوسين بقيمك. الفهرس يشمل الأوامر الغائبة عن شاشة المساعدة القصيرة.
-
-| الهدف | الأوامر |
-| --- | --- |
-| تسجيل الدخول أو مسح الجلسة المحلية | `getuser login` · `getuser logout` |
-| إعداد مجلد أو ربطه | `getuser onboard` · `getuser init` |
-| فحص ملف المشروع محليًا | `getuser validate` |
-| فحص المنتج وادعاءاته | `getuser product` · `getuser evidence` |
-| تسجيل إصدار مسلَّم | `getuser release <version>` |
-| إيجاد أسئلة وفرز محادثات | `getuser discover` · `getuser inbox` |
-| اختيار عمل اليوم أو رؤية اللوحة | `getuser today` · `getuser tasks` |
-| تخويل مزوّد أو مراجعة الوصول | `getuser connect <provider>` · `getuser connections` |
-| مراجعة مسودات وتأكيد التسليم | `getuser threads` · `getuser live` |
-| النتائج والتكاليف | `getuser report` · `getuser credits` |
-| القياس والاستخدام | `getuser instrument` · `getuser users` · `getuser insights` |
-| مقارنة المشاريع | `getuser portfolio` |
-| التقدم والروابط العامة | `getuser progress` · `getuser share` |
-| إدارة الملخصات | `getuser notifications` |
-| عضوية شبكة التوصيات | `getuser network` |
-| إيقاف أو استئناف المشروع | `getuser pause` · `getuser resume` |
-| بيئة اختبار فقط · مشكلة توجيه معروفة في 0.10.1 | `getuser placements` |
-| مهجور · للمشاريع القديمة | `getuser plan` · `getuser launch` |
-
-**ملاحظة إصدار:** في npm `0.10.1`، بعض الأوامر الفرعية الموضعية تعود إلى عرض القائمة بدل تنفيذ التغيير: إنشاء المهام وانتقالاتها، عمليات evidence الفردية، إجراءات insights وتغييرات الشبكة. أمر placements يوجّه الطلبات بشكل خاطئ أيضًا. لا تعتمد على هذه العمليات في هذا الإصدار.
-
-</details>
+```sh
+getuser
+getuser discover
+getuser inbox
+getuser learn
+getuser product
+getuser progress
+getuser sdk
+getuser validate
+getuser notifications
+getuser share
+getuser logout
+```
 
 <details>
 <summary><strong>إيجاد الطلب والتحقق من الأدلة</strong></summary>
@@ -282,10 +213,7 @@ getuser inbox
 | --- | --- |
 | `getuser discover --live` | شاهد الإشارات تصل. الفحص الهادئ يصف فقط المصادر المفحوصة. |
 | `getuser inbox --channel reddit` | ركّز على محادثات قناة واحدة. |
-| `getuser evidence` | راجع مكتبة أدلة المشروع. |
-| `getuser users` | افحص الاستخدام والملفات المستنتجة. الجلسات ليست أشخاصًا فريدين. |
-| `getuser users --pin <id>` | احفظ ملفًا أكّدته بنفسك في `users.known`. |
-| `getuser insights` | من يحتاج المنتج، لماذا لا يتبنّاه بعضهم، ما الذي أدى للاستخدام، وماذا تختبر تاليًا. |
+| `getuser learn` | من يحتاج المنتج، لماذا لا يتبنّاه بعضهم، ما الذي أدى للاستخدام، وماذا تختبر تاليًا. |
 
 </details>
 
@@ -307,16 +235,12 @@ getuser notifications --off                   # تعطيل الملخصات
 <details>
 <summary><strong>افهم التكاليف قبل التفكير بالوصول المدفوع</strong></summary>
 
-يعرض `getuser credits` الأموال المتاحة والمحجوزة. رصيد المحفظة وميزانية EUR في YAML عنصرا تحكم منفصلان. إضافة أرصدة قد تفتح دفعًا؛ ليست استعلام رصيد.
-
 **الإعلانات المدفوعة حاليًا بيئة اختبار**، لا عرضًا لمخزون حقيقي أو وصول مضمون. الإعلان الحقيقي يتطلب شريكًا متعاقدًا وموافقة منفصلة على مبلغ أقصى. الحجز يجمّد أموالًا؛ المسودة ليست إثبات تسليم. الطلب غير المؤكد يحتاج تسوية قبل محاولة أخرى.
 
 </details>
 
 <details>
 <summary><strong>استكشاف توصيات اختيارية بين المنتجات</strong></summary>
-
-يعرض `getuser network` المشاركة والتوصيات والعدادات المقاسة. يعلن المضيف أين يمكن أن تظهر توصية، مثل حالة فارغة. يجب موافقة المنتجين قبل التفعيل. ويحتاج المضيف أيضًا لدمج [SDK الويب](https://github.com/polymerix-labs/getuser-web) لعرضها.
 
 المطابقات مقترحات. يمكن لأي طرف رفض توصية أو إيقافها. الإعلانات المموّلة موسومة، والإسناد يستخدم مفاتيح إحالة معتمة بدل تمرير هويات المستخدمين بين المنتجات.
 
@@ -327,14 +251,11 @@ getuser notifications --off                   # تعطيل الملخصات
 
 ```sh
 getuser validate              # فحص محلي؛ الإعداد غير الصالح يخرج برمز 2
-getuser today --minutes 15 --json
-getuser threads --json
-getuser portfolio --json
+getuser --json
+getuser inbox --json
 ```
 
 في الأوامر المدعومة، `--json` يكتب البيانات إلى stdout. **ليس** تجربة جافة. لـ`getuser validate --json` افحص مصفوفة `errors` المرجعة. استخدم `NO_COLOR=1` لسجلات بسيطة.
-
-`getuser pause --run <run-id>` يستهدف تشغيلًا واحدًا؛ `getuser resume` يستأنف المشروع. الإيقاف لا يسحب المنشورات ولا يعكس الرسوم.
 
 </details>
 
@@ -342,10 +263,8 @@ getuser portfolio --json
 
 | ما تراه | ماذا تجرب |
 | --- | --- |
-| `threads` مفقود أو المساعدة تبدأ بـ`plan` | تحقق بـ`npm ls -g getuser-cli --depth=0` ثم حدّث بـ`npm install -g getuser-cli@latest`. حزمة `0.10.1` تبلّغ رقمًا أقدم مع `--version`. |
 | `getuser` يعرض فقط `serve` و`migrate` | وجدت صدفتك خادم Python. نفّذ `npx getuser-cli@latest --help` أو عطّل بيئة Python. |
-| لا Git remote | نفّذ `getuser onboard --url https://example.com` برابط مشروعك العام. |
-| لا محادثات بعد | راجع `getuser product` ثم `getuser discover` لآخر فحص. تحقق من وصول المصادر بـ`getuser connections`. |
+| لا Git remote | نفّذ `getuser --url https://example.com` برابط مشروعك العام. |
 | `Could not reach Getuser` | المساعدة والتحقق يعملان محليًا. الدخول والاكتشاف والتقارير تتطلب الخدمة. `GETUSER_API` الافتراضي `https://api.getuser.io`؛ استخدم فقط نقطة نهاية تثق بها لرمزك. |
 
 ## جرّبه على الميزة التي سلّمتها للتو

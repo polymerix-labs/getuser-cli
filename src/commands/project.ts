@@ -66,10 +66,8 @@ export async function syncConfig(pid: string, repository?: string): Promise<Conf
   const { sdk: _sdk, ...config } = readConfig() ?? {};
   if (!existsSync(FILE)) return "absent";
 
-  // `repository` is the URL the user actually consented to. Falling back to
-  // the git remote is only acceptable for explicit legacy commands — never
-  // retransmit a remote the user declined during onboarding (SWE-92).
-  const repoUrl = repository ?? gitRemote();
+  // Only transmit the URL the user consented to during onboarding.
+  const repoUrl = repository;
 
   // 1. Fetch the accepted remote revision — to compare, never to rebase
   // silently: the base of a push is what the user reconciled with.

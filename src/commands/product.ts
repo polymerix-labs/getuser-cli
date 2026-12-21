@@ -1,6 +1,6 @@
 import { api, BASE } from "../api.js";
 import { isJson, printJson, info, head, say, speak, note, banner, bold, dim, hi, ok, warn, accent } from "../out.js";
-import { plural, flag, pos } from "../types.js";
+import { plural } from "../types.js";
 import { needProject } from "./project.js";
 import { runView, type StreamStatus } from "../live/view.js";
 import type { FooterState } from "../live/footer.js";
@@ -274,42 +274,6 @@ async function mergeProfile(state: State, pid: string): Promise<void> {
 
 export async function product(argv: string[]): Promise<void> {
   const pid = needProject();
-
-  // Correction flow — pick a claim, motivated correction, preview,
-  // confirm. Non-interactive form: flags carry everything.
-  if (pos(argv)[0] === "correct") {
-    const key = pos(argv)[1];
-    if (!key || key === "correct") {
-      const { fail } = await import("../out.js");
-      fail(2, "getuser product correct <capability-key> --status <status> --reason <why>");
-    }
-    const status = flag(argv, "--status") ?? "";
-    const reason = flag(argv, "--reason") ?? "";
-    if (!status || !reason) {
-      const { fail } = await import("../out.js");
-      fail(2, "a correction needs --status and --reason — an unmotivated correction is not auditable");
-    }
-    const p = await api(`/v1/projects/${pid}/product`) as Profile;
-    const current = [...p.capabilities, ...p.limitations].find((c) => c.claim === key || c.claim?.startsWith(key));
-    // preview — the diff before anything is written
-    banner("Correction preview — nothing written yet.");
-    info("");
-    say(`  claim:    ${bold(key)}`);
-    say(`  before:   ${current ? current.status : dim("unknown claim — will be created as a correction")}`);
-    say(`  after:    ${hi(status)}`);
-    say(`  reason:   ${reason}`);
-    info("");
-    if (!argv.includes("--yes")) {
-      const { fail } = await import("../out.js");
-      fail(2, "preview only — re-run with --yes to apply. corrections always show their diff first.");
-    }
-    const res = await api(`/v1/projects/${pid}/product/capabilities/${encodeURIComponent(key)}`, {
-      method: "PATCH", body: { patch: { status, reason } },
-    }) as { state?: string };
-    say(`  ${ok("✓")} correction recorded${res.state === "needs_review" ? " — pending review" : " and applied"}. it survives the next snapshot or comes back explained, never silently dropped.`);
-    info("");
-    return;
-  }
 
   if (argv.includes("--changes")) return showChanges(pid, argv);
 

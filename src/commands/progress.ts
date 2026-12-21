@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import {
-  isJson, printJson, info, head, say, speak, banner, bold, dim, ok,
+  isJson, printJson, info, head, say, speak, banner, bold, dim,
 } from "../out.js";
 import { needProject } from "./project.js";
 

@@ -25,9 +25,9 @@ export async function share(argv: string[]): Promise<void> {
     }) as Vis;
     if (isJson(argv)) return printJson(r);
     const v = r.progress_visibility;
-    ok(`visibility — calendar:${v.calendar ? "on" : "off"}`
+    info(ok(`visibility — calendar:${v.calendar ? "on" : "off"}`
        + ` score:${v.score ? "on" : "off"}`
-       + ` outcomes:${v.outcomes ? "on" : "off"}`);
+       + ` outcomes:${v.outcomes ? "on" : "off"}`));
     return;
   }
 

@@ -6,7 +6,7 @@ import { needProject } from "./project.js";
 
 // The tracking SDK — the agent asks for it when it needs measurements.
 
-export async function instrument(argv: string[]): Promise<void> {
+export async function sdk(argv: string[]): Promise<void> {
   await ensureAuth();
   const pid = needProject();
   const token = readConfig()?.sdk?.token;

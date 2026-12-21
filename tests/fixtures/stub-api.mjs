@@ -72,9 +72,6 @@ const onboarding = [
   [/^GET \/v1\/projects\/[^/]+\/actions/, () => control().actions ?? { actions: [] }],
   [/^GET \/v1\/projects\/[^/]+\/runs$/, () => ({ runs: [] })],
   [/^GET \/v1\/projects\/[^/]+\/today/, () => control().today ?? { tasks: [] }],
-  [/^GET \/v1\/projects\/[^/]+\/tasks/, () => ({ tasks: [] })],
-  [/^POST \/v1\/projects\/[^/]+\/tasks$/, () => ({ task_id: "tsk_new" })],
-  [/^POST \/v1\/projects\/[^/]+\/tasks\/[^/]+\/transition$/, () => ({ ok: true })],
 ];
 
 const discovery = [
@@ -163,18 +160,19 @@ const canned = [
       subject: "s", claim: "c",
       recommendation: { action_type: "reply", channel: "devto", basis: "b" } }],
   }],
-  [/^GET \/v1\/plans\/pl_1$/, {
-    id: "pl_1", state: "ready", providers: ["devto"],
-    contents: { devto: {} }, content_hash: "h", max_total_cents: 0,
+  [/^GET \/v1\/projects\/[^/]+\/notifications\/prefs$/, {
+    prefs: { frequency: "weekly", hour: 9, timezone: "UTC",
+      categories: ["replies"], updated_at: null },
   }],
-  [/^GET \/v1\/projects\/[^/]+\/evidence\/ev_1$/, {
-    evidence: { id: "ev_1", kind: "metric", title: "t",
-      verification: "verified", content: {} },
+  [/^PUT \/v1\/projects\/[^/]+\/notifications\/prefs$/, {
+    prefs: { frequency: "daily", hour: 8, timezone: "Europe/Paris",
+      categories: ["replies", "tasks"], updated_at: "2026-02-01T12:00:00Z" },
   }],
-  [/network\/recommendations|\/v1\/network\/rec_1/, {
-    recommendation: { id: "rec_1", state: "proposed",
-      host_project_id: PID, guest_project_id: "prj_x", slot: "s" },
+  [/^GET \/v1\/projects\/[^/]+\/notifications\/digest$/, { digest: null }],
+  [/^PUT \/v1\/projects\/[^/]+\/public-space\/progress$/, {
+    progress_visibility: { calendar: true, score: true, outcomes: false },
   }],
+  [/^GET \/v1\/projects\/[^/]+\/public-space$/, { slug: "demo", enabled: true }],
 ];
 
 // SWE-72 — revisioned config semantics mirroring the backend domain:

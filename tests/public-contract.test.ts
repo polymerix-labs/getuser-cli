@@ -4,14 +4,13 @@ import { spawnSync, spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { bin, prefix } from "./fixtures/cli.js";
 
 // SWE-91 — the public contract, exercised on the real entrypoint against
 // the instrumented stub. These tests deliberately observe BOTH streams,
 // the exit code, side effects and the exact HTTP journal: a green render
 // is never enough.
 
-const tsx = join(process.cwd(), "node_modules", ".bin", "tsx");
-const entry = process.env.SMOKE_ENTRY ?? join(process.cwd(), "src", "index.ts");
 const stubFile = join(process.cwd(), "tests", "fixtures", "stub-api.mjs");
 const PID = "prj_smoke";
 
@@ -64,8 +63,7 @@ async function seen(): Promise<Seen[]> {
 }
 
 function run(args: string[], cwd: string, homeDir = home, answers = "") {
-  const bin = entry.endsWith(".js") ? process.execPath : tsx;
-  return spawnSync(bin, [entry, ...args], {
+  return spawnSync(bin, [...prefix, ...args], {
     encoding: "utf8", timeout: 15000, cwd,
     env: { ...process.env, HOME: homeDir, GETUSER_API: base,
       GETUSER_NO_BROWSER: "1", GETUSER_ANSWERS: answers, NO_COLOR: "1" },
@@ -175,14 +173,6 @@ test("unlinked folder: the only setup suggestion is bare getuser --url, never in
   assert.doesNotMatch(r.stderr, /getuser (init|onboard|login)\b/);
   assert.match(r.stderr, /getuser --url/);
   assert.doesNotMatch(r.stderr, /network|placements|portfolio/i);
-});
-
-test("legacy init points a folder without identity at the bare --url flow, never back at init", async () => {
-  await seen();
-  const r = run(["init"], emptyDir());
-  assert.doesNotMatch(r.stderr, /getuser init\b/,
-    `transitional init must not keep recommending itself — stderr: ${r.stderr.slice(0, 500)}`);
-  assert.match(r.stderr, /getuser --url <repo or site>|getuser --url/);
 });
 
 test("onboarding edit never routes correction to the unavailable CLI command", async () => {
@@ -300,25 +290,15 @@ test("a valid brief suggests Inbox only for window items, never for tasks alone"
   setControl({});
 });
 
-test("learn/sdk aliases execute the same public handlers on the real binary", async () => {
+test("sdk and learn provide machine-readable output", () => {
   const cwd = projectDir();
-  writeFileSync(join(cwd, "getuser.yaml"), `project: ${PID}
-sdk:
-  token: sdk_tok
-`);
-  const canonical = run(["sdk", "--json"], cwd);
-  const legacy = run(["instrument", "--json"], cwd);
-  assert.equal(canonical.status, 0, canonical.stderr);
-  assert.equal(legacy.status, 0, legacy.stderr);
-  assert.deepEqual(JSON.parse(legacy.stdout), JSON.parse(canonical.stdout));
-  assert.match(legacy.stderr, /getuser sdk/);
-
-  const learnCanonical = run(["learn", "--json"], cwd);
-  const learnLegacy = run(["insights", "--json"], cwd);
-  assert.equal(learnCanonical.status, 0, learnCanonical.stderr);
-  assert.equal(learnLegacy.status, 0, learnLegacy.stderr);
-  assert.deepEqual(JSON.parse(learnLegacy.stdout), JSON.parse(learnCanonical.stdout));
-  assert.match(learnLegacy.stderr, /getuser learn/);
+  writeFileSync(join(cwd, "getuser.yaml"), `project: ${PID}\nsdk:\n  token: sdk_tok\n`);
+  const sdk = run(["sdk", "--json"], cwd);
+  assert.equal(sdk.status, 0, sdk.stderr);
+  assert.deepEqual(JSON.parse(sdk.stdout), { project_id: PID, token: "sdk_tok" });
+  const learn = run(["learn", "--json"], cwd);
+  assert.equal(learn.status, 0, learn.stderr);
+  assert.ok(Array.isArray(JSON.parse(learn.stdout).learnings));
 });
 
 test("global help uses stderr only, keeps the exact public sections and hides legacy names", () => {
@@ -339,20 +319,6 @@ test("global help uses stderr only, keeps the exact public sections and hides le
       `legacy command promoted in help: ${legacy}`);
 });
 
-test("legacy contextual help exits before any HTTP and names its replacement honestly", async () => {
-  for (const cmd of ["init", "onboard", "login", "plan", "launch", "threads", "today",
-    "tasks", "live", "report", "users", "insights", "instrument", "evidence", "connect",
-    "connections", "credits", "pause", "resume", "portfolio", "placements", "network", "release"]) {
-    await seen();
-    const r = run([cmd, "--help"], projectDir());
-    assert.equal(r.status, 0, `${cmd}: ${r.stderr.slice(0, 200)}`);
-    assert.equal(r.stdout, "", `${cmd}: help must stay on stderr`);
-    assert.match(r.stderr, /transitional|legacy|replaced|console|bare `?getuser/i,
-      `${cmd}: migration context missing`);
-    assert.equal((await seen()).length, 0, `${cmd} --help caused HTTP`);
-  }
-});
-
 test("public contextual help is local and states current limits honestly", async () => {
   for (const cmd of ["discover", "inbox", "learn", "product", "progress",
     "sdk", "validate", "notifications", "share", "logout"]) {
@@ -364,30 +330,9 @@ test("public contextual help is local and states current limits honestly", async
     assert.equal((await seen()).length, 0, `${cmd} --help caused HTTP`);
   }
   const inboxHelp = run(["inbox", "--help"], projectDir());
-  assert.match(inboxHelp.stderr, /positional-routing regression|temporarily unavailable/i);
+  assert.match(inboxHelp.stderr, /temporarily\s+unavailable/i);
   const productHelp = run(["product", "--help"], projectDir());
   assert.match(productHelp.stderr, /correction contract disagrees|temporarily unavailable/i);
-  const connectHelp = run(["connect", "--help"], projectDir());
-  const connectFlat = connectHelp.stderr.replace(/\s+/g, " ");
-  for (const pattern of [/key-based/i, /unavailable/i, /not yet proven/i])
-    assert.match(connectFlat, pattern,
-      `connect help must not overstate the console replacement — stderr: ${connectHelp.stderr}`);
-
-  const incompleteDestinations: [string, RegExp, RegExp][] = [
-    ["credits", /wallet is managed in the console/i, /not available|unavailable/i],
-    ["pause", /also available in the console/i, /incomplete|not yet|parity required/i],
-    ["release", /picked up from your integrations/i, /moving to integrations|remains transitional/i],
-    ["tasks", /folded into the daily brief/i, /moving into|compatibility command remains/i],
-    ["evidence", /Evidence is attached/i, /moving into|remain transitional/i],
-  ];
-  for (const [cmd, overclaim, honestLimit] of incompleteDestinations) {
-    const r = run([cmd, "--help"], projectDir());
-    const flat = r.stderr.replace(/\s+/g, " ");
-    assert.doesNotMatch(flat, overclaim,
-      `${cmd} help overstates a destination whose parity is not proven — stderr: ${r.stderr}`);
-    assert.match(flat, honestLimit,
-      `${cmd} help must state the incomplete destination honestly — stderr: ${r.stderr}`);
-  }
 });
 
 test("validate --remote is honest: nonzero, explicit unavailability, zero HTTP", async () => {
@@ -404,7 +349,7 @@ test("validate --remote is honest: nonzero, explicit unavailability, zero HTTP",
 
 test("README and the documentation index teach only the public surface as primary", () => {
   const readme = readFileSync(join(process.cwd(), "README.md"), "utf8");
-  const commands = readme.split("## Commands")[1]?.split("## Migrating")[0] ?? "";
+  const commands = readme.split("## Commands")[1]?.split("## Help")[0] ?? "";
   assert.ok(commands, "README commands section missing");
   for (const pub of ["discover", "inbox", "learn", "product", "progress",
     "sdk", "validate", "notifications", "share", "logout"])
@@ -416,12 +361,15 @@ test("README and the documentation index teach only the public surface as primar
       `${legacy} promoted in the README commands section`);
 
   const channels = readFileSync(join(process.cwd(), "docs", "channels", "README.md"), "utf8");
+  for (const file of readdirSync("docs").filter(f => /^README\..+\.md$/.test(f))) {
+    const text = readFileSync(join("docs", file), "utf8");
+    assert.doesNotMatch(text, /\bgetuser (init|login|onboard|plan|launch|connect|connections|tasks|placements|network|insights|instrument|today|threads|release|users|credits|pause|resume|live|report|evidence|portfolio)\b/, file);
+  }
   assert.doesNotMatch(channels, /`getuser (init|plan|live|report)`/);
   assert.doesNotMatch(channels, /getuser inbox (review|approve|edit|cancel)\b/,
     "the channel guide must not route readers to temporarily unavailable scripted decisions");
   assert.match(channels, /`getuser`/);
   assert.match(channels, /`getuser inbox`/);
-  assert.match(readme, /MIGRATION\.md/, "README must point readers at the migration contract");
 
   const channelDocs = readdirSync(join(process.cwd(), "docs", "channels"))
     .filter((f) => f.endsWith(".md"));

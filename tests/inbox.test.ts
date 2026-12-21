@@ -52,7 +52,7 @@ afterEach(() => {
 
 test("--json is pure parseable output, nothing else", async () => {
   body = JSON.stringify(ITEMS);
-  await inbox(["inbox", "--json"]);
+  await inbox(["--json"]);
   const parsed = JSON.parse(stdoutBuf);
   assert.equal(parsed.items.length, 2);
   assert.equal(parsed.items[0].kind, "reply");
@@ -62,7 +62,7 @@ test("--json is pure parseable output, nothing else", async () => {
 
 test("non-tty renders the list with kinds and ages", async () => {
   body = JSON.stringify(ITEMS);
-  await inbox(["inbox", "--no-interactive"]);
+  await inbox(["--no-interactive"]);
   assert.match(stderrBuf, /Inbox/);
   assert.match(stderrBuf, /Reply received/);
   assert.match(stderrBuf, /New opportunity/);
@@ -70,12 +70,12 @@ test("non-tty renders the list with kinds and ages", async () => {
 });
 
 test("empty inbox renders the done-for-today message", async () => {
-  await inbox(["inbox", "--no-interactive"]);
+  await inbox(["--no-interactive"]);
   assert.match(stderrBuf, /Keep building/);
 });
 
 test("--unread and --kind reach the query string", async () => {
-  await inbox(["inbox", "--unread", "--kind", "reply", "--json"]);
+  await inbox(["--unread", "--kind", "reply", "--json"]);
   assert.match(calls[0].url, /unread=true/);
   assert.match(calls[0].url, /kind=reply/);
 });

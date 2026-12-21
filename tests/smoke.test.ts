@@ -12,10 +12,11 @@ const tsx = join(process.cwd(), "node_modules", ".bin", "tsx");
 const entry = join(process.cwd(), "src", "index.ts");
 
 function run(args: string[], env: Record<string, string> = {}) {
+  const cwd = mkdtempSync(join(tmpdir(), "gu-smoke-"));
   return spawnSync(tsx, [entry, ...args], {
     encoding: "utf8",
-    env: { ...process.env, ...env },
-    cwd: mkdtempSync(join(tmpdir(), "gu-smoke-")),
+    env: { ...process.env, HOME: cwd, GETUSER_NO_BROWSER: "1", ...env },
+    cwd,
   });
 }
 
@@ -49,7 +50,7 @@ test("validate without getuser.yaml exits 2", () => {
 });
 
 test("unreachable API exits 5 with a readable message", () => {
-  const r = run(["login"], { GETUSER_API: "http://127.0.0.1:1" });
+  const r = run([], { GETUSER_API: "http://127.0.0.1:1" });
   assert.equal(r.status, 5);
   assert.match(r.stderr + r.stdout, /Could not reach Getuser/);
 });

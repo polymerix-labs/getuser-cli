@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { ApiError, BASE } from "./api.js";
-import { info, dim } from "./out.js";
+import { info } from "./out.js";
 import * as cmd from "./commands.js";
 import { registry } from "./registry.js";
+import { validateCommandArgs } from "./argv.js";
 
 const argv = process.argv.slice(2);
 const [name] = argv;
-const spec = name ? registry[name] : undefined;
+const spec = Object.hasOwn(registry, name) ? registry[name] : undefined;
 
 if (name === "--help" || name === "-h" || name === "help") {
   cmd.help();
@@ -20,7 +21,7 @@ if (name === "--help" || name === "-h" || name === "help") {
   // never the unknown-command error (SWE-91).
   try {
     // Command help is a local contract lookup, never a command execution:
-    // even legacy write commands must produce zero HTTP and zero mutation.
+    // it must produce zero HTTP and zero mutation.
     if (spec && argv.slice(1).some((a) => a === "--help" || a === "-h")) {
       cmd.commandHelp(name);
       process.exit(0);
@@ -28,7 +29,7 @@ if (name === "--help" || name === "-h" || name === "help") {
     if (!spec) cmd.validateBareArgs(argv);
     // Handlers always receive argv without the command name — one
     // convention for every command (SWE-65/70).
-    if (spec?.note) process.stderr.write(`  ${dim(spec.note)}\n\n`);
+    if (spec) validateCommandArgs(name, argv.slice(1));
     await (spec ? spec.run(argv.slice(1)) : cmd.guide(argv));
   } catch (err) {
     if (err instanceof ApiError) {
