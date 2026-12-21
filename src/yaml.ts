@@ -40,6 +40,36 @@ export function projectId(): string | null {
   return readConfig()?.project ?? null;
 }
 
+// SWE-93 — inspect the file WITHOUT mutating anything and without
+// throwing on malformed YAML. Resolution must know what's already on
+// disk before it sends a single request.
+export type LocalLink =
+  | { state: "absent" }
+  | { state: "invalid" }
+  | { state: "unlinked" }
+  | { state: "linked"; project: string };
+
+export function localLink(): LocalLink {
+  if (!existsSync(FILE)) return { state: "absent" };
+  let cfg: GetuserYaml | null;
+  try {
+    cfg = readConfig();
+  } catch {
+    return { state: "invalid" };
+  }
+  // An empty or comments-only file is valid YAML without a link —
+  // unlinked, not unreadable. A scalar that parsed is genuinely broken.
+  if (cfg === null || cfg === undefined) return { state: "unlinked" };
+  if (typeof cfg !== "object") return { state: "invalid" };
+  return cfg.project ? { state: "linked", project: cfg.project } : { state: "unlinked" };
+}
+
+// Exclusive create — refuses to overwrite anything that appeared on
+// disk between inspection and write.
+export function writeExclusive(text: string): void {
+  writeFileSync(FILE, text, { flag: "wx" });
+}
+
 // Local validation: same rules as the service (keep in sync).
 export function validate(config: unknown): { path: string; message: string }[] {
   const errors: { path: string; message: string }[] = [];

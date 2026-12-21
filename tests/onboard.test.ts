@@ -256,6 +256,78 @@ test("onboard: an existing yaml for another project is never overwritten", async
   assert.match(content, /gu_pub_keep/, "sdk key preserved");
 });
 
+test("onboard: a project-less yaml stops resolution before any request", async () => {
+  writeFileSync("getuser.yaml", "# hand rules\ndistribution:\n  approval: required\n");
+  const { runFlow } = await import("../src/commands/onboard.js");
+  const realExit = process.exit;
+  let exitCode: number | null = null;
+  process.exit = ((code: number) => { exitCode = code; throw new Error(`exit ${code}`); }) as never;
+  try {
+    await runFlow(FLOW("repo_identified", { repo_url: "github.com/a/b", name: "app" }), []);
+  } catch (e) {
+    if (!String(e).startsWith("Error: exit")) throw e;
+  } finally {
+    process.exit = realExit;
+  }
+  assert.equal(exitCode, 4);
+  assert.ok(!calls.some((c) => c.url.includes("resolve")),
+    "resolve must not fire — the file is inspected before any remote call");
+});
+
+test("onboard: a linked folder sends its link and never rewrites the file", async () => {
+  const original = "project: prj_A\nsdk:\n  token: gu_pub_keep\n";
+  writeFileSync("getuser.yaml", original);
+  const { runFlow } = await import("../src/commands/onboard.js");
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    const u = new URL(url);
+    calls.push({ method: init.method ?? "GET", url: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    if (u.pathname === "/v1/projects/resolve")
+      return new Response(JSON.stringify({ project_id: "prj_A", resolved: true }), { status: 200 });
+    if (u.pathname === "/v1/onboarding/advance")
+      return new Response(JSON.stringify(FLOW("done", {}, true)), { status: 200 });
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  await runFlow(FLOW("repo_identified", { repo_url: "github.com/a/b", name: "app" }), []);
+  const resolveCall = calls.find((c) => c.url === "/v1/projects/resolve");
+  assert.equal((resolveCall?.body as { linked_project_id?: string }).linked_project_id, "prj_A",
+    "the folder's link travels with the resolve");
+  assert.equal((await import("node:fs")).readFileSync("getuser.yaml", "utf8"), original,
+    "file bytes untouched");
+});
+
+test("onboard: a project_conflict from resolve exits 4 without writes", async () => {
+  const original = "project: prj_A\nsdk:\n  token: gu_pub_keep\n";
+  writeFileSync("getuser.yaml", original);
+  const { runFlow } = await import("../src/commands/onboard.js");
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    const u = new URL(url);
+    calls.push({ method: init.method ?? "GET", url: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    if (u.pathname === "/v1/projects/resolve")
+      return new Response(JSON.stringify({ code: "project_conflict", detail: { project_id: "prj_B" } }), { status: 409 });
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  const realExit = process.exit;
+  let exitCode: number | null = null;
+  process.exit = ((code: number) => { exitCode = code; throw new Error(`exit ${code}`); }) as never;
+  try {
+    await runFlow(FLOW("repo_identified", { repo_url: "github.com/a/b", name: "app" }), []);
+  } catch (e) {
+    if (!String(e).startsWith("Error: exit")) throw e;
+  } finally {
+    process.exit = realExit;
+  }
+  assert.equal(exitCode, 4);
+  assert.equal((await import("node:fs")).readFileSync("getuser.yaml", "utf8"), original);
+});
+
+test("onboard: getFlow surfaces errors instead of pretending there is no flow", async () => {
+  globalThis.fetch = (async () => new Response(
+    JSON.stringify({ code: "unauthorized" }), { status: 401 })) as typeof fetch;
+  const { getFlow } = await import("../src/commands/onboard.js");
+  await assert.rejects(() => getFlow(),
+    (e: unknown) => (e as { status?: number }).status === 401);
+});
+
 test("onboard: opening the console never pops a browser under GETUSER_NO_BROWSER", async () => {
   setEnv("GETUSER_NO_BROWSER", "1");
   setEnv("GETUSER_ANSWERS", "o"); // explicit open

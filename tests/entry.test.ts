@@ -119,6 +119,123 @@ test("an existing config without a project link is never overwritten", async () 
     "no config sync may happen for a project this folder never joined");
 });
 
+test("a done flow never overwrites a config that has no project link", async () => {
+  await seen();
+  const cwd = mkdtempSync(join(tmpdir(), "gu-entry-"));
+  const original = "# my hand-written rules\ndistribution:\n  approval: required\n";
+  writeFileSync(join(cwd, "getuser.yaml"), original);
+  setControl({ flow: { step: "done", done: true, context: { project_id: "prj_A" },
+    console_url: "http://x" } });
+  const { result } = run([], { cwd, answers: "y\n" });
+  assert.equal(result.status, 4,
+    `conflict must exit 4 — stderr: ${result.stderr.slice(0, 200)}`);
+  assert.equal(readFileSync(join(cwd, "getuser.yaml"), "utf8"), original,
+    "the relink path must never overwrite hand-written rules");
+  const calls = await seen();
+  assert.ok(!calls.some((c) => c.url === "/v1/projects/resolve"),
+    "no resolve — the local file stopped us before any request");
+});
+
+test("an unreadable yaml stops resolution before any request", async () => {
+  await seen();
+  const cwd = mkdtempSync(join(tmpdir(), "gu-entry-"));
+  const original = "project: [unclosed\n  : : :";
+  writeFileSync(join(cwd, "getuser.yaml"), original);
+  setControl({ flow: { step: "repo_identified", done: false,
+    context: { repo_url: "https://github.com/acme/app", name: "app" }, console_url: "http://x" } });
+  const { result } = run([], { cwd });
+  assert.equal(result.status, 4,
+    `invalid yaml must exit 4 — stderr: ${result.stderr.slice(0, 200)}`);
+  assert.equal(readFileSync(join(cwd, "getuser.yaml"), "utf8"), original);
+  const calls = await seen();
+  assert.ok(!calls.some((c) => c.url.startsWith("/v1/projects")),
+    `zero project calls — file inspection comes first — got ${JSON.stringify(calls.map((c) => `${c.method} ${c.url}`))}`);
+});
+
+test("a linked folder reports the conflict without a duplicate project", async () => {
+  await seen();
+  const cwd = mkdtempSync(join(tmpdir(), "gu-entry-"));
+  const original = "project: prj_A\nsdk:\n  token: gu_pub_keep\n";
+  writeFileSync(join(cwd, "getuser.yaml"), original);
+  setControl({
+    flow: { step: "repo_identified", done: false,
+      context: { repo_url: "https://github.com/acme/app", name: "app" }, console_url: "http://x" },
+    resolve: { __status: 409, code: "project_conflict",
+      detail: { project_id: "prj_B", linked_project_id: "prj_A" } },
+  });
+  const { result } = run([], { cwd });
+  assert.equal(result.status, 4, `conflict exit 4 — stderr: ${result.stderr.slice(0, 200)}`);
+  assert.equal(readFileSync(join(cwd, "getuser.yaml"), "utf8"), original, "file untouched");
+  const calls = await seen();
+  const resolveCall = calls.find((c) => c.url === "/v1/projects/resolve");
+  assert.ok(resolveCall, "resolve was attempted carrying the existing link");
+  assert.equal((resolveCall!.body as { linked_project_id?: string }).linked_project_id, "prj_A",
+    "the folder's link is sent so the server can never create a second identity");
+  assert.ok(!calls.some((c) => c.url.endsWith("/config")), "no config sync after a conflict");
+});
+
+test("a linked folder resolving to its own project advances cleanly", async () => {
+  await seen();
+  const cwd = mkdtempSync(join(tmpdir(), "gu-entry-"));
+  const original = "project: prj_A\nsdk:\n  token: gu_pub_keep\n";
+  writeFileSync(join(cwd, "getuser.yaml"), original);
+  setControl({
+    flow: { step: "repo_identified", done: false,
+      context: { repo_url: "https://github.com/acme/app", name: "app" }, console_url: "http://x" },
+    resolve: { project_id: "prj_A", resolved: true },
+  });
+  const { result } = run([], { cwd, answers: "\n" });
+  const calls = await seen();
+  const resolveCall = calls.find((c) => c.url === "/v1/projects/resolve");
+  assert.equal((resolveCall!.body as { linked_project_id?: string }).linked_project_id, "prj_A");
+  assert.equal(readFileSync(join(cwd, "getuser.yaml"), "utf8"), original,
+    "the file is not rewritten when it already links the resolved project");
+  assert.notEqual(result.status, 4, `no conflict — stderr: ${result.stderr.slice(0, 200)}`);
+});
+
+test("a sub-project inside a repo is asked its scope and sends the subpath", async () => {
+  await seen();
+  const root = mkdtempSync(join(tmpdir(), "gu-mono-"));
+  spawnSync("git", ["init", "-q"], { cwd: root });
+  spawnSync("git", ["remote", "add", "origin", "git@github.com:acme/mono.git"], { cwd: root });
+  const cwd = join(root, "packages", "app");
+  mkdirSync(cwd, { recursive: true });
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "mono-sub" }));
+  setControl({
+    flow: { step: "signed_in", done: false, context: {}, console_url: "http://x" },
+    resolve: { project_id: "prj_sub", resolved: false, sdk: { token: "sdk_t" } },
+  });
+  const { result } = run([], { cwd,
+    answers: "https://github.com/acme/mono\ny\n\n" });
+  const calls = await seen();
+  const resolveCall = calls.find((c) => c.url === "/v1/projects/resolve");
+  assert.ok(resolveCall, `resolve ran — calls: ${JSON.stringify(calls.map((c) => `${c.method} ${c.url}`))}`);
+  assert.equal((resolveCall!.body as { subpath?: string }).subpath, "packages/app",
+    "the chosen sub-path is transmitted as part of the project identity");
+  assert.ok(existsSync(join(cwd, "getuser.yaml")), "yaml written for the sub-project");
+  assert.equal(result.status ?? 0, 0, `flow error: ${result.stderr.slice(0, 300)}`);
+});
+
+test("credentials pasted inside a URL never leave the machine", async () => {
+  await seen();
+  const cwd = mkdtempSync(join(tmpdir(), "gu-entry-"));
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "app" }));
+  setControl({
+    flow: { step: "signed_in", done: false, context: {}, console_url: "http://x" },
+    resolve: { project_id: "prj_A", resolved: false, sdk: { token: "sdk_t" } },
+  });
+  const { result } = run([], { cwd,
+    answers: "https://user:secret@gitlab.com/acme/app\n\n" });
+  const calls = await seen();
+  const bodies = JSON.stringify(calls.map((c) => c.body));
+  assert.ok(!bodies.includes("secret") && !bodies.includes("user@"),
+    `credentials stripped from every request body — got ${bodies.slice(0, 300)}`);
+  const adv = calls.find((c) => c.url === "/v1/onboarding/advance");
+  assert.equal((adv!.body as { context: { repo_url: string } }).context.repo_url,
+    "https://gitlab.com/acme/app");
+  assert.equal(result.status ?? 0, 0, `flow error: ${result.stderr.slice(0, 300)}`);
+});
+
 test("resolving a project transmits the consented URL, not the git remote", async () => {
   await seen();
   const cwd = mkdtempSync(join(tmpdir(), "gu-entry-"));

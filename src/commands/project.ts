@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { execSync } from "node:child_process";
+import { relative } from "node:path";
 import { api, ApiError } from "../api.js";
 import { hashConfig, readSyncState, writeSyncState } from "../syncstate.js";
 import { readConfig, projectId, FILE } from "../yaml.js";
@@ -29,13 +30,36 @@ export function gitRemote(): string | undefined {
   } catch { return undefined; }
 }
 
+// SWE-93 — the git root and where this folder sits inside it. In a
+// monorepo the user must choose: this sub-project or the whole repo.
+export function gitRoot(): string | undefined {
+  try {
+    return execSync("git rev-parse --show-toplevel", { stdio: ["pipe", "pipe", "pipe"] })
+      .toString().trim() || undefined;
+  } catch { return undefined; }
+}
+
+// Strip embedded credentials from ANY url before it is displayed or
+// transmitted — pasted URLs and --url flags count too, not just remotes.
+export function sanitizeUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    u.username = "";
+    u.password = "";
+    return u.toString().replace(/\/$/, "");
+  } catch { return url; }
+}
+
 export function detectProject(): {
-  name: string; kind: string; description?: string; stack: string[]; repo?: string; readme?: string;
+  name: string; kind: string; description?: string; stack: string[];
+  repo?: string; readme?: string; root?: string; subpath: string;
 } {
   const pkg = existsSync("package.json") ? JSON.parse(readFileSync("package.json", "utf8")) : null;
   const deps = { ...(pkg?.dependencies ?? {}), ...(pkg?.devDependencies ?? {}) };
   const other = [["Cargo.toml", "Rust crate"], ["pyproject.toml", "Python project"], ["go.mod", "Go module"],
     ["Gemfile", "Ruby project"], ["pubspec.yaml", "Flutter app"]].find(([f]) => existsSync(f));
+  const root = gitRoot();
+  const subpath = root ? relative(root, process.cwd()) : "";
   return {
     name: pkg?.name ?? process.cwd().split("/").pop() ?? "app",
     kind: pkg ? (pkg.bin ? "a command-line tool" : "a Node package")
@@ -44,6 +68,8 @@ export function detectProject(): {
     stack: STACKS.filter(([dep]) => dep in deps).map(([, label]) => label),
     repo: gitRemote(),
     readme: readdirSync(".").find((f) => /^readme(\.md|\.mdx|\.rst|\.txt)?$/i.test(f)),
+    root,
+    subpath: subpath === "." ? "" : subpath,
   };
 }
 

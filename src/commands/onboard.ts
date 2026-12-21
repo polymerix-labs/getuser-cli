@@ -1,15 +1,14 @@
-import { existsSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { api, ApiError } from "../api.js";
 import { readToken } from "../creds.js";
-import { FILE, projectId, writeRaw } from "../yaml.js";
+import { FILE, localLink, writeExclusive } from "../yaml.js";
 import {
   isJson, printJson, info, fail, head, say, speak, note, next, banner,
   bold, dim, hi, ok, warn, spinner, step,
 } from "../out.js";
 import { flag, host, openUrl, sleep } from "../types.js";
 import { ensureAuth } from "./session.js";
-import { detectProject, syncConfig, reportSync, yamlFile } from "./project.js";
+import { detectProject, sanitizeUrl, syncConfig, reportSync, yamlFile } from "./project.js";
 import { discover } from "./discover.js";
 
 // SWE-53 — `getuser` is the single entrypoint. The flow itself lives
@@ -57,12 +56,12 @@ async function advance(step: string, context: Record<string, unknown>): Promise<
   }
 }
 
-export async function getFlow(): Promise<Flow | null> {
-  try {
-    return await api("/v1/onboarding") as Flow;
-  } catch {
-    return null;
-  }
+// SWE-93 — errors stay distinct: 401 re-auth, outage, and "no flow"
+// must never collapse into one silent null. The server always returns
+// a flow for a signed-in user, so a thrown error means something real
+// went wrong and the top-level handler classifies it.
+export async function getFlow(): Promise<Flow> {
+  return await api("/v1/onboarding") as Flow;
 }
 
 async function repoStep(flow: Flow, argv: string[], ask: (q: string) => Promise<string>): Promise<Flow> {
@@ -94,29 +93,81 @@ async function repoStep(flow: Flow, argv: string[], ask: (q: string) => Promise<
       return flow;
     }
   }
-  await speak(`${host(url)}${d.readme ? ` and ${d.readme}` : ""} — that is all I need to work out who this is for.`, { delay: 8 });
-  return advance("repo_identified", { repo_url: url, name: d.name });
+  // SWE-93 — inside a monorepo the folder's identity is ambiguous: show
+  // the repo root and this sub-project, and let the user choose which
+  // one this folder carries. Never inferred from the directory name.
+  let subpath = "";
+  if (d.subpath) {
+    const a = (await ask(
+      `\n  This looks like a sub-project inside a bigger repo — link ${hi(d.subpath)} only, or the whole repo? ${dim("[Enter/y] this folder · [r] whole repo · [s]top")} `,
+    )).trim().toLowerCase();
+    if (a === "r" || a === "root") subpath = "";
+    else if ((a === "" && process.stdin.isTTY) || ["y", "yes", "sub", "this"].includes(a)) subpath = d.subpath;
+    else {
+      note("Nothing sent — run `getuser` and I resume at this question.");
+      return flow;
+    }
+  }
+  // Credentials never travel — the consented URL is sanitised before it
+  // is displayed or posted, wherever it came from (SWE-93).
+  const cleanUrl = sanitizeUrl(url);
+  if (cleanUrl !== url) note("I stripped the credentials out of that URL — they never leave this machine.");
+  await speak(`${host(cleanUrl)}${d.readme ? ` and ${d.readme}` : ""} — that is all I need to work out who this is for.`, { delay: 8 });
+  return advance("repo_identified", { repo_url: cleanUrl, name: d.name, subpath });
 }
 
 async function projectStep(flow: Flow): Promise<Flow> {
   const url = String(flow.context.repo_url ?? "");
   const name = String(flow.context.name ?? detectProject().name);
-  const res = await api("/v1/projects/resolve", {
-    method: "POST", body: { name, url },
-  }) as { project_id: string; name?: string; url?: string; resolved: boolean; sdk?: { token?: string } };
-  if (existsSync(FILE) && projectId() === res.project_id) {
+  const subpath = String(flow.context.subpath ?? "");
+
+  // SWE-93 — inspect the file BEFORE anything goes remote. An unreadable
+  // or project-less getuser.yaml stops here with zero requests; a linked
+  // folder is sent up front so the server can never create a duplicate
+  // identity underneath it. Bytes, comments and the SDK key stay the
+  // user's — exclusive create, never an overwrite.
+  const link = localLink();
+  if (link.state === "invalid") {
+    fail(4, `${FILE} is here but I can't read it — I left every byte untouched.`
+      + ` Fix the YAML or move the file aside, then run getuser again.`);
+  }
+  if (link.state === "unlinked") {
+    fail(4, `${FILE} already exists here without a project link — I left it untouched.`
+      + ` Move it aside or add the project id yourself, then run getuser again.`);
+  }
+  let res: { project_id: string; name?: string; url?: string; resolved: boolean; sdk?: { token?: string } };
+  try {
+    res = await api("/v1/projects/resolve", {
+      method: "POST",
+      body: {
+        name, url, subpath,
+        ...(link.state === "linked" ? { linked_project_id: link.project } : {}),
+      },
+    }) as typeof res;
+  } catch (err) {
+    if (err instanceof ApiError && err.code === "project_conflict") {
+      const resolvedTo = (err.body as { detail?: { project_id?: string } }).detail?.project_id;
+      fail(4, `This folder is already linked to ${link.state === "linked" ? link.project : "another project"}`
+        + `${resolvedTo ? ` — this repo resolves to ${resolvedTo}` : ""}. I left ${FILE} untouched.`
+        + ` Edit the project id yourself if you really mean to switch.`);
+    }
+    throw err;
+  }
+  if (link.state === "linked") {
+    // Server guarantees linked resolves only ever return the linked
+    // project — defend anyway if they ever disagree.
+    if (res.project_id !== link.project) {
+      fail(4, `This folder is already linked to ${link.project} — I left ${FILE} untouched.`
+        + ` Edit the project id yourself if you really mean to switch.`);
+    }
     await step(`Already linked — ${FILE} points to ${res.project_id}`);
-  } else if (existsSync(FILE)) {
-    // SWE-92 — never overwrite an existing file: not when it links another
-    // project, and not when it holds hand-written rules without a project
-    // key yet. Bytes, comments and the SDK key are the user's.
-    fail(4, projectId()
-      ? `This folder is already linked to ${projectId()} — I left ${FILE} untouched.`
-        + ` Edit the project id yourself if you really mean to switch.`
-      : `${FILE} already exists here without a project link — I left it untouched.`
-        + ` Move it aside or add the project id yourself, then run getuser again.`);
   } else {
-    writeRaw(yamlFile(res.project_id, res.sdk?.token ?? ""));
+    try {
+      writeExclusive(yamlFile(res.project_id, res.sdk?.token ?? ""));
+    } catch {
+      fail(4, `${FILE} appeared while I was resolving — I left it untouched.`
+        + ` Check the file, then run getuser again.`);
+    }
     await step(`${FILE} written`, res.resolved
       ? "linked to the project that already exists for this repo — never a duplicate"
       : "your distribution rules, in Git with your code");

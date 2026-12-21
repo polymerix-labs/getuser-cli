@@ -1,7 +1,6 @@
-import { existsSync } from "node:fs";
 import { api } from "../api.js";
 import { readToken } from "../creds.js";
-import { projectId, FILE } from "../yaml.js";
+import { localLink, writeExclusive, FILE } from "../yaml.js";
 import { isJson, printJson, info, say, speak, note, next, banner, dim, bold, fail } from "../out.js";
 import type { Run } from "../types.js";
 
@@ -68,18 +67,32 @@ export async function guide(argv: string[]): Promise<void> {
     return onboard(argv);
   }
   const { getFlow, runFlow } = await import("./onboard.js");
+  // SWE-93 — getFlow throws on 401/outage/etc; those stay distinct and
+  // are classified by the top-level handler, never mistaken for no flow.
   const flow = await getFlow();
-  if (flow && !flow.done) return runFlow(flow, argv);
-  let pid = existsSync(FILE) ? projectId() : null;
-  if (!pid && flow?.context.project_id) {
+  if (!flow.done) return runFlow(flow, argv);
+  const link = localLink();
+  if (link.state === "invalid") {
+    fail(4, `${FILE} is here but I can't read it — I left every byte untouched.`
+      + ` Fix the YAML or move the file aside, then run getuser again.`);
+  }
+  if (link.state === "unlinked") {
+    fail(4, `${FILE} already exists here without a project link — I left it untouched.`
+      + ` Move it aside or add the project id yourself, then run getuser again.`);
+  }
+  let pid = link.state === "linked" ? link.project : null;
+  if (!pid && flow.context.project_id) {
     // SWE-92 — a finished flow proves a project exists, not that this
     // folder IS that project. Never write the link without an explicit yes.
     const { confirmRelink } = await import("./onboard.js");
     const candidate = String(flow.context.project_id);
     if (!(await confirmRelink(candidate))) return;
-    const { writeRaw } = await import("../yaml.js");
     const { yamlFile } = await import("./project.js");
-    writeRaw(yamlFile(candidate, ""));
+    try {
+      writeExclusive(yamlFile(candidate, ""));
+    } catch {
+      fail(4, `${FILE} appeared while I was linking — I left it untouched.`);
+    }
     pid = candidate;
     info(`  ${dim(`linked ${FILE} to ${pid}`)}\n`);
   }
