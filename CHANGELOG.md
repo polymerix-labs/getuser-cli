@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.21.0...getuser-cli-v0.22.0) (2026-12-21)
+
+
+### Features
+
+* **product:** selectable limitations, delivery lifecycle and paginated changes (SWE-105) ([#87](https://github.com/polymerix-labs/getuser-cli/issues/87)) ([9e3f271](https://github.com/polymerix-labs/getuser-cli/commit/9e3f271edbec91c22c3f416e69b24b350f84f42b))
+
 ## [0.21.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.20.0...getuser-cli-v0.21.0) (2026-12-21)
 
 
