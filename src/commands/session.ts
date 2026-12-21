@@ -7,7 +7,7 @@ import { openUrl, sleep } from "../types.js";
 
 export async function ensureAuth(): Promise<void> {
   if (readToken()) return;
-  note("\nFirst time here — one browser sign-in, then you never see this again.");
+  note("\nConnect this terminal to Getuser. Sign in with GitHub if prompted.");
   await login();
 }
 
@@ -17,7 +17,7 @@ async function login(): Promise<void> {
   }) as { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number };
   head("Sign in");
   say(`Your browser is opening ${hi(device.verification_uri)}`);
-  say(`Confirm this code there:  ${bold(device.user_code)}`);
+  say(`Only authorize this terminal if the code matches:  ${bold(device.user_code)}`);
   openUrl(device.verification_uri);
   const spin = spinner("Waiting for you in the browser");
   const deadline = Date.now() + device.expires_in * 1000;
@@ -36,6 +36,8 @@ async function login(): Promise<void> {
       spin.stop();
       if (err instanceof ApiError && err.code === "access_denied")
         fail(3, "Sign-in was denied in the browser. Run getuser again when you are ready to retry.");
+      if (err instanceof ApiError && ["expired_token", "invalid_grant"].includes(err.code))
+        fail(5, "This code expired or was already used. Run getuser again.");
       throw err;
     }
   }

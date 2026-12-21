@@ -466,9 +466,7 @@ export async function onboard(argv: string[]): Promise<void> {
   banner();
   info("");
   await speak(
-    "Find your first users without leaving your terminal. One browser "
-    + "sign-in, then I set everything up — you can leave at any point, "
-    + "`getuser` resumes exactly where we stopped.");
+    "Find your first users from your terminal. Run `getuser` again to resume setup.");
   info("");
   await ensureAuth();
   const flow = await api("/v1/onboarding") as Flow;
