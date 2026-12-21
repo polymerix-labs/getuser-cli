@@ -191,13 +191,12 @@ test("onboarding edit routes correction to the console product page", async () =
   assert.match(r.stderr, /resumes/i);
 });
 
-test("product never recommends the temporarily unavailable correction command", async () => {
+test("product recommends the real correction command", async () => {
   setControl({});
   const r = run(["product", "--once"], projectDir());
   assert.equal(r.status, 0, r.stderr.slice(0, 400));
-  assert.doesNotMatch(r.stderr, /getuser product correct\b/,
-    `an unavailable correction must not be the next action — stderr: ${r.stderr.slice(-600)}`);
-  assert.match(r.stderr, /manual correction[\s\S]*unavailable/i);
+  assert.match(r.stderr, /getuser product correct\b/,
+    `the correction command must be the next action — stderr: ${r.stderr.slice(-600)}`);
   assert.match(r.stderr, /--changes/);
   assert.match(r.stderr, /holds back 2 conversations/);
   assert.doesNotMatch(r.stderr, /2 2 conversations/);
@@ -334,7 +333,7 @@ test("public contextual help is local and states current limits honestly", async
   const inboxHelp = run(["inbox", "--help"], projectDir());
   assert.match(inboxHelp.stderr, /temporarily\s+unavailable/i);
   const productHelp = run(["product", "--help"], projectDir());
-  assert.match(productHelp.stderr, /correction contract disagrees|temporarily unavailable/i);
+  assert.match(productHelp.stderr, /product correct <capability>/);
 });
 
 test("validate --remote is honest: nonzero, explicit unavailability, zero HTTP", async () => {

@@ -73,6 +73,7 @@ const learnUsage = usage([
 ]);
 const productUsage = usage([
   "getuser product [--json] [--once | --live] [--changes [--cursor <cur>]]",
+  "getuser product correct <capability> --status <s> --reason <why> [--yes]",
 ]);
 const learnForms = (): Form[] => [
   form([], [json, "--once", "--live", "--history"], learnUsage, [], viewConflict),
@@ -101,8 +102,8 @@ export const grammars: Record<string, Grammar> = {
   learn: { options: options({ bool: [json, "--once", "--live", "--history"], value: ["--reason", "--channel"] }), forms: learnForms() },
   product: {
     options: options({
-      bool: [json, "--once", "--live", "--changes"],
-      value: ["--cursor"],
+      bool: [json, "--once", "--live", "--changes", "--yes"],
+      value: ["--cursor", "--status", "--reason"],
     }),
     forms: [
       form([], [json, "--once", "--live", "--changes", "--cursor"],
@@ -110,6 +111,8 @@ export const grammars: Record<string, Grammar> = {
         ...viewConflict, ["--changes", "--once"], ["--changes", "--live"],
         ["--cursor", "--once"], ["--cursor", "--live"],
       ]),
+      form(["correct", "<value>"], ["--status", "--reason", "--yes"],
+           productUsage, ["--status", "--reason"]),
     ],
   },
   progress: {

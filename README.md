@@ -83,7 +83,7 @@ Non-interactive decision commands (`review`, `approve`, `edit`, `cancel`) are pa
 
 ## Product — a living profile
 
-`getuser product` shows what Getuser actually knows about your product: the claims it uses to match demand, the evidence behind each claim, the limits it has learned — and which conversations are currently blocked by which limit. Manual capability correction is part of the target contract, but it is **unavailable in this version** because the CLI/backend correction contract disagrees; the read view and change history remain available.
+`getuser product` shows what Getuser actually knows about your product: the claims it uses to match demand, the evidence behind each claim, the limits it has learned — and which conversations are currently blocked by which limit. Correct a claim with `getuser product correct <capability> --status <s> --reason <why>`: the diff is previewed first, the correction is sent against the revision you actually saw, and a version conflict is a re-read, never a silent overwrite.
 
 ## Learn — what the market teaches
 

@@ -45,7 +45,7 @@ const COMMAND_HELP: Record<string, CommandHelp> = {
   product: { usage: [
     "getuser product [--json]",
     "getuser product --changes [--json]",
-  ], limits: "manual capability correction is temporarily unavailable because the CLI/backend correction contract disagrees; the read view and change history remain available" },
+  ], limits: "manual correction: getuser product correct <capability> --status <s> --reason <why> previews the diff and consents to the revision you actually saw" },
   progress: { usage: ["getuser progress [--json]"] },
   sdk: { usage: ["getuser sdk [--json]"] },
   validate: { usage: ["getuser validate [--json]"] },

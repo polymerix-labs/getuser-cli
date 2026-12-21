@@ -164,10 +164,11 @@ proof.check("learn view: quits cleanly", r["rc"] == 0, f"rc={r['rc']}")
 # --- 11 · product view: Enter on the held-back limitation opens the
 # filtered threads; a capability opens its related conversations -----
 proof.set_control({"stream": {"events": 1, "close_after": 2}})
-# items: gitlab-support, indexing-speed, then lim:local-only
+# items: gitlab-support, indexing-speed, exports-csv, exports-parquet,
+# then lim:local-only at index 4 — the first ↓ selects item 0.
 r = run("nav-product-lim",
-        [(1.4, DOWN), (1.7, DOWN), (2.0, DOWN), (2.6, ENTER),
-         (3.4, ESC), (3.8, QUIT)],
+        [(1.4, DOWN), (1.7, DOWN), (2.0, DOWN), (2.3, DOWN), (2.6, DOWN),
+         (3.1, ENTER), (3.9, ESC), (4.3, QUIT)],
         argv=["product", "--live"])
 t = r["text"]
 proof.check("product: limitation item is selectable", "local-only" in t)
@@ -200,5 +201,42 @@ p2 = _sp.run(proof.command + ["product", "--changes", "--cursor", "pg2"],
              cwd=cwd, env=env, capture_output=True, timeout=15)
 proof.check("--changes --cursor resumes and ends the history",
             p2.returncode == 0 and b"first-import" in p2.stdout + p2.stderr)
+
+# --- 13 · product correct: two claims share the "exports" prefix ------
+# The pick disambiguates (↓ selects exports-parquet), Enter previews the
+# diff + revision, typing yes applies exactly one PATCH consented to the
+# shown revision — and Esc/quit writes nothing.
+proof.set_control({"stream": {"events": 1, "close_after": 2}})
+proof.seen()  # drain
+r = run("product-correct-pick",
+        [(1.5, DOWN), (2.2, ENTER),
+         (3.2, "y"), (3.4, "e"), (3.6, "s"), (3.8, "\r")],
+        argv=["product", "correct", "exports", "--status", "planned",
+              "--reason", "roadmap"])
+t = r["text"]
+seen = proof.seen()
+patches = [x for x in seen if x["method"] == "PATCH"]
+proof.check("product correct: preview shows before/after + revision",
+            "exports-parquet" in t and "snap_1.0" in t and "unknown" in t)
+proof.check("product correct: exactly one PATCH on the chosen key",
+            len(patches) == 1
+            and patches[0]["url"].endswith("/capabilities/exports-parquet"))
+proof.check("product correct: PATCH consents to the previewed revision",
+            patches
+            and (patches[0].get("body") or {}).get("expected_revision")
+            == "snap_1.0")
+proof.check("product correct: applied cleanly", r["rc"] == 0,
+            f"rc={r['rc']}")
+
+# Refusal: Esc at the pick cancels — zero PATCH reaches the stub.
+r = run("product-correct-cancel",
+        [(1.5, DOWN), (2.2, ESC)],
+        argv=["product", "correct", "exports", "--status", "planned",
+              "--reason", "roadmap"], timeout=8.0)
+seen = proof.seen()
+proof.check("product correct: Esc cancels — nothing written",
+            r["rc"] == 2
+            and not [x for x in seen if x["method"] == "PATCH"],
+            f"rc={r['rc']} seen={[x['method'] for x in seen]}")
 
 proof.finish()
