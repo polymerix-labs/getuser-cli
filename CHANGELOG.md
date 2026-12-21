@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.23.0...getuser-cli-v0.24.0) (2026-12-21)
+
+
+### Features
+
+* **inbox:** approve binds to the re-read action revision (SWE-108) ([#91](https://github.com/polymerix-labs/getuser-cli/issues/91)) ([9ed7974](https://github.com/polymerix-labs/getuser-cli/commit/9ed7974ec887a2fe2fc3acf044abced825298944))
+
 ## [0.23.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.22.0...getuser-cli-v0.23.0) (2026-12-21)
 
 
