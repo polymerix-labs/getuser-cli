@@ -1,4 +1,4 @@
-import { api } from "../api.js";
+import { api, ApiError } from "../api.js";
 import { isJson, printJson, info, head, say, dim, bold, ok, warn, hi, wrap, cols, accent } from "../out.js";
 import { needProject } from "./project.js";
 
@@ -6,7 +6,14 @@ import { needProject } from "./project.js";
 // thing, one ordered list. Reading an item never triggers any
 // publication; actions only change viewer state.
 
-export type DraftRef = { action_id: string; type: string; expired?: boolean; evidence_ref?: string };
+export type DraftRef = { action_id: string; type: string; expired?: boolean; evidence_ref?: string; revision?: string };
+export type ActionDetail = {
+  action: { id: string; type: string; content?: { text?: string; body_markdown?: string; body?: string }; state: string };
+  revision: string;
+  target?: { subject?: string; external_id?: string };
+  identity?: { channel?: string; connected?: boolean; send_as?: string[] };
+  cost?: { budget_cents: number; currency: string };
+};
 export type InboxItem = {
   key: string; kind: string; title: string; channel?: string;
   url?: string; why: string; age_hours?: number; score?: number;
@@ -96,9 +103,12 @@ function renderDetail(it: InboxItem): void {
   info("");
 }
 
-function firstDraftId(it: InboxItem): string | undefined {
+function firstDraft(it: InboxItem): DraftRef | undefined {
   const live = (it.drafts ?? []).find((d) => !d.expired);
-  return live?.action_id ?? (it.ref as Record<string, string> | undefined)?.action_id;
+  if (live) return live;
+  const aid = (it.ref as Record<string, string> | undefined)?.action_id;
+  return aid ? { action_id: aid, type: "draft",
+                 revision: (it.ref as Record<string, string> | undefined)?.revision } : undefined;
 }
 
 async function post(pid: string, key: string, action: string, body?: unknown): Promise<void> {
@@ -127,13 +137,18 @@ async function interactive(pid: string, data: Inbox): Promise<void> {
   };
   draw();
   await new Promise<void>((resolve) => {
+    // While an action prompt owns stdin (confirm text, edit line,
+    // dismiss reason), the main keymap must not also consume the
+    // keystrokes — otherwise typing "yes" fires edit/source/etc.
+    let busy = false;
     stdin.on("data", async (key: string) => {
+      if (busy) return;
       try {
         if (key === "\u0003" || key === "q") { cleanup(); return resolve(); }
         if (detail) {
           if (key === "\r" || key === "\x1b") detail = false;
           else if (key === "s") openSource(data.items[sel]);
-          else if (await act(key)) { detail = false; await refresh(); }
+          else { busy = true; try { if (await act(key)) { detail = false; await refresh(); } } finally { busy = false; } }
           draw();
           return;
         }
@@ -141,7 +156,7 @@ async function interactive(pid: string, data: Inbox): Promise<void> {
         else if (key === "\x1b[B" || key === "j") sel = Math.min(data.items.length - 1, sel + 1);
         else if (key === "\r") { if (data.items[sel]) detail = true; }
         else if (key === "s") openSource(data.items[sel]);
-        else if (await act(key)) await refresh();
+        else { busy = true; try { if (await act(key)) await refresh(); } finally { busy = false; } }
         draw();
       } catch (e) {
         message = `action failed: ${(e as Error).message.slice(0, 60)}`;
@@ -164,20 +179,43 @@ async function interactive(pid: string, data: Inbox): Promise<void> {
         return true;
       }
       if (key === "a" && (it.kind === "draft" || it.drafts?.length)) {
-        const aid = firstDraftId(it);
-        if (!aid) { message = "no draft action on this item"; return false; }
+        const d = firstDraft(it);
+        if (!d) { message = "no draft action on this item"; return false; }
+        // Consent is bound to the revision actually read — re-read the
+        // action to show exactly what will be sent (target, identity,
+        // cost) and to approve that precise version.
+        const det = await api(
+          `/v1/projects/${pid}/actions/${encodeURIComponent(d.action_id)}`) as ActionDetail;
+        const who = det.identity?.send_as?.length
+          ? `as ${det.identity.send_as.join(", ")}`
+          : det.identity?.connected === false ? "(channel not connected)" : "";
+        const where = det.target?.subject ?? det.target?.external_id ?? d.type;
+        const cost = det.cost?.budget_cents ? ` · ${det.cost.budget_cents / 100} ${det.cost.currency}` : "";
+        out.write(`  → ${det.action.type} → ${where} ${dim(who)}${cost}\n`);
+        const preview = det.action.content?.text ?? det.action.content?.body_markdown ?? det.action.content?.body;
+        if (preview) out.write(`  ${dim(String(preview).replace(/\s+/g, " ").slice(0, cols() - 4))}\n`);
         const yes = await prompt(out, "type yes to approve the send: ");
         if (yes.trim() !== "yes") { message = "approval refused — nothing sent"; return false; }
-        await api(`/v1/projects/${pid}/actions/${encodeURIComponent(aid)}/approve`,
-          { method: "POST", body: {},
-            headers: { "Idempotency-Key": `cli-${Date.now()}-${Math.random().toString(36).slice(2, 10)}` } });
+        try {
+          await api(`/v1/projects/${pid}/actions/${encodeURIComponent(d.action_id)}/approve`,
+            { method: "POST", body: { expected_revision: det.revision },
+              headers: { "Idempotency-Key": `cli-${Date.now()}-${Math.random().toString(36).slice(2, 10)}` } });
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 409) {
+            await refresh();
+            message = "draft changed since your read — reloaded, review it again";
+            draw();
+            return false;
+          }
+          throw e;
+        }
         data.items.splice(sel, 1);
         sel = Math.max(0, Math.min(sel, data.items.length - 1));
         message = "approved — delivery proof appears when the channel confirms";
         return true;
       }
       if (key === "e" && (it.kind === "draft" || it.drafts?.length)) {
-        const aid = firstDraftId(it);
+        const aid = firstDraft(it)?.action_id;
         if (!aid) { message = "no draft action on this item"; return false; }
         const content = await prompt(out, "new content (one line): ");
         if (!content.trim()) { message = "edit cancelled — nothing written"; return false; }
@@ -213,10 +251,19 @@ async function interactive(pid: string, data: Inbox): Promise<void> {
         stdin.setRawMode(false);
         out_.write(`  ${label}`);
         let buf = "";
+        // Canonical mode delivers the whole line on Enter — consume it
+        // character by character so "yes\r" still resolves.
         const onData = (k: string) => {
-          if (k === "\r") { stdin.removeListener("data", onData); stdin.setRawMode(true); res(buf); }
-          else if (k === "\u007f") { buf = buf.slice(0, -1); }
-          else buf += k;
+          for (const ch of k) {
+            if (ch === "\r" || ch === "\n") {
+              stdin.removeListener("data", onData);
+              stdin.setRawMode(true);
+              res(buf);
+              return;
+            }
+            if (ch === "\u007f") buf = buf.slice(0, -1);
+            else buf += ch;
+          }
         };
         stdin.on("data", onData);
       });

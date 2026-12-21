@@ -239,4 +239,71 @@ proof.check("product correct: Esc cancels — nothing written",
             and not [x for x in seen if x["method"] == "PATCH"],
             f"rc={r['rc']} seen={[x['method'] for x in seen]}")
 
+# --- 14 · inbox approve bound to the read revision (SWE-108) ---------
+# The draft ref carries a revision; pressing 'a' re-reads the action
+# (target, send-as identity, cost, content preview), typing "yes" sends
+# approve with expected_revision + Idempotency-Key. When another
+# workstation's write lands in between (action_revision_at_approve),
+# the 409 reloads the inbox — never a silent send.
+proof.set_control({
+    "inbox": {"items": [
+        {"key": "draft:act_pty1", "kind": "draft",
+         "title": "draft reply — sso question", "channel": "hackernews",
+         "why": "awaiting your approval", "read": False,
+         "actions": ["review_draft"],
+         "drafts": [{"action_id": "act_pty1", "type": "reply",
+                     "revision": "rev_act_pty1"}]}],
+        "count": 1, "empty": False}})
+proof.seen()  # drain
+r = run("inbox-approve",
+        [(2.5, "a"),
+         (4.2, "y"), (4.4, "e"), (4.6, "s"), (4.8, "\r"),
+         (6.2, "q")],
+        argv=["inbox"], timeout=14.0)
+t = r["text"]
+seen = proof.seen()
+gets = [x for x in seen if x["method"] == "GET" and "/actions/" in x["url"]]
+approves = [x for x in seen if x["url"].endswith("/approve")]
+proof.check("inbox approve: detail re-read before consent",
+            any(g["url"].endswith("/actions/act_pty1") for g in gets))
+proof.check("inbox approve: preview shows target + identity",
+            "hn_42" in t and "devtester" in t)
+proof.check("inbox approve: POST binds the read revision",
+            len(approves) == 1
+            and (approves[0].get("body") or {}).get("expected_revision")
+            == "rev_act_pty1",
+            f"{approves}")
+proof.check("inbox approve: Idempotency-Key sent",
+            approves and bool(approves[0].get("idem")))
+proof.check("inbox approve: item consumed + approved message",
+            "approved" in t and r["rc"] == 0, f"rc={r['rc']}")
+
+# Stale consent: the action's revision moved before the POST → 409 →
+# the inbox reloads, the human re-reads, nothing is sent on the old text.
+proof.set_control({
+    "inbox": {"items": [
+        {"key": "draft:act_pty2", "kind": "draft",
+         "title": "draft reply — pricing", "channel": "hackernews",
+         "why": "awaiting your approval", "read": False,
+         "actions": ["review_draft"],
+         "drafts": [{"action_id": "act_pty2", "type": "reply",
+                     "revision": "rev_act_pty2"}]}],
+        "count": 1, "empty": False},
+    "action_revision_at_approve": {"act_pty2": "rev_act_pty2_newer"}})
+proof.seen()
+r = run("inbox-approve-stale",
+        [(2.5, "a"),
+         (4.2, "y"), (4.4, "e"), (4.6, "s"), (4.8, "\r"),
+         (6.2, "q")],
+        argv=["inbox"], timeout=14.0)
+t = r["text"]
+seen = proof.seen()
+approves = [x for x in seen if x["url"].endswith("/approve")]
+proof.check("inbox approve: stale revision sent as read (server detects)",
+            len(approves) == 1
+            and (approves[0].get("body") or {}).get("expected_revision")
+            == "rev_act_pty2")
+proof.check("inbox approve: 409 reloads with an honest message",
+            "changed since your read" in t, f"{t[-400:]}")
+
 proof.finish()
