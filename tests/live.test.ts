@@ -10,6 +10,7 @@ import { resolveMode } from "../src/live/view.js";
 import { consumeStream, type Frame } from "../src/live/sse.js";
 import { footerLines } from "../src/live/footer.js";
 import { readCursor, writeCursor, clearCursor } from "../src/live/cursors.js";
+import * as cells from "../src/live/cells.js";
 
 let home: string;
 const realHome = process.env.HOME;
@@ -378,4 +379,37 @@ test("returnOnQuit makes q/SIGINT return instead of exiting", async () => {
   } finally {
     process.exit = realExit;
   }
+});
+
+// --- cell geometry ---------------------------------------------------
+
+test("cell width: combining accents, emoji and CJK are counted in cells", () => {
+  const { width, clip } = cells;
+  assert.equal(width("abc"), 3);
+  assert.equal(width("caf\u00e9"), 4);                  // NFC
+  assert.equal(width("café"), 4);          // e + combining accent = 1 cell
+  assert.equal(width("\u4e2d\u6587\u6d4b\u8bd5"), 8); // CJK — 2 cells each
+  assert.equal(width("\u{1f680} coffee"), 9);               // emoji = 2 cells
+  assert.equal(width("\x1b[36mhi\x1b[0m"), 2);       // escapes take no cell
+});
+
+test("clip preserves escapes and never cuts a cell in half", () => {
+  const { clip, width } = cells;
+  const painted = `\x1b[36mheader\x1b[0m tail`;
+  const cut = clip(painted, 8);
+  assert.ok(cut.endsWith("\x1b[0m"), "a styled cut is closed by a reset");
+  assert.ok(width(cut) <= 8, `cut within the cell budget: ${JSON.stringify(cut)}`);
+  // a wide glyph that doesn't fit is never half-drawn
+  assert.equal(clip("a\u4e2db", 3), "a…");
+  // no truncation when it fits
+  assert.equal(clip("ok", 5), "ok");
+});
+
+test("footer excerpt measures cells — CJK never overflows the width", () => {
+  const lines = footerLines(
+    { mode: "working", source: "hn", stage: "scanning", excerpt: "" },
+    40, { color: false, motion: false, tick: 0, shortcuts: "q quit" },
+  );
+  assert.equal(lines.length, 1, "narrow collapses to one line");
+  assert.ok(cells.width(lines[0]) <= 40, `overflowing line: ${JSON.stringify(lines[0])}`);
 });

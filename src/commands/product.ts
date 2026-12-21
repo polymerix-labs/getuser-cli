@@ -3,6 +3,7 @@ import { isJson, printJson, info, head, say, speak, note, banner, bold, dim, hi,
 import { plural } from "../types.js";
 import { needProject } from "./project.js";
 import { runView, type StreamStatus } from "../live/view.js";
+import { stripCtl } from "../live/cells.js";
 import type { FooterState } from "../live/footer.js";
 import type { StreamEvent } from "../live/sse.js";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -292,6 +293,19 @@ export async function product(argv: string[]): Promise<void> {
       return null;
     },
     render: (state) => { void renderBody(state); },
+    items: (state) => state.profile.capabilities.map((c) => {
+      const label = SUPPORT_LABEL[c.status] ?? "unverified";
+      const mark = STATUS_MARK[c.status] ?? STATUS_MARK.unknown;
+      const open = [
+        `  ${mark} ${bold(c.claim)}`,
+        `    ${dim(`status: ${label}`)}${src(c)}`,
+      ];
+      if (c.hypothesis) open.push(`    ${warn("· hypothesis — no shipped evidence")}`);
+      if (c.corrected) open.push(`    ${ok("· corrected by you")}`);
+      const del = state.deliveries.find((d) => d.capability_key === c.claim);
+      if (del) open.push(`    ${dim(`delivery: ${del.state} · ${del.ref ?? del.id}`)}`);
+      return { id: c.claim, line: `${mark} ${c.claim}`, open };
+    }),
     append: (_state, ev) => {
       // an injected event updates the affected line incrementally —
       // never a double count on replay (dedupe is upstream, by uid)
@@ -299,7 +313,7 @@ export async function product(argv: string[]): Promise<void> {
         return [`  ${ok("✓")} ${bold("delivery verified")} ${dim(`· ${ev.source ?? ""}`)}`];
       }
       if (ev.type === "capability.changed" && ev.excerpt) {
-        return [`  ${hi("~")} ${bold(ev.excerpt.slice(0, 72))} ${dim("· just changed")}`];
+        return [`  ${hi("~")} ${bold(stripCtl(ev.excerpt).slice(0, 72))} ${dim("· just changed")}`];
       }
       return null;
     },

@@ -2,6 +2,7 @@ import { api, BASE } from "../api.js";
 import { info, head, say, speak, banner, bold, dim, hi, ok, warn, accent } from "../out.js";
 import { needProject } from "./project.js";
 import { runView, type StreamStatus } from "../live/view.js";
+import { stripCtl } from "../live/cells.js";
 import type { FooterState } from "../live/footer.js";
 import type { StreamEvent } from "../live/sse.js";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -96,7 +97,7 @@ function excerptOf(c: Card): string {
   if (c.source_visibility && c.source_visibility !== "public_indexed") {
     return dim("· private source — excerpt withheld");
   }
-  return c.excerpt ? c.excerpt.slice(0, 90) : "";
+  return c.excerpt ? stripCtl(c.excerpt).slice(0, 90) : "";
 }
 
 function ago(iso?: string): string {
@@ -113,29 +114,36 @@ function counter(c: Counter | undefined, label: string): string | null {
   return `${label} ${bold(String(c.count))}`;
 }
 
-function renderCard(c: Card, isNew: boolean): void {
+function cardLines(c: Card, isNew: boolean): string[] {
   const mark = DECISION_MARK[c.decision ?? ""] ?? dim("·");
   const fit = c.fit ? FIT_LABEL[c.fit] ?? c.fit : "";
   const fresh = isNew ? hi(" new") : "";
   const where = [c.channel, c.community].filter(Boolean).join(" · ");
-  say(`${mark} ${bold(excerptOf(c) || "(no excerpt)")}${fresh}`);
-  say(`  ${dim(where)}${c.age ? ` ${dim("·")} ${ago(c.age)}` : ""}  ${fit}`, 4);
+  const out = [
+    `  ${mark} ${bold(excerptOf(c) || "(no excerpt)")}${fresh}`,
+    `    ${dim(where)}${c.age ? ` ${dim("·")} ${ago(c.age)}` : ""}  ${fit}`,
+  ];
   const lines: string[] = [];
   if (c.problem) lines.push(`problem: ${c.problem}`);
   if (c.intent) lines.push(`intent: ${c.intent}`);
   if (c.need) lines.push(`need: ${c.need}`);
-  if (lines.length) say(`  ${dim(lines.join("  ·  "))}`, 4);
+  if (lines.length) out.push(`    ${dim(lines.join("  ·  "))}`);
   const cmp: string[] = [];
   if (c.matched_capabilities?.length) cmp.push(`matches ${c.matched_capabilities.join(", ")}`);
   if (c.blocking_limitations?.length) cmp.push(warn(`limited by ${c.blocking_limitations.join(", ")}`));
-  if (cmp.length) say(`  ${cmp.join("  ·  ")}`, 4);
-  if (c.rationale) say(`  ${dim(`why: ${c.rationale}`)}`, 4);
+  if (cmp.length) out.push(`    ${cmp.join("  ·  ")}`);
+  if (c.rationale) out.push(`    ${dim(`why: ${c.rationale}`)}`);
   const actions: string[] = [];
   if (c.next_step === "review") actions.push(`${accent("review")} → inbox`);
   if (c.next_step === "open_inbox") actions.push(`${accent("inbox")} already open`);
   if (c.next_step === "revisit_when_unblocked") actions.push(dim("revisit when the blocker ships"));
   if (c.link) actions.push(dim(`open: ${c.link.slice(0, 60)}`));
-  if (actions.length) say(`  ${actions.join("   ")}`, 4);
+  if (actions.length) out.push(`    ${actions.join("   ")}`);
+  return out;
+}
+
+function renderCard(c: Card, isNew: boolean): void {
+  for (const l of cardLines(c, isNew)) say(l, 0);
 }
 
 async function renderBody(state: State): Promise<void> {
@@ -225,10 +233,15 @@ export async function discover(
         return [`  ${warn("★")} ${bold(`new opportunity — ${ev.decision ?? "review"}`)} ${dim("· just arrived")}`];
       }
       if (ev.type === "signal.found" && ev.excerpt) {
-        return [`  ${ok("+")} ${bold(ev.excerpt.slice(0, 72))} ${dim(`· ${ev.source ?? "?"}`)}`];
+        return [`  ${ok("+")} ${bold(stripCtl(ev.excerpt).slice(0, 72))} ${dim(`· ${ev.source ?? "?"}`)}`];
       }
       return null;
     },
+    items: (state) => state.cards.map((c) => ({
+      id: c.id,
+      line: `${DECISION_MARK[c.decision ?? ""] ?? dim("·")} ${excerptOf(c) || "(no excerpt)"}${state.novelties.has(c.id) ? hi(" new") : ""}`,
+      open: cardLines(c, state.novelties.has(c.id)),
+    })),
     toJson: (state) => ({ summary: state.summary, cards: state.cards, runs: state.runs }),
     engineStatus: (state, snap) => { state.engine = snap; if (snap.status === "running") state.scanning = true; },
     footer: footerFor,
