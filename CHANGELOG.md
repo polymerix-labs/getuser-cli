@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.15.3...getuser-cli-v0.16.0) (2026-12-21)
+
+
+### Features
+
+* **cli:** inspect the folder before resolving its identity (SWE-93) ([#71](https://github.com/polymerix-labs/getuser-cli/issues/71)) ([a298c40](https://github.com/polymerix-labs/getuser-cli/commit/a298c400a651807b7314b53e87639406ac1f2911))
+
 ## [0.15.3](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.15.2...getuser-cli-v0.15.3) (2026-12-21)
 
 
