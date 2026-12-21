@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.16.1...getuser-cli-v0.17.0) (2026-12-21)
+
+
+### Features
+
+* **onboard:** resume the right step and close the double-scan window (SWE-94) ([#75](https://github.com/polymerix-labs/getuser-cli/issues/75)) ([02d36ec](https://github.com/polymerix-labs/getuser-cli/commit/02d36ec92c914b925af532f692d9b638d384589e))
+
 ## [0.16.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.16.0...getuser-cli-v0.16.1) (2026-12-21)
 
 
