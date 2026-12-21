@@ -41,13 +41,35 @@ export function gitRoot(): string | undefined {
 
 // Strip embedded credentials from ANY url before it is displayed or
 // transmitted — pasted URLs and --url flags count too, not just remotes.
+// Handles http(s) and ssh:// forms; bare host/path carries none.
 export function sanitizeUrl(url: string): string {
   try {
     const u = new URL(url);
     u.username = "";
     u.password = "";
     return u.toString().replace(/\/$/, "");
-  } catch { return url; }
+  } catch {
+    // scp-style git@host:path or host/path — no userinfo possible.
+    return url.replace(/^(\w+:\/\/)[^/\s]*@/, "$1");
+  }
+}
+
+// SWE-93 — same-repo comparison for "is this folder the repo the flow
+// collected?": host/path, case-insensitive, .git and trailing slash
+// ignored — mirrors domain/onboarding.normalize_repo_url.
+export function normalizeRepo(url: string | null | undefined): string {
+  let u = (url ?? "").trim().toLowerCase();
+  if (!u) return "";
+  if (u.startsWith("git@")) u = u.slice(4).replace(":", "/");
+  for (const scheme of ["https://", "http://", "ssh://", "git://"]) {
+    if (u.startsWith(scheme)) { u = u.slice(scheme.length); break; }
+  }
+  const at = u.indexOf("@");
+  const slash = u.indexOf("/");
+  if (at !== -1 && (slash === -1 || at < slash)) u = u.slice(at + 1);
+  if (u.startsWith("www.")) u = u.slice(4);
+  u = u.split("?")[0].split("#")[0].replace(/\/+$/, "");
+  return u.endsWith(".git") ? u.slice(0, -4) : u;
 }
 
 export function detectProject(): {

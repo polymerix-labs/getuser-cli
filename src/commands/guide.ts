@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { readToken } from "../creds.js";
-import { localLink, writeExclusive, FILE } from "../yaml.js";
+import { localLink, FILE } from "../yaml.js";
 import { isJson, printJson, info, say, speak, note, next, banner, dim, bold, fail } from "../out.js";
 import type { Run } from "../types.js";
 
@@ -81,20 +81,14 @@ export async function guide(argv: string[]): Promise<void> {
       + ` Move it aside or add the project id yourself, then run getuser again.`);
   }
   let pid = link.state === "linked" ? link.project : null;
-  if (!pid && flow.context.project_id) {
-    // SWE-92 — a finished flow proves a project exists, not that this
-    // folder IS that project. Never write the link without an explicit yes.
-    const { confirmRelink } = await import("./onboard.js");
-    const candidate = String(flow.context.project_id);
-    if (!(await confirmRelink(candidate))) return;
-    const { yamlFile } = await import("./project.js");
-    try {
-      writeExclusive(yamlFile(candidate, ""));
-    } catch {
-      fail(4, `${FILE} appeared while I was linking — I left it untouched.`);
-    }
-    pid = candidate;
-    info(`  ${dim(`linked ${FILE} to ${pid}`)}\n`);
+  if (!pid) {
+    // SWE-93 — a finished flow never hands its project to this folder:
+    // resolve THIS folder's own identity with explicit consent, or stop.
+    // A refusal writes nothing and sends no request.
+    const { linkUnlinkedFolder } = await import("./onboard.js");
+    const org = typeof flow.org_id === "string" ? flow.org_id
+      : (typeof flow.context.org_id === "string" ? flow.context.org_id : null);
+    pid = await linkUnlinkedFolder(argv, org);
   }
   if (!pid) {
     banner();

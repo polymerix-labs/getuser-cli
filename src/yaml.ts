@@ -61,7 +61,12 @@ export function localLink(): LocalLink {
   // unlinked, not unreadable. A scalar that parsed is genuinely broken.
   if (cfg === null || cfg === undefined) return { state: "unlinked" };
   if (typeof cfg !== "object") return { state: "invalid" };
-  return cfg.project ? { state: "linked", project: cfg.project } : { state: "unlinked" };
+  // A link is a non-empty string id — a malformed one is invalid, not absent.
+  if ("project" in cfg && (typeof cfg.project !== "string" || !cfg.project))
+    return { state: "invalid" };
+  return typeof cfg.project === "string" && cfg.project
+    ? { state: "linked", project: cfg.project }
+    : { state: "unlinked" };
 }
 
 // Exclusive create — refuses to overwrite anything that appeared on

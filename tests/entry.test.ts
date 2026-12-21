@@ -66,7 +66,7 @@ function run(args: string[], opts: { answers?: string; cwd?: string } = {}) {
   };
 }
 
-test("a finished flow never links a fresh folder without consent", async () => {
+test("a done flow never copies its project into a fresh folder", async () => {
   await seen(); // drain
   setControl({ flow: { step: "done", done: true, context: { project_id: "prj_A" },
     console_url: "http://x" } });
@@ -76,15 +76,35 @@ test("a finished flow never links a fresh folder without consent", async () => {
   const calls = await seen();
   assert.ok(!calls.some((c) => c.url.startsWith("/v1/projects/")),
     "no project data may be read for a project this folder never consented to");
+  assert.ok(!calls.some((c) => c.url === "/v1/projects/resolve"),
+    "a refusal sends no resolve — the folder's identity was never given");
 });
 
-test("an explicit scripted yes links the folder", async () => {
-  setControl({ flow: { step: "done", done: true, context: { project_id: "prj_A" },
+test("a done flow resolves THIS folder's identity, never prj_A", async () => {
+  await seen();
+  const cwd = mkdtempSync(join(tmpdir(), "gu-entry-"));
+  spawnSync("git", ["init", "-q"], { cwd });
+  spawnSync("git", ["remote", "add", "origin", "git@github.com:acme/other.git"], { cwd });
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "other-app" }));
+  setControl({ flow: { step: "done", done: true, org_id: "org_test",
+    context: { project_id: "prj_A", repo_url: "https://github.com/acme/app" },
     console_url: "http://x" } });
-  const { cwd, result } = run([], { answers: "y\n" });
-  assert.equal(existsSync(join(cwd, "getuser.yaml")), true,
-    `expected the link after an explicit yes — stderr: ${result.stderr.slice(0, 300)}`);
-  assert.match(readFileSync(join(cwd, "getuser.yaml"), "utf8"), /project: prj_A/);
+  const { result } = run([], { cwd,
+    answers: "https://github.com/acme/other\n" });
+  const calls = await seen();
+  const resolveCall = calls.find((c) => c.url === "/v1/projects/resolve");
+  assert.ok(resolveCall, `resolve ran for THIS folder — got ${JSON.stringify(calls.map((c) => c.url))}`);
+  const body = resolveCall!.body as { url?: string; linked_project_id?: string };
+  assert.equal(body.url, "https://github.com/acme/other",
+    "the folder's own repo is resolved — the flow's repo_url is not reused");
+  assert.equal(body.linked_project_id, undefined,
+    "no linked id — the server decides the identity, nothing is inherited");
+  const yaml = readFileSync(join(cwd, "getuser.yaml"), "utf8");
+  assert.match(yaml, /project: prj_smoke/, "the resolved project is written");
+  assert.ok(!yaml.includes("prj_A"), "the previous flow's project is never copied");
+  assert.match(result.stderr, /org_test/,
+    "the organization is presented before the identity is resolved");
+  assert.equal(result.status ?? 0, 0, `flow error: ${result.stderr.slice(0, 300)}`);
 });
 
 test("resuming at first_discovery never triggers a second scan", async () => {
@@ -233,6 +253,54 @@ test("credentials pasted inside a URL never leave the machine", async () => {
   const adv = calls.find((c) => c.url === "/v1/onboarding/advance");
   assert.equal((adv!.body as { context: { repo_url: string } }).context.repo_url,
     "https://gitlab.com/acme/app");
+  assert.equal(result.status ?? 0, 0, `flow error: ${result.stderr.slice(0, 300)}`);
+});
+
+test("a resumed flow asks when the folder's repo differs from the collected one", async () => {
+  await seen();
+  const cwd = mkdtempSync(join(tmpdir(), "gu-entry-"));
+  spawnSync("git", ["init", "-q"], { cwd });
+  spawnSync("git", ["remote", "add", "origin", "git@github.com:acme/other.git"], { cwd });
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "other-app" }));
+  setControl({
+    flow: { step: "repo_identified", done: false,
+      context: { repo_url: "https://github.com/acme/app", name: "app", subpath: "" },
+      console_url: "http://x" },
+    resolve: { project_id: "prj_other", resolved: false, sdk: { token: "sdk_t" } },
+  });
+  // "f" picks the folder's own repo over the flow's collected one.
+  const { result } = run([], { cwd, answers: "f\n" });
+  const calls = await seen();
+  const resolveCall = calls.find((c) => c.url === "/v1/projects/resolve");
+  assert.ok(resolveCall, `resolve ran — got ${JSON.stringify(calls.map((c) => c.url))}`);
+  assert.equal((resolveCall!.body as { url?: string }).url,
+    "https://github.com/acme/other",
+    "the folder's repo is resolved, not the repo collected in another folder");
+  assert.equal(result.status ?? 0, 0, `flow error: ${result.stderr.slice(0, 300)}`);
+});
+
+test("a different sub-project of the same repo re-asks the scope", async () => {
+  await seen();
+  const root = mkdtempSync(join(tmpdir(), "gu-mono-"));
+  spawnSync("git", ["init", "-q"], { cwd: root });
+  spawnSync("git", ["remote", "add", "origin", "git@github.com:acme/mono.git"], { cwd: root });
+  const cwd = join(root, "packages", "new");
+  mkdirSync(cwd, { recursive: true });
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "new-sub" }));
+  setControl({
+    flow: { step: "repo_identified", done: false,
+      context: { repo_url: "https://github.com/acme/mono", name: "x", subpath: "apps/old" },
+      console_url: "http://x" },
+    resolve: { project_id: "prj_new", resolved: false, sdk: { token: "sdk_t" } },
+  });
+  // The flow linked apps/old; this folder is packages/new — "r" chooses
+  // the whole repo rather than silently reusing the stale subpath.
+  const { result } = run([], { cwd, answers: "r\n" });
+  const calls = await seen();
+  const resolveCall = calls.find((c) => c.url === "/v1/projects/resolve");
+  assert.ok(resolveCall, `resolve ran — got ${JSON.stringify(calls.map((c) => c.url))}`);
+  assert.equal((resolveCall!.body as { subpath?: string }).subpath, "",
+    "the stale subpath is never transmitted — the scope was re-asked");
   assert.equal(result.status ?? 0, 0, `flow error: ${result.stderr.slice(0, 300)}`);
 });
 
