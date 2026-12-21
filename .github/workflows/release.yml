@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # dispatch the post-release recette after npm diffusion
   id-token: write # npm provenance
 
 jobs:
@@ -121,4 +122,16 @@ jobs:
           GOT_SHA1=$(echo "$META" | node -p "JSON.parse(require('fs').readFileSync(0)).shasum")
           [ "$GOT_SHA1" = "$WANT_SHA1" ] || { echo "registry serves DIFFERENT bytes: sha1 $GOT_SHA1 != artifact $WANT_SHA1 — published ≠ tested"; exit 1; }
           echo "diffusion confirmed: registry serves exactly the tested bytes (sha1:$GOT_SHA1)"
+
+      # SWE-129 — only NOW, with the exact tag version proven on the
+      # registry, trigger the end-to-end recette. Explicit dispatch, not
+      # the anticipé `release: published` event.
+      - name: Trigger post-release recette
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          gh workflow run recette.yml -f version="$V"
+          echo "recette dispatched for getuser-cli@$V"
 
