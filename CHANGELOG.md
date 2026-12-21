@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.19.0...getuser-cli-v0.20.0) (2026-12-21)
+
+
+### Features
+
+* **live:** shared interactive navigation — cell-width rendering, selection region, PTY restore (SWE-102) ([#83](https://github.com/polymerix-labs/getuser-cli/issues/83)) ([d2d08ef](https://github.com/polymerix-labs/getuser-cli/commit/d2d08ef5078cce4ff3be9f658287def768139a89))
+
 ## [0.19.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.18.0...getuser-cli-v0.19.0) (2026-12-21)
 
 
