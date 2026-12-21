@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.22.0...getuser-cli-v0.23.0) (2026-12-21)
+
+
+### Features
+
+* **product:** motivated capability correction with expected-revision consent (SWE-106) ([#89](https://github.com/polymerix-labs/getuser-cli/issues/89)) ([437e1a3](https://github.com/polymerix-labs/getuser-cli/commit/437e1a3b93c69bbd9b8e0dc9fa7fd81ed1f96223))
+
 ## [0.22.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.21.0...getuser-cli-v0.22.0) (2026-12-21)
 
 
