@@ -148,26 +148,56 @@ const discoverV2 = [
 ];
 
 const productV2 = [
-  [/^GET \/v1\/projects\/[^/]+\/product\/changes/, () => ({
-    changes: [{
-      at: new Date(Date.now() - 86400e3 * 2).toISOString(),
-      events: [
-        { topic: "product.capability.added", capability_key: "gitlab-support", detail: "GitLab MR import shipped" },
-        { topic: "product.capability.changed", capability_key: "indexing-speed", detail: "2x faster on large repos" },
-      ],
-    }],
-  })],
-  [/^GET \/v1\/projects\/[^/]+\/product\/impact/, () => ({
+  [/^GET \/v1\/projects\/[^/]+\/product\/changes/, (req) => {
+    // the bound is real: page 1 carries next_cursor, page 2 ends it
+    const older = req.url.includes("cursor=");
+    return {
+      changes: [{
+        at: new Date(Date.now() - 86400e3 * (older ? 9 : 2)).toISOString(),
+        events: [
+          { topic: "product.capability.added",
+            capability_key: older ? "first-import" : "gitlab-support",
+            detail: older ? "initial import" : "GitLab MR import shipped" },
+          ...(older ? [] : [{ topic: "product.capability.changed",
+            capability_key: "indexing-speed",
+            detail: "2x faster on large repos" }]),
+        ],
+      }],
+      ...(older ? {} : { next_cursor: "pg2" }),
+    };
+  }],
+  [/^GET \/v1\/projects\/[^/]+\/product\/impact/, () => control().impact ?? ({
     project_id: "prj_smoke",
     impact: [
-      { limitation: "bitbucket", conversation_ids: [], conversations: 0, signals_held: 0 },
-      { limitation: "local-only", conversation_ids: ["cnv_1", "cnv_2"], conversations: 2, signals_held: 3 },
+      { limitation: "bitbucket", conversation_ids: [], conversation_refs: [], conversations: 0, signals_held: 0 },
+      { limitation: "local-only", conversation_ids: ["cnv_1", "cnv_2"],
+        conversation_refs: [
+          { id: "cnv_1", state: "awaiting_review", channel: "gitlab", ref: "mr!117", counterpart: "ana", last_message_at: "2026-02-01T11:00:00Z" },
+          { id: "cnv_2", state: "drafted", channel: "gitlab", ref: "mr!121", counterpart: "bob", last_message_at: "2026-02-01T10:00:00Z" },
+        ],
+        conversations: 2, signals_held: 3 },
+    ],
+    related: [
+      { subject: "gitlab-support", blocked: 2,
+        conversation_refs: [
+          { id: "cnv_3", state: "engaged", channel: "gitlab", ref: "mr!101", blocking: false },
+          { id: "cnv_4", state: "engaged", channel: "gitlab", ref: "mr!104", blocking: false },
+          { id: "cnv_1", state: "awaiting_review", channel: "gitlab", ref: "mr!117", blocking: true },
+          { id: "cnv_2", state: "drafted", channel: "gitlab", ref: "mr!121", blocking: true },
+        ] },
     ],
   })],
-  [/^GET \/v1\/projects\/[^/]+\/deliveries/, () => ({
+  [/^GET \/v1\/projects\/[^/]+\/deliveries/, () => control().deliveries ?? ({
     deliveries: [
-      { id: "del_1", state: "verified", capability_key: "gitlab-support", ref: "v1.4.0" },
-      { id: "del_2", state: "merged", capability_key: "indexing-speed", ref: "pr-42" },
+      { change_ref: "gitlab-support", refs: ["v1.4.0", "gitlab-support"],
+        stage: "deployed", delivery_stage: "verified", channel: "library",
+        version: "1.4.0", available: true, verified_at: "2026-01-30T12:00:00Z",
+        proof: { kind: "release", ref: "v1.4.0", at: "2026-01-30T12:00:00Z" },
+        updated_at: "2026-01-30T12:00:00Z" },
+      { change_ref: "indexing-speed", refs: ["pr-42"], stage: "merged",
+        delivery_stage: "merged", channel: "unknown", version: null,
+        available: false, verified_at: null, proof: null,
+        updated_at: "2026-01-29T09:00:00Z" },
     ],
   })],
   [/^PATCH \/v1\/projects\/[^/]+\/product\/capabilities\//, () => ({ state: "applied" })],
@@ -372,7 +402,7 @@ createServer((req, res) => {
       return res.end(JSON.stringify(val));
     }
     const val = obHit ? obHit[1](parsed)
-      : pHit ? pHit[1]()
+      : pHit ? pHit[1](req)
       : d2Hit ? d2Hit[1]()
       : dHit ? dHit[1]()
       : hit ? hit[1] : {};

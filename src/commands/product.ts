@@ -31,15 +31,37 @@ type Profile = {
 type ChangeEvent = { topic: string; capability_key: string; detail?: string };
 type ChangeSet = { at: string | null; events: ChangeEvent[] };
 type ImpactRow = {
-  limitation: string; conversation_ids: string[]; conversations: number; signals_held: number;
+  limitation: string; conversation_ids: string[];
+  conversation_refs?: ConvoRef[];
+  conversations: number; signals_held: number;
 };
-type Delivery = { id: string; state: string; ref?: string; capability_key?: string; at?: string };
+type ConvoRef = {
+  id: string; state?: string; channel?: string; ref?: string;
+  counterpart?: string; last_message_at?: string; blocking?: boolean;
+};
+type RelatedRow = {
+  subject: string; conversation_refs: ConvoRef[]; blocked: number;
+};
+type Delivery = {
+  change_ref: string; refs?: string[]; stage?: string;
+  delivery_stage?: string; channel?: string; version?: string;
+  environment?: string; available?: boolean;
+  verified_at?: string | null;
+  proof?: { kind?: string; ref?: string; at?: string; environment?: string } | null;
+  invalidated_at?: string | null; invalidation_reason?: string | null;
+};
 
 type State = {
   profile: Profile;
   changes: ChangeSet[];
   impact: ImpactRow[];
   deliveries: Delivery[];
+  related: RelatedRow[];
+  deliveriesMore: string | null;
+  changesMore: string | null;
+  // a failed read is not an empty result — each resource marks itself
+  // unavailable and keeps its last valid data on refresh
+  errors: { changes?: string; impact?: string; deliveries?: string };
   engine: Record<string, unknown>;
   sinceChanges: ChangeSet[];
   firstVisit: boolean;
@@ -107,10 +129,15 @@ async function load(pid: string): Promise<State> {
     needs_review: raw.needs_review ?? [],
     last_synced_at: raw.last_synced_at ?? null,
   };
+  const errors: State["errors"] = {};
+  const err = (e: unknown) => (e instanceof Error ? e.message : String(e)).split("\n")[0].slice(0, 80);
   const [changesRes, impactRes, deliveriesRes] = await Promise.all([
-    api(`/v1/projects/${pid}/product/changes`).catch(() => ({ changes: [] })) as Promise<{ changes: ChangeSet[] }>,
-    api(`/v1/projects/${pid}/product/impact`).catch(() => ({ impact: [] })) as Promise<{ impact: ImpactRow[] }>,
-    api(`/v1/projects/${pid}/deliveries`).catch(() => ({ deliveries: [] })) as Promise<{ deliveries: Delivery[] }>,
+    (api(`/v1/projects/${pid}/product/changes`) as Promise<{ changes: ChangeSet[]; next_cursor?: string }>)
+      .catch((e): { changes: ChangeSet[]; next_cursor?: string } => { errors.changes = err(e); return { changes: [] }; }),
+    (api(`/v1/projects/${pid}/product/impact`) as Promise<{ impact: ImpactRow[]; related?: RelatedRow[] }>)
+      .catch((e): { impact: ImpactRow[]; related?: RelatedRow[] } => { errors.impact = err(e); return { impact: [] }; }),
+    (api(`/v1/projects/${pid}/deliveries`) as Promise<{ deliveries: Delivery[]; next_cursor?: string }>)
+      .catch((e): { deliveries: Delivery[]; next_cursor?: string } => { errors.deliveries = err(e); return { deliveries: [] }; }),
   ]);
   const since = lastVisit(pid);
   const sinceChanges = since
@@ -119,18 +146,21 @@ async function load(pid: string): Promise<State> {
   markVisit(pid);
   return {
     profile, changes: changesRes.changes, impact: impactRes.impact,
-    deliveries: deliveriesRes.deliveries ?? [], engine: {},
-    sinceChanges, firstVisit: !since,
+    deliveries: deliveriesRes.deliveries ?? [],
+    related: impactRes.related ?? [],
+    deliveriesMore: deliveriesRes.next_cursor ?? null,
+    changesMore: changesRes.next_cursor ?? null,
+    errors, engine: {}, sinceChanges, firstVisit: !since,
   };
 }
 
 function deliveryStage(key: string, deliveries: Delivery[]): string | null {
-  const d = deliveries.find((x) => x.capability_key === key || x.ref === key);
+  const d = deliveries.find((x) => x.change_ref === key
+    || (x.refs ?? []).includes(key));
   if (!d) return null;
-  return {
-    commit: "in development", pr_open: "in development", merged: "merged",
-    released: "deployed", verified: "verified", rollback: "rolled back",
-  }[d.state] ?? d.state;
+  const label = (d.delivery_stage ?? d.stage ?? "").replace(/_/g, " ");
+  if (d.invalidated_at) return `${label} · rolled back`;
+  return label || null;
 }
 
 function renderChanges(sets: ChangeSet[], deliveries: Delivery[], empty: string): void {
@@ -175,7 +205,10 @@ async function renderBody(state: State): Promise<void> {
 
   // 3 — what changed while you were building. First visit: dated
   // baseline, never a fake novelty list.
-  if (state.firstVisit) {
+  if (state.errors.changes) {
+    head("What changed while you were building");
+    say(`${warn("✗")} change history unavailable — ${dim(state.errors.changes)}`);
+  } else if (state.firstVisit) {
     head("What changed while you were building");
     note(`baseline established ${new Date().toISOString().slice(0, 10)} — this is the reference state, changes appear from your next visit.`, 4);
   } else {
@@ -216,20 +249,24 @@ async function renderBody(state: State): Promise<void> {
 
   // 5 — impact on demand: conversations are conversations, people are
   // people; the two counts are never merged.
-  const held = state.impact.filter((r) => r.conversations > 0 || r.signals_held > 0);
-  if (held.length) {
+  if (state.errors.impact) {
     info("");
     head("Impact on your users");
-    for (const r of held) {
-      const convos = r.conversations
-        ? bold(plural(r.conversations, "conversation"))
-        : "";
-      const sigs = r.signals_held > r.conversations
-        ? ` ${dim(`(+${r.signals_held - r.conversations} demand not yet in inbox)`)}` : "";
-      say(`${warn("✗")} ${bold(r.limitation)} holds back ${convos || dim("no conversation")}${sigs}`);
-      if (r.conversation_ids.length) {
-        say(`  ${dim(`review: ${r.conversation_ids.slice(0, 6).join(" ")}`)}`, 4);
+    say(`${warn("✗")} impact unavailable — ${dim(state.errors.impact)}`);
+  } else {
+    const held = state.impact.filter((r) => r.conversations > 0 || r.signals_held > 0);
+    if (held.length) {
+      info("");
+      head("Impact on your users");
+      for (const r of held) {
+        const convos = r.conversations
+          ? bold(plural(r.conversations, "conversation"))
+          : "";
+        const sigs = r.signals_held > r.conversations
+          ? ` ${dim(`(+${r.signals_held - r.conversations} demand not yet in inbox)`)}` : "";
+        say(`${warn("✗")} ${bold(r.limitation)} holds back ${convos || dim("no conversation")}${sigs}`);
       }
+      note(`select a limitation and press Enter to review the held conversations`, 4);
     }
   }
 
@@ -238,6 +275,8 @@ async function renderBody(state: State): Promise<void> {
   const bits = [`${plural(p.sources.length, "source")}`];
   if (p.corrected) bits.push(`${p.corrected} correction${p.corrected > 1 ? "s" : ""} applied`);
   if (p.needs_review.length) bits.push(`${p.needs_review.length} correction${p.needs_review.length > 1 ? "s" : ""} need review`);
+  if (state.deliveriesMore) bits.push("deliveries continue beyond this page");
+  if (state.errors.deliveries) bits.push(`deliveries unavailable — ${state.errors.deliveries}`);
   note(`${bits.join(" · ")}. Manual correction is temporarily unavailable in this version; use --changes for full history.`);
   info("");
 }
@@ -267,6 +306,10 @@ async function mergeProfile(state: State, pid: string): Promise<void> {
     state.changes = fresh.changes;
     state.impact = fresh.impact;
     state.deliveries = fresh.deliveries;
+    state.related = fresh.related;
+    state.deliveriesMore = fresh.deliveriesMore;
+    state.changesMore = fresh.changesMore;
+    state.errors = fresh.errors;
     // note: fresh load re-marks the visit — the since-list of the
     // CURRENT view is preserved, because the user hasn't seen these yet.
   } catch { /* the old render stays — never blank on a failed refresh */ }
@@ -293,7 +336,8 @@ export async function product(argv: string[]): Promise<void> {
       return null;
     },
     render: (state) => { void renderBody(state); },
-    items: (state) => state.profile.capabilities.map((c) => {
+    items: (state) => [
+      ...state.profile.capabilities.map((c) => {
       const label = SUPPORT_LABEL[c.status] ?? "unverified";
       const mark = STATUS_MARK[c.status] ?? STATUS_MARK.unknown;
       const open = [
@@ -302,10 +346,48 @@ export async function product(argv: string[]): Promise<void> {
       ];
       if (c.hypothesis) open.push(`    ${warn("· hypothesis — no shipped evidence")}`);
       if (c.corrected) open.push(`    ${ok("· corrected by you")}`);
-      const del = state.deliveries.find((d) => d.capability_key === c.claim);
-      if (del) open.push(`    ${dim(`delivery: ${del.state} · ${del.ref ?? del.id}`)}`);
-      return { id: c.claim, line: `${mark} ${c.claim}`, open };
+      const del = state.deliveries.find((d) => d.change_ref === c.claim
+        || (d.refs ?? []).includes(c.claim));
+      if (del) {
+        const stage = (del.delivery_stage ?? del.stage ?? "").replace(/_/g, " ");
+        const v = del.version ? `@${del.version}` : "";
+        open.push(`    ${dim(`delivery: ${stage} ${v} · ${del.change_ref}`)}`);
+        if (del.proof?.ref) {
+          open.push(`    ${dim(`proof: ${del.proof.kind ?? "event"} · ${del.proof.ref}${del.proof.at ? ` · ${del.proof.at.slice(0, 10)}` : ""}`)}`);
+        }
+      }
+      // Review conversations — the threads filtered to this claim,
+      // blocked ones marked. Returning keeps the same selection.
+      const rel = state.related.find((r) => r.subject === c.claim);
+      if (rel && rel.conversation_refs.length) {
+        open.push(`    ${bold("Conversations")} ${dim(`(${rel.conversation_refs.length} thread${rel.conversation_refs.length > 1 ? "s" : ""}${rel.blocked ? `, ${rel.blocked} blocked` : ""})`)}`);
+        for (const cv of rel.conversation_refs) {
+          open.push(`    ${cv.blocking ? warn("▸ blocked") : dim("▸")} ${dim(`${cv.channel ?? "?"} · ${cv.ref ?? cv.id}`)}${cv.state ? ` · ${cv.state}` : ""}`);
+        }
+      }
+      return { id: `cap:${c.claim}`, line: `${mark} ${c.claim}`, open };
     }),
+    // Held-back limitations are selectable too: Enter opens the filtered
+    // conversation list for exactly this blocker — review, never a dump.
+    ...state.impact
+      .filter((r) => r.conversations > 0)
+      .map((r) => {
+        const refs = r.conversation_refs ?? [];
+        const open = [
+          `  ${warn("✗")} ${bold(r.limitation)} — ${plural(r.conversations, "conversation")} blocked`,
+          ...(refs.length
+            ? refs.map((cv) =>
+                `    ${dim(`${cv.channel ?? "?"} · ${cv.ref ?? cv.id}`)}${cv.state ? ` · ${cv.state}` : ""}${cv.counterpart ? ` ${dim(`· ${cv.counterpart}`)}` : ""}${cv.last_message_at ? ` ${dim(`· ${ago(cv.last_message_at)}`)}` : ""}`)
+            : r.conversation_ids.map((id) => `    ${dim(id)}`)),
+          `    ${dim(`open any thread in getuser inbox — filtered to these ${r.conversation_ids.length} id(s)`)}`,
+        ];
+        return {
+          id: `lim:${r.limitation}`,
+          line: `${warn("✗")} ${r.limitation} ${dim(`· ${plural(r.conversations, "conversation")} held`)}`,
+          open,
+        };
+      }),
+    ],
     append: (_state, ev) => {
       // an injected event updates the affected line incrementally —
       // never a double count on replay (dedupe is upstream, by uid)
@@ -328,12 +410,18 @@ export async function product(argv: string[]): Promise<void> {
 
 async function showChanges(pid: string, argv: string[]): Promise<void> {
   // --changes opens the SAME history the main view renders — one record.
-  const data = await api(`/v1/projects/${pid}/product/changes`) as { changes: ChangeSet[] };
+  // The bound is explicit: a next_cursor continues the page, it is
+  // never silently truncated.
+  const ci = argv.indexOf("--cursor");
+  const cursor = ci >= 0 ? argv[ci + 1] : null;
+  const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  const data = await api(`/v1/projects/${pid}/product/changes${qs}`) as
+    { changes: ChangeSet[]; next_cursor?: string };
   if (isJson(argv)) return printJson(data);
   banner("How my picture of your product changed.");
   info("");
   if (!data.changes.length) {
-    await speak("No changes recorded yet — the profile has one stable version.");
+    await speak(cursor ? "End of the recorded history." : "No changes recorded yet — the profile has one stable version.");
   } else {
     for (const ch of data.changes) {
       head(ch.at ? new Date(ch.at).toLocaleString() : "unknown time");
@@ -341,6 +429,9 @@ async function showChanges(pid: string, argv: string[]): Promise<void> {
         say(`${CHANGE_ICON[e.topic] ?? "·"} ${e.capability_key}${e.detail ? ` ${dim(`— ${e.detail}`)}` : ""}`);
       }
     }
+  }
+  if (data.next_cursor) {
+    note(`history continues — getuser product --changes --cursor ${data.next_cursor}`, 4);
   }
   info("");
 }

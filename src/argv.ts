@@ -72,7 +72,7 @@ const learnUsage = usage([
   "getuser learn act <learning-id> [--channel <channel>]",
 ]);
 const productUsage = usage([
-  "getuser product [--json] [--once | --live] [--changes]",
+  "getuser product [--json] [--once | --live] [--changes [--cursor <cur>]]",
 ]);
 const learnForms = (): Form[] => [
   form([], [json, "--once", "--live", "--history"], learnUsage, [], viewConflict),
@@ -100,10 +100,15 @@ export const grammars: Record<string, Grammar> = {
   },
   learn: { options: options({ bool: [json, "--once", "--live", "--history"], value: ["--reason", "--channel"] }), forms: learnForms() },
   product: {
-    options: options({ bool: [json, "--once", "--live", "--changes"] }),
+    options: options({
+      bool: [json, "--once", "--live", "--changes"],
+      value: ["--cursor"],
+    }),
     forms: [
-      form([], [json, "--once", "--live", "--changes"], productUsage, [], [
+      form([], [json, "--once", "--live", "--changes", "--cursor"],
+           productUsage, [], [
         ...viewConflict, ["--changes", "--once"], ["--changes", "--live"],
+        ["--cursor", "--once"], ["--cursor", "--live"],
       ]),
     ],
   },
