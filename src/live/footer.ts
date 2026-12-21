@@ -6,7 +6,8 @@
 // the user's selection state. Animation runs only while an operation is
 // proven by a real event; in idle the footer shows the last change and
 // its age — never a spinner pretending to work.
-import { dim, hi, ok, warn, paint } from "../out.js";
+import { dim, hi, warn, paint } from "../out.js";
+import { stripCtl, clip as clipCells, width as cellWidth } from "./cells.js";
 
 export type FooterState =
   | { mode: "working"; source?: string; stage?: string; excerpt?: string; counter?: string }
@@ -18,8 +19,7 @@ export type FooterState =
   | { mode: "denied" }
   | { mode: "connecting" };
 
-const stripCtl = (s: string): string => s.replace(/[\x00-\x1f\x7f]/g, " ").replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
-const clip = (s: string, n: number): string => (s.length > n ? s.slice(0, Math.max(0, n - 1)) + "…" : s);
+// Cell-aware clipping lives in ./cells — string length is not width.
 
 const FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
@@ -38,15 +38,15 @@ export function footerLines(state: FooterState, width: number, opts: { color: bo
     case "working": {
       const src = state.source ? `[${state.source}] ` : "";
       const stage = state.stage ?? "working";
-      const budget = w - spin.length - src.length - stage.length - 6;
-      const excerpt = state.excerpt ? " — " + clip(stripCtl(state.excerpt), Math.max(12, budget)) : "";
+      const budget = w - cellWidth(spin) - cellWidth(src) - cellWidth(stage) - 6;
+      const excerpt = state.excerpt ? " — " + clipCells(stripCtl(state.excerpt), Math.max(12, budget)) : "";
       l1 = `${spin}${hi(src)}${stage}${dim(excerpt)}`;
       l2 = `${state.counter ? `  ${state.counter} · ` : "  "}${dim(shortcuts)}`;
       break;
     }
     case "idle": {
       const age = state.at ? dim(` · ${state.at}`) : "";
-      l1 = dim(`idle — last change: ${clip(stripCtl(state.lastChange ?? "nothing yet"), w - 28)}${age}`);
+      l1 = dim(`idle — last change: ${clipCells(stripCtl(state.lastChange ?? "nothing yet"), w - 28)}${age}`);
       l2 = `  ${dim(shortcuts)}`;
       break;
     }
@@ -56,7 +56,7 @@ export function footerLines(state: FooterState, width: number, opts: { color: bo
       break;
     }
     case "paused": {
-      l1 = warn(`paused${state.reason ? ` — ${clip(stripCtl(state.reason), w - 14)}` : ""}`);
+      l1 = warn(`paused${state.reason ? ` — ${clipCells(stripCtl(state.reason), w - 14)}` : ""}`);
       l2 = `  ${dim(shortcuts)}`;
       break;
     }
@@ -85,8 +85,8 @@ export function footerLines(state: FooterState, width: number, opts: { color: bo
 
   // Narrow terminal: collapse to a single line — status wins over
   // shortcuts, the selection itself lives in the body above.
-  if (w < 64) return [clip(stripCtl(l1) || stripCtl(l2), w)];
-  return [clip(stripCtl(l1), w), clip(stripCtl(l2), w)];
+  if (w < 64) return [clipCells(stripCtl(l1) || stripCtl(l2), w)];
+  return [clipCells(l1, w), clipCells(l2, w)];
 }
 
 export function paintFooter(lines: string[]): void {

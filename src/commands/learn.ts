@@ -135,6 +135,21 @@ export async function learn(argv: string[]): Promise<void> {
       return null;
     },
     render: (state) => { renderLearn(state.data, state.attribution); },
+    items: (state) => state.data.learnings
+      .filter((l) => l.status !== "invalidated" && l.status !== "superseded")
+      .map((l) => {
+        const mark = l.status === "supported" ? hi(STATUS_MARK[l.status]!)
+          : dim(STATUS_MARK[l.status] ?? "?");
+        const open = [
+          `  ${mark} ${bold(l.claim)}`,
+          `    ${dim(`${l.kind} · ${l.subject} · ${l.status}`)}  ${meta(l)}`,
+          `    ${dim(`evidence: ${plural(l.evidence_refs.length, "source")}`)}${state.data.console_url ? ` ${dim(`· ${state.data.console_url}#${l.id}`)}` : ""}`,
+        ];
+        if (l.recommendation) {
+          open.push(`    ${accent("◆")} ${bold(l.recommendation.action_type)}${l.recommendation.channel ? ` on ${l.recommendation.channel}` : ""}  ${dim(`— ${l.recommendation.basis}`)}`);
+        }
+        return { id: l.id, line: `${mark} ${l.claim}`, open };
+      }),
     toJson: (state) => ({ ...state.data, attribution: state.attribution }),
     engineStatus: (state, snap) => { state.engine = snap; },
     footer: footerFor,

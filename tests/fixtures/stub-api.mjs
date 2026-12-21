@@ -174,9 +174,10 @@ const productV2 = [
 ];
 
 const canned = [
+  [/^GET \/v1\/projects\/[^/]+\/attribution$/, { state: "unknown" }],
   [/^GET \/v1\/projects\/[^/]+\/learnings$/, {
     learnings: [{ id: "lrn_1", status: "recommend", kind: "demand",
-      subject: "s", claim: "c",
+      subject: "s", claim: "c", evidence_refs: ["ev_1"],
       recommendation: { action_type: "reply", channel: "devto", basis: "b" } }],
   }],
   [/^GET \/v1\/projects\/[^/]+\/notifications\/prefs$/, {
@@ -295,9 +296,14 @@ createServer((req, res) => {
         // With replay_overlap the final row is re-sent — mirroring the
         // contract's 5-second overlap window after a reconnect.
         const uidSeq = overlap && sent === closeAfter - 1 && seq > 1 ? seq - 1 : seq;
+        // unicode_excerpt: the repertoire a hostile excerpt carries —
+        // combining accent, emoji, CJK, and an injected escape sequence.
+        const excerpt = cfg.unicode_excerpt && seq === base + 1
+          ? "café ☕  demand — \u001b[31minjected\u001b[0m"
+          : `signal number ${n}`;
         res.write(`event: signal.found\nid: v2.${seq}\ndata: ${JSON.stringify({
           uid: `sev_${engine}_${uidSeq}`, engine, at: "2026-02-01T12:00:00Z",
-          excerpt: `signal number ${n}`, source: "hackernews", ref: `ref_${n}` })}\n\n`);
+          excerpt, source: "hackernews", ref: `ref_${n}` })}\n\n`);
         sent += 1;
         if (seq >= total || sent >= closeAfter) return res.end();
         setTimeout(tick, 5);
