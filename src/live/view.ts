@@ -72,6 +72,10 @@ type Options = {
   project: string;
   engine: "discover" | "product" | "learn";
   shortcuts?: string;
+  // SWE-94 — embedded callers (onboarding's first-scan watch) need q /
+  // Ctrl-C to RETURN so the caller can finish its own bookkeeping;
+  // top-level commands keep the historical process.exit behaviour.
+  returnOnQuit?: boolean;
 };
 
 export async function runView<S>(argv: string[], opts: Options, hooks: ViewHooks<S>): Promise<void> {
@@ -147,6 +151,7 @@ export async function runView<S>(argv: string[], opts: Options, hooks: ViewHooks
   const quit = (code: number): void => {
     cleanup();
     abort.abort();
+    if (opts.returnOnQuit) return; // consumeStream unwinds → runView returns
     process.exit(code);
   };
   if (mode === "live" && process.stderr.isTTY && process.stdin.isTTY) {

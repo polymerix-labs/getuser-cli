@@ -207,11 +207,15 @@ function footerFor(state: State, stream: StreamStatus): FooterState {
   };
 }
 
-export async function discover(argv: string[]): Promise<void> {
+export async function discover(
+  argv: string[],
+  view: { returnOnQuit?: boolean } = {},
+): Promise<void> {
   const pid = needProject();
   await runView<State>(argv, {
     base: BASE, project: pid, engine: "discover",
     shortcuts: "q quit — scan continues server-side",
+    returnOnQuit: view.returnOnQuit,
   }, {
     initial: () => load(pid),
     apply: applyEvent,

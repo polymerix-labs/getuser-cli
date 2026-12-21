@@ -20,7 +20,7 @@ import { discover } from "./discover.js";
 export type Flow = {
   step: string; next: string | null; done: boolean;
   context: Record<string, unknown>; console_url: string;
-  org_id?: string | null;
+  flow_id?: string; org_id?: string | null;
 };
 
 type Channel = {
@@ -260,23 +260,51 @@ async function verifyStep(flow: Flow, ask: (q: string) => Promise<string>): Prom
   const pid = String(flow.context.project_id);
   const p = await api(`/v1/projects/${pid}/product`) as {
     status: string; tagline?: string; product_type?: string;
-    capabilities?: { claim: string }[]; audiences?: { segment: string }[];
+    capabilities?: { claim: string; status?: string; source?: string }[];
+    limitations?: { claim: string }[]; audiences?: { segment: string }[];
+    unknowns?: unknown[]; sources?: unknown[];
   };
-  info("");
-  head("What I understood");
-  if (p.status === "ready") {
-    if (p.tagline) say(`"${p.tagline}"`);
-    for (const c of (p.capabilities ?? []).slice(0, 4)) say(`${ok("●")} ${c.claim}`);
-    if (p.audiences?.length) {
-      say(dim(`for ${p.audiences.slice(0, 3).map((a) => a.segment).join(", ")}`));
+  // SWE-94 — nothing is confirmed before the profile actually landed:
+  // an empty or failed read stops here and the flow resumes later.
+  if (p.status !== "ready") {
+    if (p.status === "failed") {
+      // A failed refresh gets one fresh demand — the server dedupes it
+      // while pending, so reruns never stack snapshots (SWE-94).
+      void api(`/v1/projects/${pid}/snapshot`, { method: "POST" }).catch(() => undefined);
+      say(dim("The last profile refresh failed — I queued a new one; run `getuser` again shortly."));
+    } else {
+      say(dim("Still reading your product — run `getuser` again once the profile lands."));
     }
-  } else {
-    say(dim("Profile not ready yet — nothing to verify for now."));
+    return flow;
   }
   info("");
-  const a = (await ask(`  Looks right? ${dim("[Y]es · [e]dit · Enter to stop")} `)).trim().toLowerCase();
+  head("What I understood");
+  if (p.tagline) say(`"${p.tagline}"`);
+  for (const c of (p.capabilities ?? []).slice(0, 4)) {
+    say(`${ok("●")} ${c.claim}${c.source ? dim(` — ${c.source}`) : ""}`);
+  }
+  for (const l of (p.limitations ?? []).slice(0, 2)) {
+    say(`${warn("▲")} ${l.claim}`);
+  }
+  if (p.unknowns?.length) {
+    say(dim(`${p.unknowns.length} thing${p.unknowns.length > 1 ? "s" : ""} I couldn't source yet — corrections land as overlays, never silent edits.`));
+  }
+  if (p.audiences?.length) {
+    say(dim(`for ${p.audiences.slice(0, 3).map((a) => a.segment).join(", ")}`));
+  }
+  info("");
+  const productUrl = `${flow.console_url}/app/projects/${pid}/product`;
+  const a = (await ask(
+    `  Looks right? ${dim("[Y]es · [e]dit · [l]earn more · Enter to stop")} `,
+  )).trim().toLowerCase();
+  if (a === "l" || a === "learn") {
+    openUrl(productUrl);
+    note("Correct it in the console — `getuser` resumes at this question.");
+    return flow;
+  }
   if (a === "e" || a === "edit") {
-    note(`Correct it in the console (${flow.console_url}) — CLI correction is temporarily unavailable in this version. \`getuser\` resumes here.`);
+    openUrl(productUrl);
+    note(`Correct it in the console (${productUrl}) — \`getuser\` resumes here.`);
     return flow;
   }
   if (a !== "y" && a !== "yes") {
@@ -344,8 +372,15 @@ async function channelsStep(flow: Flow, ask: (q: string) => Promise<string>): Pr
 
 async function firstScanStep(flow: Flow, argv: string[]): Promise<Flow> {
   const pid = String(flow.context.project_id);
-  const scan = await api(`/v1/projects/${pid}/discovery/scan`, { method: "POST" }) as { run_id?: string };
-  const next = await advance("first_discovery", { run_id: scan.run_id ?? null });
+  // SWE-94 — the intent is keyed flow+project+step and recorded
+  // server-side: a retry after a lost ACK replays to the SAME run_id,
+  // never a second scan. State is per identity+project, not per terminal.
+  const intent = `${flow.flow_id ?? "flow"}:${pid}:first_discovery`;
+  const scan = await api(`/v1/projects/${pid}/discovery/scan`, {
+    method: "POST", body: { intent },
+  }) as { run_id?: string };
+  const next = await advance("first_discovery",
+    { run_id: scan.run_id ?? null, scan_intent: intent });
   return watchFirstScan(next, argv);
 }
 
@@ -353,7 +388,10 @@ async function firstScanStep(flow: Flow, argv: string[]): Promise<Flow> {
 // Ctrl-C during the live watch must never trigger a second one (SWE-92).
 async function watchFirstScan(flow: Flow, argv: string[]): Promise<Flow> {
   if (process.stdin.isTTY && !isJson(argv)) {
-    await discover(["--live"]);
+    // SWE-94 — q / Ctrl-C inside the live view RETURNS here so the flow
+    // still advances to done; quitting must not kill the process before
+    // the ACK (the scan itself continues server-side either way).
+    await discover(["--live"], { returnOnQuit: true });
   }
   return flow.done ? flow : advance("done", {});
 }

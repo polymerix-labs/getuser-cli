@@ -352,3 +352,70 @@ test("onboard: opening the console never pops a browser under GETUSER_NO_BROWSER
   await runFlow(FLOW("discovery_explained", { project_id: "prj_1" }), []);
   assert.ok(posted.includes("channels_done"), "flow advanced past channels");
 });
+
+// ---- SWE-94 additions ----------------------------------------------------
+
+test("onboard: the first scan carries a stable intent and replays it", async () => {
+  const { runFlow } = await import("../src/commands/onboard.js");
+  const scanBodies: unknown[] = [];
+  const advances: { step: string; context?: Record<string, unknown> }[] = [];
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    const u = new URL(url);
+    calls.push({ method: init.method ?? "GET", url: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    if (u.pathname === "/v1/projects/prj_1/discovery/scan") {
+      scanBodies.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ run_id: "dr_9", scheduled: true }), { status: 200 });
+    }
+    if (u.pathname === "/v1/onboarding/advance") {
+      const b = JSON.parse(String(init.body)) as { step: string; context?: Record<string, unknown> };
+      advances.push(b);
+      ctx = { ...ctx, ...(b.context ?? {}) };
+      return new Response(JSON.stringify(FLOW(b.step, ctx, b.step === "done")), { status: 200 });
+    }
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  ctx = { project_id: "prj_1" };
+  await runFlow(FLOW("channels_done", { project_id: "prj_1" }), []);
+  assert.equal(scanBodies.length, 1);
+  assert.equal((scanBodies[0] as { intent?: string }).intent,
+    "obf_1:prj_1:first_discovery",
+    "the intent is keyed flow+project+step — stable across retries");
+  const fd = advances.find((a) => a.step === "first_discovery");
+  assert.equal(fd?.context?.run_id, "dr_9");
+  assert.equal(fd?.context?.scan_intent, "obf_1:prj_1:first_discovery");
+  assert.ok(advances.some((a) => a.step === "done"), "non-TTY watch advances done");
+});
+
+test("onboard: verify refuses to confirm a profile that is not ready", async () => {
+  const { runFlow } = await import("../src/commands/onboard.js");
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    const u = new URL(url);
+    calls.push({ method: init.method ?? "GET", url: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    if (u.pathname === "/v1/projects/prj_1/product")
+      return new Response(JSON.stringify({ status: "none", capabilities: [] }), { status: 200 });
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  setEnv("GETUSER_ANSWERS", "y"); // even a scripted yes must not confirm
+  await runFlow(FLOW("profile_ready", { project_id: "prj_1" }), []);
+  assert.ok(!calls.some((c) => c.url === "/v1/onboarding/advance"),
+    "no advance — an unread profile is never verified");
+});
+
+test("onboard: a failed profile queues a fresh snapshot and stops", async () => {
+  const { runFlow } = await import("../src/commands/onboard.js");
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    const u = new URL(url);
+    calls.push({ method: init.method ?? "GET", url: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    if (u.pathname === "/v1/projects/prj_1/product")
+      return new Response(JSON.stringify({ status: "failed", capabilities: [] }), { status: 200 });
+    if (u.pathname === "/v1/projects/prj_1/snapshot")
+      return new Response(JSON.stringify({ state: "requested" }), { status: 200 });
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  setEnv("GETUSER_ANSWERS", "y");
+  await runFlow(FLOW("profile_ready", { project_id: "prj_1" }), []);
+  assert.ok(calls.some((c) => c.method === "POST" && c.url === "/v1/projects/prj_1/snapshot"),
+    "a failed refresh re-queues the snapshot demand");
+  assert.ok(!calls.some((c) => c.url === "/v1/onboarding/advance"),
+    "still no confirmation without a ready profile");
+});
