@@ -247,36 +247,55 @@ createServer((req, res) => {
       res.setHeader("content-type", "application/json");
       return res.end(JSON.stringify(requests.splice(0)));
     }
-    // SWE-75 — unified stream endpoint. Control-driven:
-    //   control().stream = { events: N, close_after: N, replay_overlap: bool }
-    // The stub honors Last-Event-ID and closes after close_after frames
-    // (simulating the ~60 s contractual lifetime in fast-forward).
+    // SWE-75 — unified stream endpoint, v2 contract (opaque cursors).
+    //   control().stream = {
+    //     events: N,            // event rows after the snapshot
+    //     close_after: N,       // server-side close after N frames (~60 s)
+    //     replay_overlap: bool, // re-send the last row after a reconnect
+    //     status: N,            // answer with this HTTP status (403/404/…)
+    //     resync_on_expired: N, // cursor < N or unparseable → resync + full reload
+    //     hold_silent: bool,    // send the snapshot, then stay silent forever
+    //   }
+    // Cursor ids are opaque `v2.<seq>` strings, echoed back verbatim by
+    // clients via Last-Event-ID — mirroring the real server's contract.
     const streamMatch = req.url.match(/^\/v1\/projects\/([^/]+)\/streams\/(discover|product|learn)$/);
     if (streamMatch) {
       const engine = streamMatch[2];
       const cfg = control().stream ?? {};
+      if (cfg.status) {
+        res.statusCode = cfg.status;
+        return res.end("stream unavailable");
+      }
       const total = cfg.events ?? 2;
       const closeAfter = cfg.close_after ?? total;
       const overlap = cfg.replay_overlap ?? false;
-      const lastId = Number(req.headers["last-event-id"] ?? 0);
-      streamConnections.push({ engine, lastEventId: lastId || null });
+      const rawLast = req.headers["last-event-id"] ?? null;
+      const decoded = typeof rawLast === "string" ? rawLast.match(/^v2\.(\d+)$/) : null;
+      const lastId = decoded ? Number(decoded[1]) : 0;
+      streamConnections.push({ project: streamMatch[1], engine, lastEventId: rawLast });
       res.writeHead(200, {
         "content-type": "text/event-stream",
         "cache-control": "no-cache",
         connection: "keep-alive",
       });
-      const base = lastId ? Math.min(lastId, total) : 0;
+      // An expired or foreign bound is never resumed blindly: the server
+      // says resync, drops the bound, and reloads the full projection.
+      const resync = cfg.resync_on_expired != null && rawLast != null
+        && (!decoded || lastId < cfg.resync_on_expired);
+      const base = resync ? 0 : (lastId ? Math.min(lastId, total) : 0);
       let seq = base;
-      res.write(`event: snapshot\nid: ${seq}\ndata: ${JSON.stringify({ cursor: seq, state: { status: "idle", engine }, version: "1" })}\n\n`);
+      if (resync) res.write(`event: resync\ndata: {}\n\n`);
+      res.write(`event: snapshot\nid: v2.${seq}\ndata: ${JSON.stringify({ cursor: `v2.${seq}`, state: { status: "idle", engine }, version: "1" })}\n\n`);
       let sent = 1;
       const tick = () => {
-        if (sent >= closeAfter) return res.end();
+        if (cfg.hold_silent) return;
+        if (sent >= closeAfter || seq >= total) return res.end();
         seq += 1;
         const n = seq > total ? total : seq;
         // With replay_overlap the final row is re-sent — mirroring the
         // contract's 5-second overlap window after a reconnect.
         const uidSeq = overlap && sent === closeAfter - 1 && seq > 1 ? seq - 1 : seq;
-        res.write(`event: signal.found\nid: ${seq}\ndata: ${JSON.stringify({
+        res.write(`event: signal.found\nid: v2.${seq}\ndata: ${JSON.stringify({
           uid: `sev_${engine}_${uidSeq}`, engine, at: "2026-02-01T12:00:00Z",
           excerpt: `signal number ${n}`, source: "hackernews", ref: `ref_${n}` })}\n\n`);
         sent += 1;

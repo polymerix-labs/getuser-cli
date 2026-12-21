@@ -12,14 +12,33 @@ stdout: the human story lives on stderr, stdout is for machines.
 | `--live`                        | explicit follow — even piped |
 | piped, no `--live`              | finite render (a pipe never animates) |
 | `--json`                        | exactly one JSON document on stdout, exits 0 |
-| `--live --json`                 | one `{"type":"snapshot",…}` line, then one `{"type":"event","cursor":N,"event":{…}}` per line |
+| `--live --json`                 | one `{"type":"snapshot",…}` line, then typed NDJSON lines |
 | `--once --live`                 | rejected **before any network access**, exit 2 |
+
+`--live --json` line types, in order of appearance: `snapshot` (the
+persisted document, always first), `stream_cursor` (the bound the
+server published with its snapshot frame), `event` (`"cursor":"v2.…"`,
+opaque string — never a number), `resync` (the bound expired — the
+whole projection was reloaded before resuming), `revoked` (rights
+withdrawn mid-stream — the session ends), `error` (recoverable —
+the stream carries a status, not the failure).
 
 Following never affects the server-side work: closing the terminal,
 `q`, Ctrl+C — none of these stop a scan, an analysis or a learning pass.
-Reconnections resume at the persisted cursor (`Last-Event-ID`), dedupe
-by stable event `uid`, and never erase the current view. A rights
-refusal (401/403) stops the consumer immediately — it never loops.
+
+**Cursor contract (v2).** The cursor is an opaque string emitted by
+the server; the client never interprets, compares or fabricates one.
+It is persisted **only after the frame it bounds was coherently
+applied** — a crash mid-frame can never skip data on the next run.
+Reconnections resume at the persisted bound (`Last-Event-ID`,
+echoed verbatim), dedupe by stable event `uid`, and never erase the
+current view. The bound is scoped per **server + identity + project +
+engine** (`~/.config/getuser/stream-cursors.json`): two identities
+sharing one HOME never resume each other's bound. When the server
+says the bound is expired (`resync` frame), the old bound is
+invalidated and the full projection is reloaded via REST before
+resuming. A rights refusal (401/403, or a `revoked` frame) stops the
+consumer immediately — it never loops.
 
 ## Exit codes
 

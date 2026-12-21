@@ -43,15 +43,36 @@ function setControl(c: unknown) {
   writeFileSync(controlFile, JSON.stringify(c));
 }
 
-async function streamConnections(): Promise<{ engine: string; lastEventId: number | null }[]> {
-  const res = await fetch(`${base}/__streams`);
-  return res.json() as Promise<{ engine: string; lastEventId: number | null }[]>;
+// The stub's keep-alive sockets can be closed by the server exactly as
+// undici decides to reuse them — a transient `fetch failed`, not a real
+// outage. One bounded retry keeps the diagnostics honest.
+async function stubGet(path: string): Promise<Response> {
+  try { return await fetch(`${base}${path}`); }
+  catch {
+    await new Promise((r) => setTimeout(r, 100));
+    return fetch(`${base}${path}`, { headers: { connection: "close" } });
+  }
 }
 
-function projectDir(): string {
+async function seenRequests(): Promise<{ method: string; url: string }[]> {
+  const res = await stubGet("/__seen");
+  return res.json() as Promise<{ method: string; url: string }[]>;
+}
+
+async function streamConnections(project?: string): Promise<
+  { project: string; engine: string; lastEventId: string | null }[]> {
+  const res = await stubGet("/__streams");
+  const all = await res.json() as
+    { project: string; engine: string; lastEventId: string | null }[];
+  return project ? all.filter((c) => c.project === project) : all;
+}
+
+let projectSeq = 0;
+function projectDir(): { cwd: string; pid: string } {
   const cwd = mkdtempSync(join(tmpdir(), "gu-lproj-"));
-  writeFileSync(join(cwd, "getuser.yaml"), "project: prj_smoke\n");
-  return cwd;
+  const pid = `prj_smoke_${++projectSeq}`;
+  writeFileSync(join(cwd, "getuser.yaml"), `project: ${pid}\n`);
+  return { cwd, pid };
 }
 
 function env(): NodeJS.ProcessEnv {
@@ -65,7 +86,7 @@ function run(args: string[], cwd: string, timeout = 12000) {
 }
 
 test("--once never opens a stream", async () => {
-  const cwd = projectDir();
+  const { cwd } = projectDir();
   const r = run(["discover", "--once"], cwd);
   assert.equal(r.status, 0, `stderr: ${r.stderr.slice(-400)}`);
   assert.match(r.stderr, /Who's looking for what you built/);
@@ -74,7 +95,7 @@ test("--once never opens a stream", async () => {
 });
 
 test("--once --live is rejected with exit 2 before any network", async () => {
-  const cwd = projectDir();
+  const { cwd } = projectDir();
   const r = run(["discover", "--once", "--live"], cwd);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /mutually exclusive/);
@@ -83,7 +104,7 @@ test("--once --live is rejected with exit 2 before any network", async () => {
 });
 
 test("--json is one document, finite, machine-clean", async () => {
-  const cwd = projectDir();
+  const { cwd } = projectDir();
   const r = run(["discover", "--json"], cwd);
   assert.equal(r.status, 0);
   const doc = JSON.parse(r.stdout);
@@ -94,7 +115,7 @@ test("--json is one document, finite, machine-clean", async () => {
 
 test("--live --json: snapshot line first, then one JSON event per line with cursor", async () => {
   setControl({ stream: { events: 2, close_after: 3 } });
-  const cwd = projectDir();
+  const { cwd } = projectDir();
   const child = spawn(bin, [...prefix, "discover", "--live", "--json"], {
     cwd, env: env(), stdio: ["ignore", "pipe", "pipe"],
   });
@@ -110,9 +131,13 @@ test("--live --json: snapshot line first, then one JSON event per line with curs
   assert.ok(lines.length >= 2, `expected snapshot + events, got: ${lines.join(" | ").slice(0, 300)}`);
   const first = JSON.parse(lines[0]);
   assert.equal(first.type, "snapshot", "the FIRST line is always the snapshot");
-  const events = lines.slice(1).map((l) => JSON.parse(l));
-  assert.ok(events.every((e) => e.type === "event" && typeof e.cursor === "number"),
-    "every following line is an event with its cursor");
+  const typed = lines.slice(1).map((l) => JSON.parse(l));
+  const events = typed.filter((e) => e.type === "event");
+  assert.ok(events.length >= 2, "the stream delivered the stub's events");
+  assert.ok(events.every((e) => typeof e.cursor === "string" && e.cursor.startsWith("v2.")),
+    "every event line carries its opaque cursor");
+  assert.ok(typed.some((e) => e.type === "stream_cursor" && String(e.cursor).startsWith("v2.")),
+    "the snapshot frame's bound is published as a typed line");
   assert.ok(events.some((e) => e.event?.uid), "events carry the stable uid");
 });
 
@@ -120,7 +145,7 @@ test("reconnect after server close resumes with Last-Event-ID and dedupes overla
   // close_after 2: the server closes mid-feed, the client must reopen.
   // replay_overlap: the overlap row comes back — and must not be re-emitted.
   setControl({ stream: { events: 3, close_after: 2, replay_overlap: true } });
-  const cwd = projectDir();
+  const { cwd } = projectDir();
   const child = spawn(bin, [...prefix, "discover", "--live", "--json"], {
     cwd, env: env(), stdio: ["ignore", "pipe", "pipe"],
   });
@@ -134,8 +159,8 @@ test("reconnect after server close resumes with Last-Event-ID and dedupes overla
 
   const conns = await streamConnections();
   assert.ok(conns.length >= 2, `expected reconnections, got ${conns.length}`);
-  assert.ok(conns.some((c) => c.lastEventId && c.lastEventId > 0),
-    "at least one reconnection resumed with Last-Event-ID");
+  assert.ok(conns.some((c) => c.lastEventId?.startsWith("v2.")),
+    `at least one reconnection resumed with the opaque Last-Event-ID: ${JSON.stringify(conns)}`);
 
   const events = lines.slice(1).map((l) => {
     try { return JSON.parse(l); } catch { return null; }
@@ -148,7 +173,7 @@ test("reconnect after server close resumes with Last-Event-ID and dedupes overla
 // SWE-76 — qualified demand cards on the real binary.
 
 test("--once renders server aggregates and full cards", async () => {
-  const cwd = projectDir();
+  const { cwd } = projectDir();
   const r = run(["discover", "--once"], cwd);
   assert.equal(r.status, 0, `stderr: ${r.stderr.slice(-400)}`);
   // server-side aggregates — never a page-length count
@@ -166,7 +191,7 @@ test("--once renders server aggregates and full cards", async () => {
 });
 
 test("a private source never leaks its excerpt", async () => {
-  const cwd = projectDir();
+  const { cwd } = projectDir();
   const r = run(["discover", "--once"], cwd);
   assert.equal(r.status, 0);
   assert.ok(!r.stderr.includes("private excerpt that must never render"),
@@ -175,7 +200,7 @@ test("a private source never leaks its excerpt", async () => {
 });
 
 test("--json carries summary and cards as one document", async () => {
-  const cwd = projectDir();
+  const { cwd } = projectDir();
   const r = run(["discover", "--json"], cwd);
   assert.equal(r.status, 0);
   const doc = JSON.parse(r.stdout);
@@ -192,7 +217,7 @@ test("novelties since last visit are marked, second visit drops the mark", async
   mkdirSync(join(freshHome, ".config", "getuser"), { recursive: true });
   writeFileSync(join(freshHome, ".config", "getuser", "credentials.json"),
     JSON.stringify({ access_token: "test" }));
-  const cwd = projectDir();
+  const { cwd } = projectDir();
   const opts = {
     encoding: "utf8" as const, timeout: 12000, cwd,
     env: { ...process.env, HOME: freshHome, GETUSER_API: base, NO_COLOR: "1" },
@@ -209,7 +234,7 @@ test("novelties since last visit are marked, second visit drops the mark", async
 // SWE-77 — living product profile on the real binary.
 
 test("product --once renders state, proposition, capabilities and impact in contract order", async () => {
-  const cwd = projectDir();
+  const { cwd } = projectDir();
   const r = run(["product", "--once"], cwd);
   assert.equal(r.status, 0, `stderr: ${r.stderr.slice(-400)}`);
   const out = r.stderr;
@@ -235,7 +260,7 @@ test("first visit establishes a dated baseline, never fake novelties", async () 
   mkdirSync(join(freshHome, ".config", "getuser"), { recursive: true });
   writeFileSync(join(freshHome, ".config", "getuser", "credentials.json"),
     JSON.stringify({ access_token: "test" }));
-  const cwd = projectDir();
+  const { cwd } = projectDir();
   const first = spawnSync(bin, [...prefix, "product", "--once"], {
     encoding: "utf8", timeout: 12000, cwd,
     env: { ...process.env, HOME: freshHome, GETUSER_API: base, NO_COLOR: "1" },
@@ -254,30 +279,28 @@ test("first visit establishes a dated baseline, never fake novelties", async () 
 });
 
 test("opening product never triggers a snapshot POST", async () => {
-  const cwd = projectDir();
+  const { cwd } = projectDir();
   await streamConnections(); // drain
   const r = run(["product", "--once"], cwd);
   assert.equal(r.status, 0);
-  const res = await fetch(`${base}/__seen`);
-  const seen = await res.json() as { method: string; url: string }[];
+  const seen = await seenRequests();
   assert.ok(!seen.some((s) => s.method === "POST" && s.url.includes("snapshot")),
     "the view must never trigger computation");
 });
 
 test("product correction is unavailable — rejected before any request", async () => {
-  const cwd = projectDir();
-  await fetch(`${base}/__seen`); // drain
+  const { cwd } = projectDir();
+  await seenRequests(); // drain
   const r = run(["product", "correct", "gitlab-support", "--status", "experimental",
     "--reason", "only beta quality", "--yes"], cwd);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /unknown option|unexpected argument|usage/);
-  const res = await fetch(`${base}/__seen`);
-  const seen = await res.json() as { method: string; url: string }[];
+  const seen = await seenRequests();
   assert.deepEqual(seen, [], "a rejected command must never reach the API");
 });
 
 test("product --json carries profile, changes, impact, deliveries", async () => {
-  const cwd = projectDir();
+  const { cwd } = projectDir();
   const r = run(["product", "--json"], cwd);
   assert.equal(r.status, 0);
   const doc = JSON.parse(r.stdout);
@@ -285,4 +308,143 @@ test("product --json carries profile, changes, impact, deliveries", async () => 
   assert.equal(doc.impact[1].conversations, 2);
   assert.equal(doc.deliveries[0].state, "verified");
   assert.ok(Array.isArray(doc.changes));
+});
+
+// --- SWE-75 contract on the real binary: opaque cursors, isolation, resync ---
+
+function spawnLive(args: string[], cwd: string): { child: ChildProcess; lines: string[] } {
+  const child = spawn(bin, [...prefix, ...args], {
+    cwd, env: env(), stdio: ["ignore", "pipe", "pipe"],
+  });
+  const lines: string[] = [];
+  child.stdout!.on("data", (d: Buffer) => {
+    for (const l of d.toString().split("\n")) if (l.trim()) lines.push(l);
+  });
+  return { child, lines };
+}
+
+async function killAfter(child: ChildProcess, ms: number): Promise<void> {
+  await new Promise((r) => setTimeout(r, ms));
+  child.kill("SIGTERM");
+  await new Promise((r) => setTimeout(r, 300));
+}
+
+test("the opaque v2 cursor survives across processes and resumes", async () => {
+  setControl({ stream: { events: 6, close_after: 3 } });
+  const { cwd, pid } = projectDir();
+  await streamConnections(); // drain
+
+  const first = spawnLive(["discover", "--live", "--json"], cwd);
+  await killAfter(first.child, 2500);
+
+  const second = spawnLive(["discover", "--live", "--json"], cwd);
+  await killAfter(second.child, 2500);
+
+  const conns = await streamConnections(pid);
+  assert.ok(conns.length >= 3, `expected several connections, got ${conns.length}`);
+  assert.equal(conns[0].lastEventId, null, "the very first run has no bound");
+  // every later connection — including a second PROCESS — resumes on
+  // the persisted opaque bound.
+  assert.ok(conns.slice(1).every((c) => c.lastEventId?.startsWith("v2.")),
+    `every later connection resumes on the persisted opaque bound: ${JSON.stringify(conns)}`);
+
+  // No uid ever surfaces twice across the whole sequence.
+  const uids = [...first.lines, ...second.lines]
+    .map((l) => { try { return JSON.parse(l); } catch { return null; } })
+    .filter((e) => e?.type === "event").map((e) => e.event.uid);
+  assert.equal(new Set(uids).size, uids.length, `no duplicate uid: ${uids.join(",")}`);
+});
+
+test("a different identity on the same HOME never reuses the bound", async () => {
+  setControl({ stream: { events: 3, close_after: 3 } });
+  const { cwd, pid } = projectDir();
+  await streamConnections(); // drain
+
+  const first = spawnLive(["discover", "--live", "--json"], cwd);
+  await killAfter(first.child, 2000);
+
+  // Identity change: same HOME, different access token → a new observer.
+  writeFileSync(join(home, ".config", "getuser", "credentials.json"),
+    JSON.stringify({ access_token: "someone_else" }));
+
+  const second = spawnLive(["discover", "--live", "--json"], cwd);
+  await killAfter(second.child, 2000);
+
+  writeFileSync(join(home, ".config", "getuser", "credentials.json"),
+    JSON.stringify({ access_token: "test" }));
+
+  const conns = await streamConnections(pid);
+  assert.ok(conns.filter((c) => c.lastEventId === null).length >= 2,
+    `each run's first connection must send no bound — and the second identity never inherited the first's: ${JSON.stringify(conns)}`);
+});
+
+test("an expired bound gets a resync frame and a full projection reload", async () => {
+  setControl({ stream: { events: 4, close_after: 3 } });
+  const { cwd, pid } = projectDir();
+  await streamConnections(); // drain
+
+  const first = spawnLive(["discover", "--live", "--json"], cwd);
+  await killAfter(first.child, 2000);
+
+  // The server drops every bound below v2.6 — ours is expired. The
+  // fresh projection replays up to v2.8, which is above the floor, so
+  // the NEXT reconnect resumes normally: exactly one resync.
+  setControl({ stream: { events: 8, close_after: 8, resync_on_expired: 6 } });
+  const second = spawnLive(["discover", "--live", "--json"], cwd);
+  await killAfter(second.child, 2500);
+  setControl({ stream: { events: 3 } });
+
+  const typed = second.lines.map((l) => { try { return JSON.parse(l); } catch { return null; } });
+  const resyncs = typed.filter((e) => e?.type === "resync");
+  assert.equal(resyncs.length, 1,
+    `exactly one resync — the bound is invalidated once, not in a loop: ${second.lines.join(" | ").slice(0, 400)}`);
+  // After the resync the full projection is reloaded — the replayed
+  // rows are fresh truth, not dedupe violations.
+  const after = typed.slice(typed.findIndex((e) => e?.type === "resync") + 1);
+  const uids = after.filter((e) => e?.type === "event").map((e) => e.event.uid);
+  assert.ok(uids.includes("sev_discover_1") && uids.includes("sev_discover_8"),
+    `the reload replays the whole projection: ${uids.join(",")}`);
+  const conns = await streamConnections(pid);
+  const lastBound = conns.at(-1)?.lastEventId ?? "";
+  assert.ok(Number(lastBound.replace(/^v2\./, "")) >= 6,
+    `the new bound advanced past the expiry floor: ${lastBound}`);
+});
+
+test("a refused stream (403) exits 3 and never retries", async () => {
+  setControl({ stream: { status: 403 } });
+  const { cwd } = projectDir();
+  const r = run(["discover", "--live"], cwd, 8000);
+  assert.equal(r.status, 3, `expected documented exit 3, got ${r.status} stderr: ${r.stderr.slice(-200)}`);
+  setControl({ stream: { events: 3 } });
+});
+
+test("a definitely unavailable stream (404) exits 5", async () => {
+  setControl({ stream: { status: 404 } });
+  const { cwd } = projectDir();
+  const r = run(["discover", "--live"], cwd, 8000);
+  assert.equal(r.status, 5, `expected documented exit 5, got ${r.status}`);
+  setControl({ stream: { events: 3 } });
+});
+
+test("a refused initial read exits 3 in finite modes too", async () => {
+  setControl({ forced_status: 403, forced_routes: ["/discover"] });
+  const { cwd } = projectDir();
+  const r = run(["discover", "--json"], cwd);
+  assert.equal(r.status, 3, `denied must be documented exit 3, got ${r.status}`);
+  setControl({ stream: { events: 3 } });
+});
+
+test("a silent stream never pretends unavailability — data stays aged, not failed", async () => {
+  setControl({ stream: { events: 3, hold_silent: true } });
+  const { cwd } = projectDir();
+  const { child, lines } = spawnLive(["discover", "--live", "--json"], cwd);
+  let exited = false;
+  child.on("exit", () => { exited = true; });
+  await new Promise((r) => setTimeout(r, 2500));
+  assert.equal(exited, false, "a silent stream is not an unavailability — the view stays up");
+  assert.ok(lines.length >= 1 && JSON.parse(lines[0]).type === "snapshot",
+    "the snapshot document was emitted before the silence");
+  child.kill("SIGTERM");
+  await new Promise((r) => setTimeout(r, 300));
+  setControl({ stream: { events: 3 } });
 });

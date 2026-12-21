@@ -1,5 +1,5 @@
 // Shared live-view controller — one management of snapshot, cursor,
-// keyboard and rendering for discover / product / learn (SWE-75).
+// keyboard and rendering for discover / product / learn (SWE-75/101).
 //
 // Modes, resolved BEFORE any network access:
 //   TTY default          follow (live)
@@ -7,16 +7,26 @@
 //   --live               explicit follow, even piped
 //   piped, no --live     finite render (never animate a pipe)
 //   --json               one JSON document on stdout, nothing else
-//   --live --json        snapshot object then one JSON event per line
+//   --live --json        snapshot object then one typed JSON line per
+//                        frame (event/resync/revoked/error), cursor kept
 //   --once --live        rejected before the network, exit 2
+//
+// Exit codes, stable for scripts:
+//   0  clean finish / user quit
+//   2  incompatible options (decided before the network)
+//   3  access refused — 401/403 or a revoked frame; never loops
+//   5  definitive unavailability — 404/410; retries are pointless
 //
 // The first render always comes from data already persisted server-side
 // — never from the stream — so even a silent stream leaves the user
 // with the full picture. A reconnection never erases the view: the body
 // stays exactly as it was, the footer alone tells the truth about the
-// connection. q / Ctrl+C restore cursor, key mode and listeners even in
+// connection. A resync frame invalidates the old bound and RELOADS the
+// whole projection (initial() again) before diffusion resumes — no
+// silent gap. q / Ctrl+C restore cursor, key mode and listeners even in
 // the middle of a backoff sleep; the server-side worker is never
 // touched by anything here.
+import { ApiError } from "../api.js";
 import { isJson, printJson } from "../out.js";
 import { consumeStream, type Frame, type StreamEvent } from "./sse.js";
 import { footerLines, type FooterState } from "./footer.js";
@@ -37,6 +47,17 @@ export function resolveMode(argv: string[]): Mode {
   return process.stderr.isTTY ? "live" : "once";
 }
 
+// Map a fetch failure of the initial REST read to the documented codes:
+// access refused → 3, definitive unavailability → 5, anything else
+// propagates (a crash is not a contract code).
+function exitForInitialError(err: unknown): never {
+  if (err instanceof ApiError) {
+    if (err.status === 401 || err.status === 403) process.exit(3);
+    if (err.status === 404 || err.status === 410) process.exit(5);
+  }
+  throw err;
+}
+
 export type StreamStatus =
   | { kind: "connecting" }
   | { kind: "live" }
@@ -46,14 +67,14 @@ export type StreamStatus =
   | { kind: "closed" };
 
 export type ViewHooks<S> = {
-  // First render: data already persisted server-side (REST reads only —
-  // opening the view never triggers computation).
+  // First render AND resync reload: data already persisted server-side
+  // (REST reads only — opening the view never triggers computation).
   initial: () => Promise<S>;
   // Merge one business event; return a human one-liner for the footer
   // or null when nothing visible changed.
   apply: (state: S, event: StreamEvent) => string | null;
   // Render the body to stderr. Called once up front, then only on
-  // terminal resize — never per tick, never per event.
+  // resync or terminal resize — never per tick, never per event.
   render: (state: S) => void;
   // Incremental output for one event: the new lines are appended under
   // the existing body instead of reprinting the screen. When absent,
@@ -83,11 +104,15 @@ export async function runView<S>(argv: string[], opts: Options, hooks: ViewHooks
 
   // Finite modes — no stream is opened at all.
   if (mode === "once") {
-    hooks.render(await hooks.initial());
+    let s: S;
+    try { s = await hooks.initial(); } catch (err) { exitForInitialError(err); }
+    hooks.render(s!);
     return;
   }
   if (mode === "json") {
-    printJson(hooks.toJson(await hooks.initial()));
+    let s: S;
+    try { s = await hooks.initial(); } catch (err) { exitForInitialError(err); }
+    printJson(hooks.toJson(s!));
     return;
   }
 
@@ -96,7 +121,8 @@ export async function runView<S>(argv: string[], opts: Options, hooks: ViewHooks
   const motion = color && !process.env.CI && !process.env.GETUSER_NO_MOTION;
   const width = (): number => process.stderr.columns ?? 80;
 
-  const state: S = await hooks.initial();
+  let state: S;
+  try { state = await hooks.initial(); } catch (err) { exitForInitialError(err); }
   let status: StreamStatus = { kind: "connecting" };
   let footerRows = 0;
   let tick = 0;
@@ -113,22 +139,22 @@ export async function runView<S>(argv: string[], opts: Options, hooks: ViewHooks
   const drawFooter = (): void => {
     if (!process.stderr.isTTY || mode === "live-json" || stopped) return;
     eraseFooter();
-    const lines = footerLines(hooks.footer(state, status), width(), { color, motion, tick, shortcuts: opts.shortcuts });
+    const lines = footerLines(hooks.footer(state!, status), width(), { color, motion, tick, shortcuts: opts.shortcuts });
     for (const l of lines) process.stderr.write(l + "\n");
     footerRows = lines.length;
   };
 
   // Initial body render, then the footer takes the bottom lines.
   if (mode !== "live-json") {
-    hooks.render(state);
+    hooks.render(state!);
   } else {
-    process.stdout.write(JSON.stringify({ type: "snapshot", state: hooks.toJson(state) }) + "\n");
+    process.stdout.write(JSON.stringify({ type: "snapshot", state: hooks.toJson(state!) }) + "\n");
   }
 
   const redraw = (): void => {
     if (stopped) return;
     eraseFooter();
-    if (mode !== "live-json") hooks.render(state);
+    if (mode !== "live-json") hooks.render(state!);
     drawFooter();
   };
 
@@ -167,30 +193,54 @@ export async function runView<S>(argv: string[], opts: Options, hooks: ViewHooks
   }
   process.on("SIGWINCH", redraw);
 
-  const onFrame = (frame: Frame): void => {
+  const onFrame = async (frame: Frame): Promise<void> => {
     if (stopped) return;
     switch (frame.kind) {
       case "keepalive":
         return;
       case "resync":
-        // Never fake being up to date: the fresh snapshot that follows
-        // re-seeds the footer status; the body is NOT blanked meanwhile.
+        // Never fake being up to date: the old bound is gone — reload
+        // the whole projection BEFORE the fresh snapshot resumes. The
+        // body is not blanked in the meantime; it is REPLACED.
+        state = await hooks.initial();
+        if (mode === "live-json") {
+          process.stdout.write(JSON.stringify({ type: "resync" }) + "\n");
+          return;
+        }
+        eraseFooter();
+        hooks.render(state!);
+        drawFooter();
         return;
       case "revoked":
         status = { kind: "denied" };
+        if (mode === "live-json") {
+          process.stdout.write(JSON.stringify(
+            { type: "revoked", reason: frame.reason ?? null }) + "\n");
+        }
         drawFooter();
         return;
+      case "error":
+        // Recoverable — the stream carries a status, not the failure.
+        if (mode === "live-json") {
+          process.stdout.write(JSON.stringify(
+            { type: "error", status: frame.status ?? "retry_later" }) + "\n");
+        }
+        return;
       case "snapshot":
-        hooks.engineStatus?.(state, frame.state);
+        hooks.engineStatus?.(state!, frame.state);
+        if (mode === "live-json" && frame.cursor) {
+          process.stdout.write(JSON.stringify(
+            { type: "stream_cursor", cursor: frame.cursor }) + "\n");
+        }
         drawFooter();
         return;
       case "event": {
-        const change = hooks.apply(state, frame.event);
+        const change = hooks.apply(state!, frame.event);
         if (mode === "live-json") {
           process.stdout.write(JSON.stringify({ type: "event", cursor: frame.cursor, event: frame.event }) + "\n");
           return;
         }
-        const lines = hooks.append?.(state, frame.event) ?? null;
+        const lines = hooks.append?.(state!, frame.event) ?? null;
         if (lines?.length) {
           // Incremental append: erase the footer, print the new rows
           // where they belong — under the body — then restore the footer.
@@ -225,7 +275,11 @@ export async function runView<S>(argv: string[], opts: Options, hooks: ViewHooks
   const timer = setInterval(() => { if (!stopped) { tick++; drawFooter(); } }, 600);
 
   drawFooter();
-  await consumeStream(opts.base, opts.project, opts.engine, { onFrame, onState, signal: abort.signal });
+  const outcome = await consumeStream(opts.base, opts.project, opts.engine,
+    { onFrame, onState, signal: abort.signal });
   clearInterval(timer);
-  if (!stopped) quit(0);
+  if (stopped) return;
+  if (outcome.kind === "denied") quit(3);
+  else if (outcome.kind === "unavailable") quit(5);
+  else quit(0);
 }
