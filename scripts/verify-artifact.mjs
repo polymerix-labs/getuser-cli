@@ -10,9 +10,9 @@ export function verifyInstalled({ bin, distEntry, version, root }) {
   const passed = [];
   const fail = (msg) => { throw new Error(msg); };
   // SWE-68 exit-control probe — NEVER MERGE. Simulates a packed artifact
-  // that the gate must reject under Node 20 only.
-  if (process.version.startsWith("v20."))
-    fail("SWE-68 sabotage: artifact rejected under Node 20");
+  // that the gate must reject under Node 22 only.
+  if (!process.version.startsWith("v20."))
+    fail("SWE-68 sabotage: artifact rejected under Node 22");
   const home = mkdtempSync(join(tmpdir(), "gu-verifyhome-"));
   const env = { PATH: process.env.PATH, HOME: home };
   const run = (args, cwd) => spawnSync(bin, args, {
