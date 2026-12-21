@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.2](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.15.1...getuser-cli-v0.15.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **cli:** strict argv grammar and retired-command removal (SWE-89) ([#66](https://github.com/polymerix-labs/getuser-cli/issues/66)) ([22e5d16](https://github.com/polymerix-labs/getuser-cli/commit/22e5d160c1fb7608b26bb6f9abe87b8a4e223fee))
+
 ## [0.15.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.15.0...getuser-cli-v0.15.1) (2026-12-20)
 
 
