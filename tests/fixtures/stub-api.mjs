@@ -201,13 +201,25 @@ const SENSITIVE = /^(sdk|sdk_key|api_key|token|secret|password)$/i;
 const cleanCfg = (cfg) => Object.fromEntries(
   Object.entries(cfg ?? {}).filter(([k]) => !SENSITIVE.test(k)));
 
+// Pre-seeded remote revisions for divergence scenarios — the control
+// file's config_seed (map pid → {config, revision}, or a single object
+// applied to any pid) initializes the row before the first access.
+function configCur(pid) {
+  if (!configs.has(pid)) {
+    const seedCtl = control().config_seed;
+    const seed = seedCtl?.[pid] ?? (seedCtl && !seedCtl.config ? undefined : seedCtl);
+    if (seed) configs.set(pid, { config: seed.config ?? seed, revision: seed.revision ?? 1 });
+  }
+  return configs.get(pid) ?? { config: {}, revision: 0 };
+}
+
 function configGet(pid) {
-  const cur = configs.get(pid) ?? { config: {}, revision: 0 };
+  const cur = configCur(pid);
   return { project_id: pid, config: cur.config, revision: cur.revision };
 }
 
 function configPush(pid, body) {
-  const cur = configs.get(pid) ?? { config: {}, revision: 0 };
+  const cur = configCur(pid);
   const incoming = { ...(body?.config ?? {}) };
   if (body?.repository) incoming.repository = body.repository;
   if (typeof incoming.scan_budget === "string")
@@ -288,7 +300,11 @@ createServer((req, res) => {
     const hit = canned.find(([re]) => re.test(`${req.method} ${req.url}`));
     res.setHeader("content-type", "application/json");
     const forced = Number(control().forced_status ?? FORCED);
-    if (forced && !loginHit) {
+    // Optional scoping: forced_routes limits the forced status to URLs
+    // containing one of the given substrings (e.g. only /config denied).
+    const forcedRoutes = control().forced_routes;
+    const forcedHit = !forcedRoutes || forcedRoutes.some((frag) => req.url.includes(frag));
+    if (forced && forcedHit && !loginHit) {
       res.statusCode = forced;
       return res.end(JSON.stringify({ code: "unauthorized" }));
     }

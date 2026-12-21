@@ -232,7 +232,7 @@ async function projectStep(flow: Flow, ask: Ask): Promise<Flow> {
       ? "linked to the project that already exists for this repo — never a duplicate"
       : "your distribution rules, in Git with your code");
   }
-  if (!res.resolved) reportSync(await syncConfig(res.project_id, url || undefined));
+  if (!res.resolved) reportSync(await syncConfig(res.project_id, url || undefined, ask));
   // Keep the flow's identity in step with what was actually linked, so
   // a later resume in THIS folder never re-derives a stale answer.
   return advance("project_resolved", { project_id: res.project_id, repo_url: url, subpath });
@@ -416,7 +416,7 @@ export async function linkUnlinkedFolder(argv: string[], org: string | null): Pr
       fail(4, `${FILE} appeared while I was resolving — I left it untouched.`
         + ` Check the file, then run getuser again.`);
     }
-    if (!res.resolved) reportSync(await syncConfig(res.project_id, picked.url));
+    if (!res.resolved) reportSync(await syncConfig(res.project_id, picked.url, ask));
     info(`  ${dim(`linked ${FILE} to ${res.project_id}`)}\n`);
     return res.project_id;
   } finally {

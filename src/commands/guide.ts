@@ -98,6 +98,11 @@ export async function guide(argv: string[]): Promise<void> {
     info("");
     return;
   }
+  // SWE-72 — every linked `getuser` run is the authorized local occasion
+  // to reconcile the rules file: compare, push edits, or surface the
+  // divergence — never a blind rewrite, never silently stale.
+  const { syncConfig, reportSync } = await import("./project.js");
+  reportSync(await syncConfig(pid));
   const [sdk, engines, inbox, pending, runs, day] = await Promise.all([
     api(`/v1/projects/${pid}/sdk`) as Promise<{ state: string }>,
     api(`/v1/projects/${pid}/engines`) as Promise<Engines>,
