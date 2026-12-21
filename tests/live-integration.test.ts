@@ -43,9 +43,25 @@ function setControl(c: unknown) {
   writeFileSync(controlFile, JSON.stringify(c));
 }
 
+// The stub's keep-alive sockets can be closed by the server exactly as
+// undici decides to reuse them — a transient `fetch failed`, not a real
+// outage. One bounded retry keeps the diagnostics honest.
+async function stubGet(path: string): Promise<Response> {
+  try { return await fetch(`${base}${path}`); }
+  catch {
+    await new Promise((r) => setTimeout(r, 100));
+    return fetch(`${base}${path}`, { headers: { connection: "close" } });
+  }
+}
+
+async function seenRequests(): Promise<{ method: string; url: string }[]> {
+  const res = await stubGet("/__seen");
+  return res.json() as Promise<{ method: string; url: string }[]>;
+}
+
 async function streamConnections(project?: string): Promise<
   { project: string; engine: string; lastEventId: string | null }[]> {
-  const res = await fetch(`${base}/__streams`);
+  const res = await stubGet("/__streams");
   const all = await res.json() as
     { project: string; engine: string; lastEventId: string | null }[];
   return project ? all.filter((c) => c.project === project) : all;
@@ -267,21 +283,19 @@ test("opening product never triggers a snapshot POST", async () => {
   await streamConnections(); // drain
   const r = run(["product", "--once"], cwd);
   assert.equal(r.status, 0);
-  const res = await fetch(`${base}/__seen`);
-  const seen = await res.json() as { method: string; url: string }[];
+  const seen = await seenRequests();
   assert.ok(!seen.some((s) => s.method === "POST" && s.url.includes("snapshot")),
     "the view must never trigger computation");
 });
 
 test("product correction is unavailable — rejected before any request", async () => {
   const { cwd } = projectDir();
-  await fetch(`${base}/__seen`); // drain
+  await seenRequests(); // drain
   const r = run(["product", "correct", "gitlab-support", "--status", "experimental",
     "--reason", "only beta quality", "--yes"], cwd);
   assert.equal(r.status, 2);
   assert.match(r.stderr, /unknown option|unexpected argument|usage/);
-  const res = await fetch(`${base}/__seen`);
-  const seen = await res.json() as { method: string; url: string }[];
+  const seen = await seenRequests();
   assert.deepEqual(seen, [], "a rejected command must never reach the API");
 });
 
