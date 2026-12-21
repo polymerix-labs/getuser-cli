@@ -45,6 +45,9 @@ const onboarding = [
     next: body.step === "done" ? null : "next",
     context: body.context ?? {}, console_url: "http://localhost/console" })],
   [/^POST \/v1\/projects\/[^/]+\/discovery\/scan$/, () => ({ run_id: "run_1" })],
+  // Polled by the onboarding channels step while the console is open.
+  [/^GET \/v1\/projects\/[^/]+\/onboarding$/, () => control().project_onboarding
+    ?? { state: "skipped" }],
   [/^POST \/v1\/projects\/resolve$/, () => control().resolve
     ?? { project_id: PID, resolved: false, sdk: { token: "sdk_tok" } }],
   [/^GET \/v1\/projects\/[^/]+\/sdk$/, () => control().sdk ?? { state: "receiving" }],
