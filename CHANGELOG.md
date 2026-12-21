@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.17.0...getuser-cli-v0.18.0) (2026-12-21)
+
+
+### Features
+
+* **sync:** reconcile three config versions — diff + consent, never implicit (SWE-96) ([#79](https://github.com/polymerix-labs/getuser-cli/issues/79)) ([eb9b98b](https://github.com/polymerix-labs/getuser-cli/commit/eb9b98b9d216e9e0309929531afda4b8f48f7c63))
+
 ## [0.17.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.16.1...getuser-cli-v0.17.0) (2026-12-21)
 
 
