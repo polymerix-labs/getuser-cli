@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.20.0...getuser-cli-v0.21.0) (2026-12-21)
+
+
+### Features
+
+* **inbox:** render attached drafts, filtered excerpts and motivated unavailability (SWE-107) ([#85](https://github.com/polymerix-labs/getuser-cli/issues/85)) ([a0efaa5](https://github.com/polymerix-labs/getuser-cli/commit/a0efaa5a08ea6c1c62f1d78440e8dbff7b73817a))
+
 ## [0.20.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.19.0...getuser-cli-v0.20.0) (2026-12-21)
 
 
