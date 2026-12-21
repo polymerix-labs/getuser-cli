@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.16.0...getuser-cli-v0.16.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **cli:** resolve the folder's own identity, never inherit a flow's (SWE-93) ([#73](https://github.com/polymerix-labs/getuser-cli/issues/73)) ([05e3337](https://github.com/polymerix-labs/getuser-cli/commit/05e3337930beb16155d9657c718482a6b70814e0))
+
 ## [0.16.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.15.3...getuser-cli-v0.16.0) (2026-12-21)
 
 
