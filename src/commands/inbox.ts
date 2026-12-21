@@ -6,10 +6,12 @@ import { needProject } from "./project.js";
 // thing, one ordered list. Reading an item never triggers any
 // publication; actions only change viewer state.
 
+export type DraftRef = { action_id: string; type: string; expired?: boolean; evidence_ref?: string };
 export type InboxItem = {
   key: string; kind: string; title: string; channel?: string;
   url?: string; why: string; age_hours?: number; score?: number;
-  read?: boolean; actions?: string[];
+  read?: boolean; actions?: string[]; excerpt?: string | null;
+  drafts?: DraftRef[]; unavailable?: Record<string, string>;
   ref?: { conversation_id?: string; signal_id?: string; external_id?: string };
 };
 type Inbox = { items: InboxItem[]; count: number; empty: boolean; message?: string; next_cursor?: string };
@@ -66,7 +68,8 @@ function renderList(data: Inbox, selected = 0, showCursor = false): void {
     const label = KIND_LABEL[it.kind] ?? it.kind;
     const cursor = showCursor ? (i === selected ? hi(" ❯") : "  ") : "";
     const unreadDot = it.read ? " " : hi("•");
-    say(`${cursor}${mark} ${bold(label.padEnd(20))}${unreadDot} ${dim((it.channel ?? "").padEnd(12))} ${dim(age(it.age_hours).padStart(4))}`);
+    const drafts = it.drafts?.length ? accent(` ✎${it.drafts.length}`) : "";
+    say(`${cursor}${mark} ${bold(label.padEnd(20))}${unreadDot}${drafts} ${dim((it.channel ?? "").padEnd(12))} ${dim(age(it.age_hours).padStart(4))}`);
     if (i === selected && showCursor)
       say(`   ${dim(it.title.slice(0, cols() - 12))}`, 0);
   });
@@ -78,14 +81,24 @@ function renderDetail(it: InboxItem): void {
   head(KIND_LABEL[it.kind] ?? it.kind, it.channel ?? "");
   for (const line of wrap(`why: ${it.why}`, cols() - 6)) say(dim(line), 0);
   say(`${dim("title:")} ${it.title}`, 0);
+  if (it.excerpt) say(`   ${dim(wrap(it.excerpt, cols() - 10).join("\n   "))}`, 0);
   if (it.url) say(`${dim("source:")} ${it.url}`, 0);
   if (it.ref?.conversation_id) say(`${dim("thread:")} ${it.ref.conversation_id}`, 0);
+  for (const d of it.drafts ?? [])
+    say(`${dim("draft:")} ${d.action_id} ${dim(`(${d.type}${d.expired ? ", expired" : ""})`)}`, 0);
+  for (const [act, why] of Object.entries(it.unavailable ?? {}))
+    say(`   ${warn(`✗ ${act} — ${why}`)}`, 0);
   info("");
-  const isDraft = it.kind === "draft";
+  const isDraft = it.kind === "draft" || (it.drafts?.length ?? 0) > 0;
   say(dim(isDraft
     ? "[enter] back   [a] approve…   [e] edit…   [s] source   [l] snooze 24h   [d] dismiss   [q] quit"
     : "[enter] back   [s] source   [r] read/unread   [l] snooze 24h   [d] dismiss   [q] quit"), 0);
   info("");
+}
+
+function firstDraftId(it: InboxItem): string | undefined {
+  const live = (it.drafts ?? []).find((d) => !d.expired);
+  return live?.action_id ?? (it.ref as Record<string, string> | undefined)?.action_id;
 }
 
 async function post(pid: string, key: string, action: string, body?: unknown): Promise<void> {
@@ -150,8 +163,8 @@ async function interactive(pid: string, data: Inbox): Promise<void> {
         sel = Math.max(0, Math.min(sel, data.items.length - 1));
         return true;
       }
-      if (key === "a" && it.kind === "draft") {
-        const aid = (it.ref as Record<string, string> | undefined)?.action_id;
+      if (key === "a" && (it.kind === "draft" || it.drafts?.length)) {
+        const aid = firstDraftId(it);
         if (!aid) { message = "no draft action on this item"; return false; }
         const yes = await prompt(out, "type yes to approve the send: ");
         if (yes.trim() !== "yes") { message = "approval refused — nothing sent"; return false; }
@@ -163,8 +176,8 @@ async function interactive(pid: string, data: Inbox): Promise<void> {
         message = "approved — delivery proof appears when the channel confirms";
         return true;
       }
-      if (key === "e" && it.kind === "draft") {
-        const aid = (it.ref as Record<string, string> | undefined)?.action_id;
+      if (key === "e" && (it.kind === "draft" || it.drafts?.length)) {
+        const aid = firstDraftId(it);
         if (!aid) { message = "no draft action on this item"; return false; }
         const content = await prompt(out, "new content (one line): ");
         if (!content.trim()) { message = "edit cancelled — nothing written"; return false; }

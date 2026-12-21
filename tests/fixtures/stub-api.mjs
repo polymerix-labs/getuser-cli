@@ -174,6 +174,12 @@ const productV2 = [
 ];
 
 const canned = [
+  [/^GET \/v1\/me$/, { user_id: "usr_1",
+    orgs: [{ org_id: "org_1", role: "owner" }] }],
+  [/^GET \/v1\/projects\/[^/]+$/, () => ({
+    id: "prj_smoke", name: "smoke", url: null, paused: false,
+    continuous_mode: false, onboarding: { state: "done" },
+    created_at: "2026-01-01T00:00:00Z" })],
   [/^GET \/v1\/projects\/[^/]+\/attribution$/, { state: "unknown" }],
   [/^GET \/v1\/projects\/[^/]+\/learnings$/, {
     learnings: [{ id: "lrn_1", status: "recommend", kind: "demand",
@@ -240,6 +246,21 @@ function configPush(pid, body) {
 const requests = [];
 const streamConnections = [];
 createServer((req, res) => {
+  // Browser surfaces (console dev server) call the stub cross-origin —
+  // reflect the origin so credentialed fetches are allowed in tests.
+  const origin = req.headers.origin;
+  if (origin) {
+    res.setHeader("access-control-allow-origin", origin);
+    res.setHeader("access-control-allow-credentials", "true");
+    res.setHeader("access-control-allow-methods",
+                  "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+    res.setHeader("access-control-allow-headers",
+                  "content-type, authorization, idempotency-key, last-event-id");
+  }
+  if (req.method === "OPTIONS") {
+    res.statusCode = 204;
+    return res.end();
+  }
   const chunks = [];
   req.on("data", (c) => chunks.push(c));
   req.on("end", () => {
