@@ -48,8 +48,24 @@ const onboarding = [
   // Polled by the onboarding channels step while the console is open.
   [/^GET \/v1\/projects\/[^/]+\/onboarding$/, () => control().project_onboarding
     ?? { state: "skipped" }],
-  [/^POST \/v1\/projects\/resolve$/, () => control().resolve
-    ?? { project_id: PID, resolved: false, sdk: { token: "sdk_tok" } }],
+  // SWE-71 — identity scenarios resolve per consented URL: an unmapped
+  // identity conflicts loudly instead of silently linking the wrong project.
+  [/^POST \/v1\/projects\/resolve$/, (body) => {
+    const byUrl = control().resolve_by_url;
+    if (byUrl) {
+      const hit = byUrl[`${body?.url ?? ""}\n${body?.subpath ?? ""}`]
+        ?? byUrl[body?.url ?? ""];
+      return hit ?? { __status: 409, code: "project_conflict" };
+    }
+    return control().resolve
+      ?? { project_id: PID, resolved: false, sdk: { token: "sdk_tok" } };
+  }],
+  [/^GET \/v1\/channels$/, () => control().channels ?? { channels: [
+    { id: "hackernews", label: "Hacker News", status: "ready",
+      connect: { type: "none" }, capabilities: { can_discover: true } },
+    { id: "reddit", label: "Reddit", status: "ready",
+      connect: { type: "oauth" }, capabilities: { can_discover: true } }] }],
+  [/^GET \/v1\/connections/, () => control().connections ?? { connections: [] }],
   [/^GET \/v1\/projects\/[^/]+\/sdk$/, () => control().sdk ?? { state: "receiving" }],
   [/^GET \/v1\/projects\/[^/]+\/engines$/, () => control().engines ?? {
     project_id: PID, at: new Date().toISOString(),
