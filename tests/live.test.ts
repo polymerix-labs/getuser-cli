@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { resolveMode } from "../src/live/view.js";
 import { consumeStream, type Frame } from "../src/live/sse.js";
 import { footerLines } from "../src/live/footer.js";
-import { readCursor, writeCursor } from "../src/live/cursors.js";
+import { readCursor, writeCursor, clearCursor } from "../src/live/cursors.js";
 
 let home: string;
 const realHome = process.env.HOME;
@@ -49,14 +49,27 @@ test("--once --live is rejected before the network with exit 2", () => {
 
 // --- cursor persistence ----------------------------------------------
 
-test("cursors persist per project+engine and survive re-reads", () => {
-  assert.equal(readCursor("prj_1", "discover"), null);
-  writeCursor("prj_1", "discover", 42);
-  writeCursor("prj_1", "learn", 7);
-  assert.equal(readCursor("prj_1", "discover"), 42);
-  assert.equal(readCursor("prj_1", "learn"), 7);
-  assert.equal(readCursor("prj_2", "discover"), null);
+const BASE = "http://x";
+const IDENT = "tok_a";
+
+test("cursors persist per server+identity+project+engine", () => {
+  assert.equal(readCursor(BASE, IDENT, "prj_1", "discover"), null);
+  writeCursor(BASE, IDENT, "prj_1", "discover", "v2.abc");
+  writeCursor(BASE, IDENT, "prj_1", "learn", "v2.def");
+  assert.equal(readCursor(BASE, IDENT, "prj_1", "discover"), "v2.abc");
+  assert.equal(readCursor(BASE, IDENT, "prj_1", "learn"), "v2.def");
+  assert.equal(readCursor(BASE, IDENT, "prj_2", "discover"), null);
+  // a different identity on the same HOME never sees the bound
+  assert.equal(readCursor(BASE, "tok_b", "prj_1", "discover"), null);
+  // a different server is a different world entirely
+  assert.equal(readCursor("http://y", IDENT, "prj_1", "discover"), null);
   assert.ok(existsSync(join(home, ".config", "getuser", "stream-cursors.json")));
+});
+
+test("clearCursor invalidates the persisted bound", () => {
+  writeCursor(BASE, IDENT, "prj_1", "discover", "v2.abc");
+  clearCursor(BASE, IDENT, "prj_1", "discover");
+  assert.equal(readCursor(BASE, IDENT, "prj_1", "discover"), null);
 });
 
 // --- SSE consumption --------------------------------------------------
@@ -71,7 +84,7 @@ function sseResponse(frames: string, status = 200): Response {
   return new Response(stream, { status });
 }
 
-const ev = (uid: string, id: number, type = "signal.found") =>
+const ev = (uid: string, id: string | number, type = "signal.found") =>
   `event: ${type}\nid: ${id}\ndata: {"uid":"${uid}","engine":"discover","at":"2026-02-01T12:00:00Z","excerpt":"${uid}-title"}\n\n`;
 
 function collect(): { frames: Frame[]; states: string[] } {
@@ -92,12 +105,46 @@ test("snapshot frame arrives first and seeds the cursor", async () => {
   setTimeout(() => abort.abort(), 100);
   await done;
   assert.equal(out.frames[0].kind, "snapshot");
-  assert.equal((out.frames[0] as { cursor: number }).cursor, 10);
+  assert.equal((out.frames[0] as { cursor: string | null }).cursor, "10");
   assert.ok(out.frames.some((f) => f.kind === "event"));
 });
 
+test("opaque v2 cursors are echoed verbatim in Last-Event-ID", async () => {
+  const out = collect();
+  const seen: (string | null)[] = [];
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    seen.push((init?.headers as Record<string, string>)["last-event-id"] ?? null);
+    return sseResponse(
+      `event: snapshot\nid: v2.eyJzIjoiMTo1MDoifQ\ndata: {"state":{}}\n\n${ev("e1", "v2.bW9yZQ")}`);
+  }) as typeof fetch;
+  const abort = new AbortController();
+  const done = consumeStream("http://x", "prj_1", "discover", {
+    onFrame: (f) => out.frames.push(f), onState: () => {}, signal: abort.signal,
+  });
+  setTimeout(() => abort.abort(), 900);
+  await done;
+  assert.equal(seen[0], null, "first connection has no cursor");
+  assert.ok(seen.includes("v2.bW9yZQ"),
+    "the opaque v2 id is persisted and resent verbatim on reconnect");
+});
+
+test("the cursor is validated only after coherent application", async () => {
+  // If applying the event throws, the cursor bound to it must NOT be
+  // persisted — a crash mid-frame cannot skip data on the next run.
+  globalThis.fetch = (async () => sseResponse(`${ev("e1", 11)}`)) as typeof fetch;
+  const abort = new AbortController();
+  const done = consumeStream("http://x", "prj_1", "discover", {
+    onFrame: () => { throw new Error("apply failed"); },
+    onState: () => {}, signal: abort.signal,
+  });
+  setTimeout(() => abort.abort(), 100);
+  await done.catch(() => {});
+  assert.equal(readCursor("http://x", "", "prj_1", "discover"), null,
+    "an unapplied frame never validates its cursor");
+});
+
 test("Last-Event-ID is sent when a cursor exists", async () => {
-  writeCursor("prj_1", "discover", 99);
+  writeCursor("http://x", "", "prj_1", "discover", "v2.abc");
   let seenHeader: string | null = null;
   globalThis.fetch = (async (_url: string, init?: RequestInit) => {
     seenHeader = (init?.headers as Record<string, string>)["last-event-id"] ?? null;
@@ -109,7 +156,7 @@ test("Last-Event-ID is sent when a cursor exists", async () => {
   });
   setTimeout(() => abort.abort(), 100);
   await done;
-  assert.equal(seenHeader, "99");
+  assert.equal(seenHeader, "v2.abc");
 });
 
 test("cross-connection duplicates are deduped by uid, not re-emitted", async () => {
@@ -198,7 +245,49 @@ test("the cursor advances with consumed events", async () => {
   });
   setTimeout(() => abort.abort(), 100);
   await done;
-  assert.equal(readCursor("prj_1", "discover"), 12);
+  assert.equal(readCursor("http://x", "", "prj_1", "discover"), "12");
+});
+
+test("resync invalidates the persisted bound", async () => {
+  writeCursor("http://x", "", "prj_1", "discover", "v2.old");
+  globalThis.fetch = (async () => sseResponse(
+    `event: resync\ndata: {}\n\nevent: snapshot\nid: v2.new\ndata: {"state":{}}\n\n`,
+  )) as typeof fetch;
+  const abort = new AbortController();
+  const done = consumeStream("http://x", "prj_1", "discover", {
+    onFrame: () => {}, onState: () => {}, signal: abort.signal,
+  });
+  setTimeout(() => abort.abort(), 100);
+  await done;
+  assert.equal(readCursor("http://x", "", "prj_1", "discover"), "v2.new",
+    "the old bound is invalidated; the fresh snapshot's bound wins");
+});
+
+test("a denied response ends the consumer with a denied outcome", async () => {
+  globalThis.fetch = (async () =>
+    new Response("gone", { status: 404 })) as typeof fetch;
+  const outcome = await consumeStream("http://x", "prj_1", "discover", {
+    onFrame: () => {}, onState: () => {}, signal: new AbortController().signal,
+  });
+  assert.deepEqual(outcome, { kind: "unavailable", status: 404 });
+});
+
+test("a 403 ends with a denied outcome, never a retry loop", async () => {
+  globalThis.fetch = (async () =>
+    new Response("no", { status: 403 })) as typeof fetch;
+  const outcome = await consumeStream("http://x", "prj_1", "discover", {
+    onFrame: () => {}, onState: () => {}, signal: new AbortController().signal,
+  });
+  assert.deepEqual(outcome, { kind: "denied", status: 403 });
+});
+
+test("a revoked frame ends consumption with a denied outcome", async () => {
+  globalThis.fetch = (async () => sseResponse(
+    `event: revoked\ndata: {"reason":"gone"}\n\n`)) as typeof fetch;
+  const outcome = await consumeStream("http://x", "prj_1", "discover", {
+    onFrame: () => {}, onState: () => {}, signal: new AbortController().signal,
+  });
+  assert.equal(outcome.kind, "denied");
 });
 
 // --- footer ------------------------------------------------------------
