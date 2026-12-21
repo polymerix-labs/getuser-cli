@@ -2,7 +2,7 @@
 // the pack gate (pack-smoke.mjs) and the gate selftest (pack-selftest.mjs).
 // Throws on the first violation; returns a list of passed checks.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -14,13 +14,16 @@ export function verifyInstalled({ bin, distEntry, version, root }) {
   const run = (args, cwd) => spawnSync(bin, args, {
     encoding: "utf8", env, cwd: cwd ?? home });
 
-  // The migration contract is linked from the README and is therefore part
-  // of the distributed public contract, not a repository-only document.
   const packageRoot = dirname(dirname(distEntry));
-  for (const file of ["MIGRATION.md", "docs/channels/README.md", "docs/exit-codes.md"])
+  // tsc does not prune outputs left behind by deleted or renamed modules.
+  for (const file of readdirSync(join(packageRoot, "dist", "commands"))) {
+    if (file.endsWith(".js") && !existsSync(join(root, "src", "commands", file.replace(/\.js$/, ".ts"))))
+      fail(`unexpected compiled command module: ${file}`);
+  }
+  for (const file of ["docs/channels/README.md", "docs/exit-codes.md"])
     if (!existsSync(join(packageRoot, file)))
       fail(`installed artifact missing ${file}`);
-  passed.push("migration and contract documentation shipped in the artifact");
+  passed.push("public documentation shipped in the artifact");
 
   // Exact version — a substring match is a defect.
   const v = run(["--version"]);
@@ -109,11 +112,19 @@ export function verifyInstalled({ bin, distEntry, version, root }) {
   // The routing suite against the installed artifact.
   const test = spawnSync(process.execPath,
     ["--import", "tsx", "--test", "tests/routing.test.ts", "tests/entry.test.ts",
-      "tests/public-contract.test.ts", "tests/migration-contract.test.ts"],
+      "tests/public-contract.test.ts", "tests/write-grammar.test.ts"],
     { cwd: root, encoding: "utf8",
-      env: { ...process.env, SMOKE_ENTRY: distEntry } });
+      env: { ...process.env, SMOKE_BIN: bin } });
   if (test.status !== 0)
     fail(`routing suite against the packed artifact:\n${test.stdout}\n${test.stderr}`);
   passed.push("routing suite green on the artifact");
+
+  // SWE-89 — malformed write-capable invocations are additionally replayed
+  // against this exact artifact in pipe mode and inside a genuine PTY.
+  const pty = spawnSync("python3", ["scripts/pty-grammar-proof.py", bin],
+    { cwd: root, encoding: "utf8" });
+  if (pty.status !== 0)
+    fail(`PTY/pipe grammar proof against the packed artifact:\n${pty.stdout}\n${pty.stderr}`);
+  passed.push("write grammar replayed in pipe and PTY on the artifact");
   return passed;
 }

@@ -63,25 +63,23 @@ distribution:
 | आप कहां हैं | यहां से शुरू करें | उपयोगी परिणाम |
 | --- | --- | --- |
 | आइडिया वैलिडेट करना | `getuser discover` | लोग समस्या बताने के लिए जो शब्द इस्तेमाल करते हैं। |
-| ओपन सोर्स प्रोजेक्ट लॉन्च | `getuser threads` | एक ठोस सवाल जिसका आप जवाब दे सकते हैं, समीक्षा के लिए ड्राफ़्ट के साथ। |
-| SaaS चलाना | `getuser insights` | [माप](#एक्टिवेशन-मापें) लगने के बाद कौन-से स्रोत एक्टिवेशन तक ले जाते हैं, इसका सबूत। |
-| कई प्रोजेक्ट में समय बांटना | `getuser portfolio` | तुलना जो दिखाती है कि हर सिफ़ारिश कितने डेटा पर टिकी है। |
+| ओपन सोर्स प्रोजेक्ट लॉन्च | `getuser inbox` | एक ठोस सवाल जिसका आप जवाब दे सकते हैं, समीक्षा के लिए ड्राफ़्ट के साथ। |
+| SaaS चलाना | `getuser learn` | [माप](#एक्टिवेशन-मापें) लगने के बाद कौन-से स्रोत एक्टिवेशन तक ले जाते हैं, इसका सबूत। |
 
 <details>
 <summary><strong>नियम वैलिडेट, सिंक और बदलने का तरीका</strong></summary>
 
-`getuser validate` लोकल चलाएं, फिर `git diff -- getuser.yaml` देखें। वैलिडेशन फ़ाइल जांचती है, अकाउंट अनुमतियां नहीं। अकेला git push सेटिंग्स सिंक नहीं करता। शिप हुआ वर्ज़न रिकॉर्ड करते समय `getuser release <version>` `sdk` ब्लॉक के बिना कॉन्फ़िगरेशन और Git remote भेजता है।
+`getuser validate` और `git diff -- getuser.yaml` से फ़ाइल जाँचें।
 
 | सेटिंग | क्या बदलता है |
 | --- | --- |
 | `distribution.approval` | समीक्षा डिफ़ॉल्ट है। `auto` योग्य मुफ़्त एक्शन बिना पूछे प्रकाशित कर सकता है। |
 | `distribution.budget.monthly` | EUR खर्च की अधिकतम सीमा। इसे बढ़ाने से वॉलेट में पैसा नहीं आता। |
 | `distribution.test` | `true` तुलना का अनुरोध है। असली गंतव्य चैनल क्षमताओं और एक्सेस पर निर्भर। |
-| `distribution.schedule.at` | ISO 8601 फ़ॉर्मैट में प्रकाशन समय। रन `getuser live` से देखें। |
 | `distribution.history` | पिछली पोस्टों का संदर्भ। URL किसी अकाउंट को अधिकृत नहीं करती। |
 | `users.known` | पुष्टि की गई भूमिकाएं और समस्याएं दर्ज करें। निजी जानकारी न डालें। |
 
-लॉगिन टोकन और प्रोवाइडर कीज़ Git से बाहर रखें। चैनल एक्सेस के लिए `getuser connect <provider>` इस्तेमाल करें। SDK टोकन एक पब्लिशेबल इवेंट कुंजी है, आपका लॉगिन नहीं।
+निजी कुंजियाँ Git में न रखें। कनेक्शन कंसोल में प्रबंधित करें।
 
 </details>
 
@@ -93,24 +91,9 @@ distribution:
 
 फ़्रीलांसर *दो-तरफ़ा सिंक* नहीं खोज रहा। वह क्लाइंट रिश्ता बचाने की कोशिश कर रहा है।
 
-काल्पनिक थ्रेड और ड्राफ़्ट के साथ CLI (स्पष्टता के लिए छोटा किया गया):
+`getuser inbox`
 
-```console
-$ getuser threads
-
-  1 conversation deserves attention:
-    · Can I block time across two client calendars privately?
-      reddit · 2h ago
-
-  Replies drafted — your yes sends each:
-
-  1  reddit · r/freelance · act_demo
-  ╭─ reply ─────────────────────────────────────────────────────────╮
-  │ Try sharing availability only. Create an event called “Private  │
-  │ test” and check the second calendar as a guest. Can you see the │
-  │ title or the meeting link, or just “Busy”?                      │
-  ╰─────────────────────────────────────────────────────────────────╯
-```
+> Try sharing availability only. Create an event called “Private test” and check the second calendar as a guest. Can you see the title or the meeting link, or just “Busy”?
 
 ड्राफ़्ट को लिंक की भी ज़रूरत नहीं। मूल थ्रेड पढ़ें, कम्युनिटी नियम जांचें और सुनिश्चित करें कि सलाह उन कैलेंडर पर लागू हो। अपना टूल बताएं तो कहें कि आपने बनाया है।
 
@@ -129,7 +112,7 @@ $ getuser threads
 
 ### 1. जांचें कि Getuser ने क्या समझा
 
-**सेटअप से पहले अपना Git remote जांचें।** Getuser प्रोजेक्ट का नाम और URL सर्विस को भेजता है। सिंक अलग `--url` होने पर भी Git remote भेज सकता है। सिर्फ़ सार्वजनिक प्रोडक्ट पेज साझा करने के लिए बिना Git remote के फ़ोल्डर में शुरू करें और `getuser onboard --url https://example.com` अपने URL के साथ इस्तेमाल करें।
+`getuser --url https://example.com`
 
 `getuser` चलाएं और ब्राउज़र से साइन इन करें। Getuser लोकल प्रोजेक्ट मेटाडेटा पढ़ता है, `getuser.yaml` से फ़ोल्डर लिंक करता है और आपके प्रोडक्ट की अपनी समझ दिखाता है।
 
@@ -145,59 +128,36 @@ getuser inbox --unread
 
 ### 2. उसे वही समय दें जो सच में है
 
-```sh
-getuser today --minutes 15
-```
-
-`today` आपके समय में बैठने वाले काम चुनता है, क्रम से, हर एक की वजह के साथ। डिफ़ॉल्ट 30 मिनट है। शांत दिन में यह भी एक बिल्कुल अच्छा परिणाम है:
-
-```text
-Nothing worth doing today — that's a real answer. Every task needs a reason,
-and I won't invent filler for your 15 minutes.
-```
-
-टर्मिनल बंद करें। खोज सेशन के बीच सर्विस पर चलती रहती है। कल `getuser` आपका ब्रीफ खोलेगा: तैयार कार्य, ड्राफ़्ट, अनदेखी चीज़ें और सक्रिय रन। पूरा बोर्ड `getuser tasks` से — जिसमें लिंक किए GitHub pull request जैसी डिपेंडेंसी का इंतज़ार करता काम भी है।
+`getuser` से दैनिक सारांश खोलें।
 
 ### 3. तय करें कि किसका जवाब देना चाहिए
 
 ```sh
-getuser threads          # बातचीत की सूची और ड्राफ़्ट प्रीव्यू
-getuser threads --json   # लंबे ड्राफ़्ट समेत पूरे लंबित एक्शन
-getuser connections      # कौन-से अकाउंट जुड़े हैं
+getuser inbox
+getuser inbox --json
 ```
 
-टर्मिनल प्रीव्यू हर ड्राफ़्ट की 12 पंक्तियां तक दिखाता है। स्वीकृत करने से पहले पूरा टेक्स्ट, लक्ष्य और अकाउंट जांचें। [चैनल गाइड](channels/README.md) [Reddit](channels/reddit.md), [GitHub Discussions](channels/github-discussions.md), [DEV](channels/devto.md), [Bluesky](channels/bluesky.md) आदि की अनुमतियां और स्थानीय नियम बताती हैं। खोज, प्रकाशन और रिपोर्टिंग प्रोवाइडर के अनुसार अलग हैं।
-
-| आपका फ़ैसला | कमांड |
-| --- | --- |
-| बाद के लिए छोड़ें | `getuser inbox` समीक्षा या स्नूज़ के लिए |
-| ड्राफ़्ट हटाएं | `getuser threads --cancel <action-id>` |
-| एक असली एक्शन मंज़ूर करें | `getuser threads --approve <action-id>` |
-| लाइव हुआ या नहीं | `getuser live --watch` |
-
-`<action-id>` को ड्राफ़्ट की ID से बदलें। **स्वीकृति निष्पादन को कतार में डालती है। डिलीवरी अलग परिणाम है।** Ctrl+C निगरानी रोकता है, एक्शन रद्द नहीं करता।
+इंटरैक्टिव इनबॉक्स में गंतव्य, खाता और सामग्री जाँचें। मंज़ूरी डिलीवरी का प्रमाण नहीं है।
 
 ## एक्टिवेशन मापें
 
 कैलेंडर टूल की पहली जीत है **निजी विवरण खोले बिना एक busy ब्लॉक का सिंक होना**। पोस्ट पर रिएक्शन नहीं बता सकती कि यह हुआ। [Getuser वेब SDK](https://github.com/polymerix-labs/getuser-web#readme) उस पल को रिकॉर्ड कर सकता है।
 
 ```sh
-getuser instrument       # इस प्रोजेक्ट का सेटअप दिखाएं और इवेंट जांचें
-getuser insights         # मापे गए निष्कर्ष बनाम परिकल्पनाएं अलग करें
-getuser insights --json  # स्रोत अनुसार एट्रिब्यूशन शामिल
+getuser sdk       # इस प्रोजेक्ट का सेटअप दिखाएं और इवेंट जांचें
+getuser learn         # मापे गए निष्कर्ष बनाम परिकल्पनाएं अलग करें
+getuser learn --json  # स्रोत अनुसार एट्रिब्यूशन शामिल
 ```
 
 | सवाल | कहां देखें | जवाब से क्या करें |
 | --- | --- | --- |
-| किसी ने जवाब दिया? | `getuser report --run <run-id>` | थ्रेड के साथ प्रोवाइडर-रिपोर्टेड रिएक्शन, कमेंट और लागत पढ़ें। |
-| किसी ने फ़ीचर इस्तेमाल किया? | `getuser instrument` → `getuser insights` | एक्टिवेशन न होने का अर्थ निकालने से पहले जांचें कि इवेंट आ रहे हैं। |
-| अपनाने में क्या रुकावट है? | `getuser inbox` → `getuser insights` | दोहराई गई आपत्तियां खोजें। एक सवाल सुराग है, रुझान नहीं। |
-| अगला घंटा किस प्रोजेक्ट को? | `getuser portfolio` | सेशन, सिग्नल गिनती और डेटा गुणवत्ता के साथ एक्टिवेशन तुलना करें। |
+| किसी ने फ़ीचर इस्तेमाल किया? | `getuser sdk` → `getuser learn` | एक्टिवेशन न होने का अर्थ निकालने से पहले जांचें कि इवेंट आ रहे हैं। |
+| अपनाने में क्या रुकावट है? | `getuser inbox` → `getuser learn` | दोहराई गई आपत्तियां खोजें। एक सवाल सुराग है, रुझान नहीं। |
 
 <details>
 <summary><strong>वेब ऐप को उस नतीजे से जोड़ें जो मायने रखता है</strong></summary>
 
-अपने वेब ऐप में [ब्राउज़र SDK](https://www.npmjs.com/package/getuser-web) इंस्टॉल करें। `getuser instrument` आपका कोड नहीं बदलता।
+अपने वेब ऐप में [ब्राउज़र SDK](https://www.npmjs.com/package/getuser-web) इंस्टॉल करें। `getuser sdk` आपका कोड नहीं बदलता।
 
 ```sh
 npm install getuser-web
@@ -225,55 +185,26 @@ document.addEventListener("calendar:busy-block-confirmed", () => {
 
 ### शिप करते समय लूप बंद करें
 
-मान लें आपने रीशेड्यूलिंग टेस्ट की और मीटिंग विवरण का लीक ठीक किया। फ़िक्स डिप्लॉय होने पर वर्ज़न रिकॉर्ड करें और बदलाव देखें:
-
 ```sh
-getuser release 1.4.0
 getuser product --changes
 getuser inbox
 ```
 
-`release` मौजूदा रिलीज़ दर्ज करता है। कोड डिप्लॉय नहीं करता। परीक्षित व्यवहार और सीमाओं के साथ मूल सवाल पर लौटें। **यह लॉन्च ऑडियंस है जिसकी मदद करना आप जानते हैं।**
-
 ## कमांड
 
-छोटा टूर `getuser help` से। **तीन व्यू जो अक्सर गड़बड़ होते हैं:**
-
-| कमांड | आपको क्या दिखता है |
-| --- | --- |
-| `getuser discover` | स्कैन किए स्रोतों में लोग क्या पूछ रहे हैं। |
-| `getuser inbox` | आपका ध्यान चाहने वाली चीज़ें: जवाब और फ़ॉलो-अप। |
-| `getuser threads` | बातचीत और लंबित ड्राफ़्ट जिन्हें अलग-अलग मंज़ूर या रद्द करें। |
-
-<details>
-<summary><strong>पूरा इंडेक्स · getuser-cli 0.10.1 के 31 रजिस्टर्ड कमांड</strong></summary>
-
-`getuser` अकेले सेटअप, फिर से शुरू या ब्रीफ के लिए। एंगल ब्रैकेट की वैल्यू अपनी डालें। इंडेक्स में छोटी हेल्प स्क्रीन से गायब कमांड भी हैं।
-
-| लक्ष्य | कमांड |
-| --- | --- |
-| साइन इन या लोकल सेशन साफ़ | `getuser login` · `getuser logout` |
-| फ़ोल्डर सेटअप या लिंक | `getuser onboard` · `getuser init` |
-| प्रोजेक्ट फ़ाइल लोकल जांच | `getuser validate` |
-| प्रोडक्ट और दावे देखें | `getuser product` · `getuser evidence` |
-| शिप किया वर्ज़न दर्ज करें | `getuser release <version>` |
-| सवाल खोजें और छांटें | `getuser discover` · `getuser inbox` |
-| आज का काम चुनें या पूरा बोर्ड | `getuser today` · `getuser tasks` |
-| प्रोवाइडर अधिकृत या एक्सेस देखें | `getuser connect <provider>` · `getuser connections` |
-| ड्राफ़्ट देखें और डिलीवरी पुष्टि | `getuser threads` · `getuser live` |
-| परिणाम और लागत | `getuser report` · `getuser credits` |
-| माप और इस्तेमाल | `getuser instrument` · `getuser users` · `getuser insights` |
-| प्रोजेक्ट तुलना | `getuser portfolio` |
-| प्रगति और सार्वजनिक लिंक | `getuser progress` · `getuser share` |
-| डाइजेस्ट प्रबंधन | `getuser notifications` |
-| सिफ़ारिश सदस्यता देखें | `getuser network` |
-| रोकें या फिर शुरू | `getuser pause` · `getuser resume` |
-| सिर्फ़ सैंडबॉक्स · 0.10.1 में ज्ञात रूटिंग समस्या | `getuser placements` |
-| अप्रचलित · पुराने प्रोजेक्ट | `getuser plan` · `getuser launch` |
-
-**वर्ज़न नोट:** npm `0.10.1` में कुछ पोज़ीशनल सबकमांड बदलाव करने के बजाय लिस्ट व्यू पर लौट जाते हैं: टास्क बनाना-बदलना, अलग evidence ऑपरेशन, insight एक्शन और नेटवर्क बदलाव। placements कमांड भी रिक्वेस्ट गलत रूट करता है। इस वर्ज़न में इन पर भरोसा न करें।
-
-</details>
+```sh
+getuser
+getuser discover
+getuser inbox
+getuser learn
+getuser product
+getuser progress
+getuser sdk
+getuser validate
+getuser notifications
+getuser share
+getuser logout
+```
 
 <details>
 <summary><strong>मांग खोजें और सबूत जांचें</strong></summary>
@@ -282,10 +213,7 @@ getuser inbox
 | --- | --- |
 | `getuser discover --live` | सिग्नल आते देखें। शांत स्कैन सिर्फ़ जांचे गए स्रोत बताता है। |
 | `getuser inbox --channel reddit` | एक चैनल की बातचीत पर ध्यान। |
-| `getuser evidence` | प्रोजेक्ट की सबूत लाइब्रेरी देखें। |
-| `getuser users` | इस्तेमाल और अनुमानित प्रोफ़ाइल देखें। सेशन अलग-अलग लोग नहीं हैं। |
-| `getuser users --pin <id>` | स्वतंत्र रूप से पुष्टि की प्रोफ़ाइल `users.known` में सहेजें। |
-| `getuser insights` | किसे प्रोडक्ट चाहिए, कुछ क्यों नहीं अपनाते, इस्तेमाल किससे हुआ, आगे क्या टेस्ट। |
+| `getuser learn` | किसे प्रोडक्ट चाहिए, कुछ क्यों नहीं अपनाते, इस्तेमाल किससे हुआ, आगे क्या टेस्ट। |
 
 </details>
 
@@ -307,16 +235,12 @@ getuser notifications --off                   # डाइजेस्ट बं�
 <details>
 <summary><strong>पेड रीच से पहले लागत समझें</strong></summary>
 
-`getuser credits` उपलब्ध और आरक्षित फ़ंड दिखाता है। वॉलेट बैलेंस और YAML का EUR बजट अलग नियंत्रण हैं। क्रेडिट जोड़ना चेकआउट खोल सकता है; यह बैलेंस जांच नहीं है।
-
 **पेड प्लेसमेंट अभी सैंडबॉक्स है**, असली इन्वेंटरी या गारंटीड रीच की पेशकश नहीं। असली प्लेसमेंट के लिए अनुबंधित पार्टनर और अधिकतम राशि की अलग मंज़ूरी चाहिए। आरक्षण फ़ंड रोकता है; ड्राफ़्ट डिलीवरी प्रमाण नहीं है। अनिश्चित ऑर्डर को दोबारा कोशिश से पहले मिलान चाहिए।
 
 </details>
 
 <details>
 <summary><strong>प्रोडक्टों के बीच ऑप्ट-इन सिफ़ारिशें देखें</strong></summary>
-
-`getuser network` भागीदारी, सिफ़ारिशें और मापे गए काउंटर दिखाता है। होस्ट बताता है कि सिफ़ारिश कहां आ सकती है, जैसे खाली स्थिति। लाइव होने से पहले दोनों प्रोडक्ट की सहमति ज़रूरी। दिखाने के लिए होस्ट को [वेब SDK](https://github.com/polymerix-labs/getuser-web) जोड़ना होगा।
 
 मैच प्रस्ताव हैं। कोई भी पक्ष सिफ़ारिश मना या निलंबित कर सकता है। स्पॉन्सर्ड प्लेसमेंट लेबल होते हैं, और एट्रिब्यूशन प्रोडक्टों के बीच यूज़र पहचान बांटने के बजाय अपारदर्शी रेफ़रल कीज़ इस्तेमाल करता है।
 
@@ -327,14 +251,11 @@ getuser notifications --off                   # डाइजेस्ट बं�
 
 ```sh
 getuser validate              # लोकल जांच; अमान्य कॉन्फ़िग 2 से बाहर निकलता है
-getuser today --minutes 15 --json
-getuser threads --json
-getuser portfolio --json
+getuser --json
+getuser inbox --json
 ```
 
 समर्थित कमांड पर `--json` stdout पर डेटा लिखता है। यह **dry run नहीं** है। `getuser validate --json` के लिए लौटा `errors` ऐरे देखें। सादे लॉग के लिए `NO_COLOR=1`।
-
-`getuser pause --run <run-id>` एक रन को लक्ष्य करता है; `getuser resume` प्रोजेक्ट फिर शुरू करता है। रोकने से लाइव पोस्ट वापस नहीं आते और शुल्क उलटते नहीं।
 
 </details>
 
@@ -342,10 +263,8 @@ getuser portfolio --json
 
 | आपको क्या दिखे | क्या करें |
 | --- | --- |
-| `threads` गायब या हेल्प `plan` से शुरू | `npm ls -g getuser-cli --depth=0` जांचें, फिर `npm install -g getuser-cli@latest` से अपडेट। `0.10.1` पैकेज `--version` से पुराना नंबर बताता है। |
 | `getuser` सिर्फ़ `serve` और `migrate` देता है | आपका शेल Python सर्वर ढूंढ रहा है। `npx getuser-cli@latest --help` चलाएं या Python एनवायरनमेंट बंद करें। |
-| Git remote नहीं | सेटअप में `getuser onboard --url https://example.com` अपने सार्वजनिक URL से। |
-| अभी कोई बातचीत नहीं | `getuser product` देखें, फिर `getuser discover` पिछले स्कैन के लिए। स्रोत एक्सेस `getuser connections` से जांचें। |
+| Git remote नहीं | सेटअप में `getuser --url https://example.com` अपने सार्वजनिक URL से। |
 | `Could not reach Getuser` | हेल्प और वैलिडेशन लोकल चलते हैं। साइन-इन, खोज, रिपोर्टिंग को सर्विस चाहिए। `GETUSER_API` डिफ़ॉल्ट `https://api.getuser.io`; सिर्फ़ ऐसा एंडपॉइंट इस्तेमाल करें जिसे आप अपना टोकन सौंप सकें। |
 
 ## अभी शिप किए फ़ीचर पर आज़माएं

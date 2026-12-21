@@ -63,25 +63,23 @@ Com `test: true`, você compara canais elegíveis mantendo a revisão manual e u
 | Onde você está | Comece por | Um resultado útil |
 | --- | --- | --- |
 | Validando uma ideia | `getuser discover` | As palavras que as pessoas usam para descrever o problema. |
-| Lançando um projeto open source | `getuser threads` | Uma pergunta específica que você pode responder, com rascunho para revisar. |
-| Rodando um SaaS | `getuser insights` | Evidência sobre quais fontes levam à ativação, com a [medição](#medir-a-ativação) em vigor. |
-| Dividindo tempo entre projetos | `getuser portfolio` | Uma comparação que mostra sobre quantos dados cada recomendação se apoia. |
+| Lançando um projeto open source | `getuser inbox` | Uma pergunta específica que você pode responder, com rascunho para revisar. |
+| Rodando um SaaS | `getuser learn` | Evidência sobre quais fontes levam à ativação, com a [medição](#medir-a-ativação) em vigor. |
 
 <details>
 <summary><strong>Como validar, sincronizar e mudar suas regras</strong></summary>
 
-Rode `getuser validate` localmente e revise `git diff -- getuser.yaml`. A validação verifica o arquivo, não as permissões das contas. Um push de Git sozinho não sincroniza nada. Ao registrar uma versão entregue, `getuser release <version>` envia a configuração sem o bloco `sdk`, junto com o remote do Git.
+Confira o arquivo com `getuser validate` e `git diff -- getuser.yaml`.
 
 | Configuração | O que muda |
 | --- | --- |
 | `distribution.approval` | Revisão é o padrão. `auto` pode publicar ações gratuitas elegíveis sem outra confirmação. |
 | `distribution.budget.monthly` | O teto de gasto em EUR. Aumentá-lo não financia sua carteira. |
 | `distribution.test` | `true` solicita uma comparação. Destinos reais dependem das capacidades dos canais e do acesso. |
-| `distribution.schedule.at` | Solicita um horário de publicação em ISO 8601. Confira o run com `getuser live`. |
 | `distribution.history` | Dá contexto sobre posts anteriores. Uma URL não autoriza uma conta. |
 | `users.known` | Registra papéis e problemas confirmados. Omita dados pessoais. |
 
-Mantenha tokens de login e chaves de provedores fora do Git. Use `getuser connect <provider>` para acesso aos canais. O token do SDK é uma chave de eventos publicável, não seu login.
+Mantenha as chaves privadas fora do Git. Gerencie as conexões no console.
 
 </details>
 
@@ -93,24 +91,9 @@ Você acabou de entregar **"sincronização bidirecional de calendários"**. Pod
 
 O freelancer não está procurando *sincronização bidirecional*. Está tentando proteger uma relação com um cliente.
 
-Assim é a CLI com um tópico e um rascunho fictícios, encurtados para clareza:
+`getuser inbox`
 
-```console
-$ getuser threads
-
-  1 conversation deserves attention:
-    · Can I block time across two client calendars privately?
-      reddit · 2h ago
-
-  Replies drafted — your yes sends each:
-
-  1  reddit · r/freelance · act_demo
-  ╭─ reply ─────────────────────────────────────────────────────────╮
-  │ Try sharing availability only. Create an event called “Private  │
-  │ test” and check the second calendar as a guest. Can you see the │
-  │ title or the meeting link, or just “Busy”?                      │
-  ╰─────────────────────────────────────────────────────────────────╯
-```
+> Try sharing availability only. Create an event called “Private test” and check the second calendar as a guest. Can you see the title or the meeting link, or just “Busy”?
 
 O rascunho nem precisa de link. Leia o tópico original, confira as regras da comunidade e garanta que o conselho vale para aqueles calendários. Se mencionar sua ferramenta, diga que você a construiu.
 
@@ -129,7 +112,7 @@ Isso é um teste de regressão, uma linha para sua documentação e um motivo pa
 
 ### 1. Verifique o que o Getuser entendeu
 
-**Confira seu remote do Git antes da instalação.** O Getuser envia o nome e a URL do projeto ao serviço. A sincronização também pode enviar o remote do Git, mesmo com um `--url` diferente. Para compartilhar só uma página pública do produto, comece numa pasta sem remote e use `getuser onboard --url https://example.com` com sua própria URL.
+`getuser --url https://example.com`
 
 Rode `getuser` e entre pelo navegador. O Getuser lê os metadados locais do projeto, vincula a pasta via `getuser.yaml` e mostra sua compreensão do produto.
 
@@ -145,59 +128,36 @@ Para nossa ferramenta de calendário, a distinção chave é se ela copia detalh
 
 ### 2. Dê a ele o tempo que você realmente tem
 
-```sh
-getuser today --minutes 15
-```
-
-`today` seleciona tarefas que cabem no seu tempo, em ordem, cada uma com sua razão. O padrão é 30 minutos. Num dia tranquilo, este é um resultado perfeitamente válido:
-
-```text
-Nothing worth doing today — that's a real answer. Every task needs a reason,
-and I won't invent filler for your 15 minutes.
-```
-
-Feche o terminal. A descoberta roda no serviço entre sessões. Amanhã, `getuser` abre seu brief: tarefas prontas, rascunhos, pendências e runs ativos. Use `getuser tasks` para o quadro inteiro, incluindo trabalho esperando uma dependência como um pull request do GitHub vinculado.
+Abra o resumo diário com `getuser`.
 
 ### 3. Decida o que merece resposta
 
 ```sh
-getuser threads          # Lista de conversas e prévia dos rascunhos
-getuser threads --json   # Ações pendentes completas, incluindo rascunhos longos
-getuser connections      # Quais contas estão conectadas
+getuser inbox
+getuser inbox --json
 ```
 
-A prévia no terminal mostra até 12 linhas por rascunho. Antes de aprovar, confira o texto completo, o destino e a conta. Os [guias de canais](channels/README.md) cobrem permissões e regras locais para [Reddit](channels/reddit.md), [GitHub Discussions](channels/github-discussions.md), [DEV](channels/devto.md), [Bluesky](channels/bluesky.md) e mais. O suporte a descoberta, publicação e relatórios varia por provedor.
-
-| Sua decisão | Comando |
-| --- | --- |
-| Deixar para depois | `getuser inbox` para revisar ou adiar |
-| Descartar o rascunho | `getuser threads --cancel <action-id>` |
-| Aprovar uma ação real | `getuser threads --approve <action-id>` |
-| Ver se foi ao ar | `getuser live --watch` |
-
-Substitua `<action-id>` pelo ID do rascunho. **Aprovar enfileira a execução. A entrega é um resultado separado.** Ctrl+C para o acompanhamento; não cancela a ação.
+Confira o destino, a conta e o conteúdo na caixa de entrada interativa. Aprovação não comprova entrega.
 
 ## Medir a ativação
 
 Para a ferramenta de calendário, a primeira vitória é **um bloco ocupado sincronizado sem revelar detalhes privados**. Uma reação num post não diz se isso aconteceu. O [SDK web do Getuser](https://github.com/polymerix-labs/getuser-web#readme) permite registrar esse momento.
 
 ```sh
-getuser instrument       # Imprime a configuração do projeto e verifica eventos
-getuser insights         # Separa achados medidos de hipóteses
-getuser insights --json  # Inclui atribuição por fonte
+getuser sdk       # Imprime a configuração do projeto e verifica eventos
+getuser learn         # Separa achados medidos de hipóteses
+getuser learn --json  # Inclui atribuição por fonte
 ```
 
 | Pergunta | Onde olhar | O que fazer com a resposta |
 | --- | --- | --- |
-| Alguém respondeu? | `getuser report --run <run-id>` | Leia reações, comentários e custo reportados pelo provedor junto ao tópico. |
-| Alguém usou a funcionalidade? | `getuser instrument` → `getuser insights` | Confira se eventos estão chegando antes de interpretar a falta de ativações. |
-| O que trava a adoção? | `getuser inbox` → `getuser insights` | Procure objeções repetidas. Uma pergunta é uma pista, não uma tendência. |
-| Qual projeto merece minha próxima hora? | `getuser portfolio` | Compare ativações com sessões, sinais e qualidade dos dados. |
+| Alguém usou a funcionalidade? | `getuser sdk` → `getuser learn` | Confira se eventos estão chegando antes de interpretar a falta de ativações. |
+| O que trava a adoção? | `getuser inbox` → `getuser learn` | Procure objeções repetidas. Uma pergunta é uma pista, não uma tendência. |
 
 <details>
 <summary><strong>Conectar um app web ao resultado que importa</strong></summary>
 
-Instale o [SDK de navegador](https://www.npmjs.com/package/getuser-web) no seu app web. `getuser instrument` não edita seu código.
+Instale o [SDK de navegador](https://www.npmjs.com/package/getuser-web) no seu app web. `getuser sdk` não edita seu código.
 
 ```sh
 npm install getuser-web
@@ -225,55 +185,26 @@ Links marcados podem conectar uso a uma ação específica. Uma resposta útil s
 
 ### Feche o ciclo quando entregar
 
-Suponha que você testou o reagendamento e corrigiu um vazamento de detalhes. Com o fix deployado, registre a versão e revise o que mudou:
-
 ```sh
-getuser release 1.4.0
 getuser product --changes
 getuser inbox
 ```
 
-`release` registra uma versão existente. Não faz deploy de código. Volte à pergunta original com o comportamento testado e as limitações. **Essa é uma audiência de lançamento que você já sabe ajudar.**
-
 ## Comandos
 
-Rode `getuser help` para o tour curto. **As três visões que as pessoas confundem:**
-
-| Comando | O que você vê |
-| --- | --- |
-| `getuser discover` | O que as pessoas perguntam nas fontes escaneadas. |
-| `getuser inbox` | O que precisa da sua atenção: respostas e follow-ups. |
-| `getuser threads` | Conversas e rascunhos pendentes que você aprova ou cancela um a um. |
-
-<details>
-<summary><strong>Índice completo · 31 comandos registrados no getuser-cli 0.10.1</strong></summary>
-
-Rode `getuser` sozinho para instalar, continuar ou ver seu brief. Substitua os valores entre colchetes pelos seus. O índice inclui comandos ausentes da ajuda curta.
-
-| Objetivo | Comandos |
-| --- | --- |
-| Entrar ou limpar a sessão local | `getuser login` · `getuser logout` |
-| Instalar ou vincular uma pasta | `getuser onboard` · `getuser init` |
-| Verificar o arquivo do projeto localmente | `getuser validate` |
-| Inspecionar o produto e suas afirmações | `getuser product` · `getuser evidence` |
-| Registrar uma versão já entregue | `getuser release <version>` |
-| Encontrar perguntas e triar | `getuser discover` · `getuser inbox` |
-| Escolher o trabalho de hoje ou ver tudo | `getuser today` · `getuser tasks` |
-| Autorizar um provedor ou revisar acesso | `getuser connect <provider>` · `getuser connections` |
-| Revisar rascunhos e confirmar entrega | `getuser threads` · `getuser live` |
-| Resultados e custos | `getuser report` · `getuser credits` |
-| Medição e uso | `getuser instrument` · `getuser users` · `getuser insights` |
-| Comparar projetos | `getuser portfolio` |
-| Progresso e links públicos | `getuser progress` · `getuser share` |
-| Digests | `getuser notifications` |
-| Participação na rede | `getuser network` |
-| Pausar ou retomar | `getuser pause` · `getuser resume` |
-| Só sandbox · roteamento defeituoso na 0.10.1 | `getuser placements` |
-| Depreciado · projetos antigos | `getuser plan` · `getuser launch` |
-
-**Nota de versão:** no npm `0.10.1`, alguns subcomandos posicionais caem na visão de lista em vez de executar a mudança: criação e transições de tarefas, operações de evidence individuais, ações de insights e mudanças de rede. O comando placements também roteia mal as requisições. Não confie nessas operações nesta versão.
-
-</details>
+```sh
+getuser
+getuser discover
+getuser inbox
+getuser learn
+getuser product
+getuser progress
+getuser sdk
+getuser validate
+getuser notifications
+getuser share
+getuser logout
+```
 
 <details>
 <summary><strong>Encontrar demanda e verificar a evidência</strong></summary>
@@ -282,10 +213,7 @@ Rode `getuser` sozinho para instalar, continuar ou ver seu brief. Substitua os v
 | --- | --- |
 | `getuser discover --live` | Ver sinais chegando. Um scan quieto só descreve as fontes verificadas. |
 | `getuser inbox --channel reddit` | Focar nas conversas de um canal. |
-| `getuser evidence` | Revisar a biblioteca de evidência do projeto. |
-| `getuser users` | Inspecionar uso e perfis inferidos. Sessões não são pessoas únicas. |
-| `getuser users --pin <id>` | Salvar em `users.known` um perfil confirmado independentemente. |
-| `getuser insights` | Quem precisa do produto, por que alguns não adotam, o que levou ao uso e o que testar. |
+| `getuser learn` | Quem precisa do produto, por que alguns não adotam, o que levou ao uso e o que testar. |
 
 </details>
 
@@ -307,16 +235,12 @@ Para compartilhar, ative primeiro o espaço público do projeto no console. `get
 <details>
 <summary><strong>Entender os custos antes do alcance pago</strong></summary>
 
-`getuser credits` mostra fundos disponíveis e reservados. O saldo da carteira e o orçamento EUR do YAML são controles separados. Adicionar créditos pode abrir checkout; não é consulta de saldo.
-
 **Os placements pagos são atualmente um sandbox**, não uma oferta de inventário real nem alcance garantido. Um placement real exige um parceiro contratado e aprovação separada de um valor máximo. Uma reserva bloqueia fundos; um rascunho não é prova de entrega. Uma ordem incerta precisa de reconciliação antes de nova tentativa.
 
 </details>
 
 <details>
 <summary><strong>Explorar recomendações opt-in entre produtos</strong></summary>
-
-`getuser network` mostra participação, recomendações e contagens medidas. Um anfitrião declara onde uma recomendação poderia aparecer, como um estado vazio. Ambos os produtos precisam consentir antes de ir ao ar. O anfitrião também deve integrar o [SDK web](https://github.com/polymerix-labs/getuser-web) para exibi-la.
 
 Matches são propostas. Qualquer lado pode recusar ou suspender uma recomendação. Placements patrocinados são rotulados, e a atribuição usa chaves de referência opacas em vez de passar identidades de usuários entre produtos.
 
@@ -327,14 +251,11 @@ Matches são propostas. Qualquer lado pode recusar ou suspender uma recomendaç�
 
 ```sh
 getuser validate              # Verificação local; config inválida sai com 2
-getuser today --minutes 15 --json
-getuser threads --json
-getuser portfolio --json
+getuser --json
+getuser inbox --json
 ```
 
 Nos comandos suportados, `--json` escreve dados no stdout. **Não** é um dry run. Para `getuser validate --json`, verifique o array `errors` retornado. Use `NO_COLOR=1` para logs simples.
-
-`getuser pause --run <run-id>` mira um run; `getuser resume` retoma o projeto. Pausar não retira posts publicados nem reverte cobranças.
 
 </details>
 
@@ -342,10 +263,8 @@ Nos comandos suportados, `--json` escreve dados no stdout. **Não** é um dry ru
 
 | O que você vê | O que tentar |
 | --- | --- |
-| Falta `threads` ou a ajuda começa com `plan` | Confira `npm ls -g getuser-cli --depth=0`, depois `npm install -g getuser-cli@latest`. O pacote `0.10.1` reporta um número antigo com `--version`. |
 | `getuser` só oferece `serve` e `migrate` | Seu shell achou o servidor Python. Rode `npx getuser-cli@latest --help` ou desative o ambiente Python. |
-| Sem remote do Git | `getuser onboard --url https://example.com` com a URL pública do seu projeto. |
-| Ainda sem conversas | Veja `getuser product`, depois `getuser discover` para o último scan. Confira o acesso às fontes com `getuser connections`. |
+| Sem remote do Git | `getuser --url https://example.com` com a URL pública do seu projeto. |
 | `Could not reach Getuser` | Ajuda e validação funcionam local. Login, descoberta e relatórios exigem o serviço. `GETUSER_API` aponta para `https://api.getuser.io` por padrão; use só um endpoint em quem confia seu token. |
 
 ## Experimente na funcionalidade que você acabou de entregar

@@ -63,25 +63,23 @@ distribution:
 | いまの状況 | まずここから | 得られるもの |
 | --- | --- | --- |
 | アイデアを検証したい | `getuser discover` | 人々が問題を表現する言葉。 |
-| OSS プロジェクトをローンチ | `getuser threads` | 答えられる具体的な質問と、レビュー用ドラフト。 |
-| SaaS を運営中 | `getuser insights` | [計測](#アクティベーションを測る)が整った後、どの流入元がアクティベーションにつながるかの証拠。 |
-| 複数プロジェクトに時間を配分 | `getuser portfolio` | 各推奨がどれだけのデータに支えられているかを示す比較。 |
+| OSS プロジェクトをローンチ | `getuser inbox` | 答えられる具体的な質問と、レビュー用ドラフト。 |
+| SaaS を運営中 | `getuser learn` | [計測](#アクティベーションを測る)が整った後、どの流入元がアクティベーションにつながるかの証拠。 |
 
 <details>
 <summary><strong>ルールの検証・同期・変更方法</strong></summary>
 
-ローカルで `getuser validate` を実行し、`git diff -- getuser.yaml` を確認します。検証が見るのはファイルであり、アカウントの権限ではありません。Git push だけでは設定は同期されません。リリース済みバージョンを記録するとき、`getuser release <version>` は `sdk` ブロックを除いた設定を Git remote とともに送信します。
+`getuser validate` と `git diff -- getuser.yaml` で設定を確認します。
 
 | 設定 | 変わること |
 | --- | --- |
 | `distribution.approval` | レビューがデフォルト。`auto` は対象となる無料アクションを確認なしで公開できます。 |
 | `distribution.budget.monthly` | EUR の支出上限。引き上げてもウォレットには入金されません。 |
 | `distribution.test` | `true` は比較を要求。実際の宛先はチャネルの機能とアクセス次第。 |
-| `distribution.schedule.at` | ISO 8601 形式で公開時刻を指定。結果のランは `getuser live` で確認。 |
 | `distribution.history` | 過去の投稿のコンテキストを提供。URL はアカウントを認可しません。 |
 | `users.known` | 確認済みの役割と課題を記録。個人情報は入れない。 |
 
-ログイントークンやプロバイダーのキーは Git に入れないこと。チャネルへのアクセスは `getuser connect <provider>` を使います。SDK トークンは公開可能なイベントキーであり、ログイン情報ではありません。
+秘密鍵は Git に保存せず、接続はコンソールで管理します。
 
 </details>
 
@@ -93,24 +91,9 @@ distribution:
 
 そのフリーランサーは*双方向同期*を探しているわけではない。クライアントとの関係を守ろうとしている。
 
-架空のスレッドとドラフトで見る CLI（分かりやすく短縮）：
+`getuser inbox`
 
-```console
-$ getuser threads
-
-  1 conversation deserves attention:
-    · Can I block time across two client calendars privately?
-      reddit · 2h ago
-
-  Replies drafted — your yes sends each:
-
-  1  reddit · r/freelance · act_demo
-  ╭─ reply ─────────────────────────────────────────────────────────╮
-  │ Try sharing availability only. Create an event called “Private  │
-  │ test” and check the second calendar as a guest. Can you see the │
-  │ title or the meeting link, or just “Busy”?                      │
-  ╰─────────────────────────────────────────────────────────────────╯
-```
+> Try sharing availability only. Create an event called “Private test” and check the second calendar as a guest. Can you see the title or the meeting link, or just “Busy”?
 
 ドラフトにリンクすら必要ありません。元のスレッドを読み、コミュニティのルールを確認し、そのカレンダーにアドバイスが当てはまるか確かめましょう。ツールに言及するなら、自分が作ったと明記します。
 
@@ -129,7 +112,7 @@ $ getuser threads
 
 ### 1. Getuser が何を理解したか確認する
 
-**セットアップ前に Git remote を確認してください。** Getuser はプロジェクト名と URL をサービスへ送ります。同期では `--url` が異なっても Git remote が送信されることがあります。公開プロダクトページだけを共有したい場合は、Git remote のないフォルダで始め、`getuser onboard --url https://example.com` を自分の URL で使います。
+`getuser --url https://example.com`
 
 `getuser` を実行し、ブラウザでログイン。Getuser はローカルのプロジェクトメタデータを読み、`getuser.yaml` でフォルダを紐付け、プロダクトの理解を表示します。
 
@@ -145,59 +128,36 @@ getuser inbox --unread
 
 ### 2. 実際にある時間だけ渡す
 
-```sh
-getuser today --minutes 15
-```
-
-`today` は時間内に収まるタスクを理由つきで順番に選びます。デフォルトは 30 分。静かな日には、これも立派な結果です：
-
-```text
-Nothing worth doing today — that's a real answer. Every task needs a reason,
-and I won't invent filler for your 15 minutes.
-```
-
-ターミナルを閉じてください。探索はセッションの合間もサービス側で動いています。明日 `getuser` を開けばブリーフ：準備済みタスク、ドラフト、未読、実行中のラン。依存関係（リンク済みの GitHub PR など）を待つ作業も含む全体は `getuser tasks` で。
+`getuser` で今日の概要を開きます。
 
 ### 3. 返信に値するか決める
 
 ```sh
-getuser threads          # 会話リストとドラフトのプレビュー
-getuser threads --json   # 長いドラフトを含む保留中アクション全体
-getuser connections      # 接続済みアカウントの確認
+getuser inbox
+getuser inbox --json
 ```
 
-ターミナルのプレビューはドラフトあたり最大 12 行。承認前に全文・宛先・アカウントを確認。[チャネルガイド](channels/README.md)は [Reddit](channels/reddit.md)、[GitHub Discussions](channels/github-discussions.md)、[DEV](channels/devto.md)、[Bluesky](channels/bluesky.md) などの権限とローカルルールを網羅。探索・投稿・レポートの対応はプロバイダーで異なります。
-
-| あなたの判断 | コマンド |
-| --- | --- |
-| あとで | `getuser inbox` で確認・スヌーズ |
-| ドラフトを捨てる | `getuser threads --cancel <action-id>` |
-| 実アクションを承認 | `getuser threads --approve <action-id>` |
-| 公開されたか確認 | `getuser live --watch` |
-
-`<action-id>` はドラフトの ID に置き換えます。**承認は実行をキューに入れます。配信は別の結果です。** Ctrl+C は監視を止めるだけで、アクションはキャンセルされません。
+対話型の受信トレイで宛先、アカウント、内容を確認します。承認は配信の証明ではありません。
 
 ## アクティベーションを測る
 
 カレンダーツールの最初の勝利は、**プライベートな詳細を見せずに Busy ブロックが同期されること**。投稿へのリアクションではそれは分かりません。[Getuser Web SDK](https://github.com/polymerix-labs/getuser-web#readme) でその瞬間を記録できます。
 
 ```sh
-getuser instrument       # このプロジェクトの設定を表示しイベント受信を確認
-getuser insights         # 計測済みの知見と仮説を分ける
-getuser insights --json  # 流入元別アトリビューションを含む
+getuser sdk       # このプロジェクトの設定を表示しイベント受信を確認
+getuser learn         # 計測済みの知見と仮説を分ける
+getuser learn --json  # 流入元別アトリビューションを含む
 ```
 
 | 疑問 | どこを見る | 答えをどう使う |
 | --- | --- | --- |
-| 誰か反応した？ | `getuser report --run <run-id>` | プロバイダー報告のリアクション・コメント・コストをスレッドと合わせて読む。 |
-| 機能は使われた？ | `getuser instrument` → `getuser insights` | アクティベーションがないと解釈する前に、イベントが届いているか確認。 |
-| 導入を妨げているのは？ | `getuser inbox` → `getuser insights` | 繰り返される反論を探す。一件の質問は兆候であって傾向ではない。 |
-| 次の 1 時間をどのプロジェクトに？ | `getuser portfolio` | アクティベーションをセッション・シグナル数・データ品質と並べて比較。 |
+| 機能は使われた？ | `getuser sdk` → `getuser learn` | アクティベーションがないと解釈する前に、イベントが届いているか確認。 |
+| 導入を妨げているのは？ | `getuser inbox` → `getuser learn` | 繰り返される反論を探す。一件の質問は兆候であって傾向ではない。 |
 
 <details>
 <summary><strong>Web アプリを気にする成果に接続する</strong></summary>
 
-[ブラウザ SDK](https://www.npmjs.com/package/getuser-web) を Web アプリに導入。`getuser instrument` はコードを編集しません。
+[ブラウザ SDK](https://www.npmjs.com/package/getuser-web) を Web アプリに導入。`getuser sdk` はコードを編集しません。
 
 ```sh
 npm install getuser-web
@@ -225,55 +185,26 @@ document.addEventListener("calendar:busy-block-confirmed", () => {
 
 ### リリース時にループを閉じる
 
-リスケをテストし、ミーティング詳細の漏洩を直したとします。デプロイ後、バージョンを記録し変化を確認：
-
 ```sh
-getuser release 1.4.0
 getuser product --changes
 getuser inbox
 ```
 
-`release` は既存のリリースを記録するだけで、コードはデプロイしません。検証済みの動作と制約を持って元の質問へ戻りましょう。**それは、すでに助け方を知っているローンチの聴衆です。**
-
 ## コマンド
 
-短いツアーは `getuser help`。**混同されがちな 3 つのビュー：**
-
-| コマンド | 見えるもの |
-| --- | --- |
-| `getuser discover` | スキャンしたソース全体で、人々が何を尋ねているか。 |
-| `getuser inbox` | 返信やフォローアップなど、注意が必要なもの。 |
-| `getuser threads` | 個別に承認・キャンセルできる会話と保留ドラフト。 |
-
-<details>
-<summary><strong>全コマンド索引 · getuser-cli 0.10.1 の登録コマンド 31 個</strong></summary>
-
-`getuser` 単体でセットアップ・再開・ブリーフ表示。山括弧内は自分の値に置き換え。ショートヘルプにないコマンドも含みます。
-
-| 目的 | コマンド |
-| --- | --- |
-| ログイン／ローカルセッション削除 | `getuser login` · `getuser logout` |
-| フォルダのセットアップ／紐付け | `getuser onboard` · `getuser init` |
-| プロジェクトファイルのローカル検証 | `getuser validate` |
-| プロダクトと主張の確認 | `getuser product` · `getuser evidence` |
-| リリース済みバージョンの記録 | `getuser release <version>` |
-| 質問を見つけてトリアージ | `getuser discover` · `getuser inbox` |
-| 今日の作業を選ぶ／全体を見る | `getuser today` · `getuser tasks` |
-| プロバイダー認可／アクセス確認 | `getuser connect <provider>` · `getuser connections` |
-| ドラフト確認／配信確認 | `getuser threads` · `getuser live` |
-| 結果とコスト | `getuser report` · `getuser credits` |
-| 計測と利用状況 | `getuser instrument` · `getuser users` · `getuser insights` |
-| プロジェクト比較 | `getuser portfolio` |
-| 進捗と公開リンク | `getuser progress` · `getuser share` |
-| ダイジェスト管理 | `getuser notifications` |
-| レコメンド参加状況 | `getuser network` |
-| 一時停止／再開 | `getuser pause` · `getuser resume` |
-| サンドボックスのみ · 0.10.1 で既知のルーティング不具合 | `getuser placements` |
-| 非推奨 · 旧プロジェクトのみ | `getuser plan` · `getuser launch` |
-
-**バージョン注記：** npm `0.10.1` では一部の位置引数サブコマンドが変更を実行せずリスト表示にフォールバックします：タスク作成・遷移、個別 evidence 操作、insight アクション、ネットワーク変更。placements コマンドもリクエストを誤ルートします。このバージョンではこれらの操作に依存しないでください。
-
-</details>
+```sh
+getuser
+getuser discover
+getuser inbox
+getuser learn
+getuser product
+getuser progress
+getuser sdk
+getuser validate
+getuser notifications
+getuser share
+getuser logout
+```
 
 <details>
 <summary><strong>需要を見つけ、証拠を確かめる</strong></summary>
@@ -282,10 +213,7 @@ getuser inbox
 | --- | --- |
 | `getuser discover --live` | シグナル到着を観察。静かなスキャンは確認済みソースの説明のみ。 |
 | `getuser inbox --channel reddit` | 1 チャネルの会話に集中。 |
-| `getuser evidence` | プロジェクトのエビデンスライブラリを見る。 |
-| `getuser users` | 利用状況と推定プロファイルを確認。セッションは個人ではない。 |
-| `getuser users --pin <id>` | 独自に確認したプロファイルを `users.known` に保存。 |
-| `getuser insights` | 誰が必要とし、なぜ定着しないか、何が利用を生んだか、次に試すこと。 |
+| `getuser learn` | 誰が必要とし、なぜ定着しないか、何が利用を生んだか、次に試すこと。 |
 
 </details>
 
@@ -307,16 +235,12 @@ getuser notifications --off                   # ダイジェスト無効化
 <details>
 <summary><strong>有料リーチを考える前にコストを理解する</strong></summary>
 
-`getuser credits` は利用可能・予約済みの資金を表示。ウォレット残高と YAML の EUR 予算は別のコントロール。クレジット追加はチェックアウトを開くことがあり、残高照会ではありません。
-
 **有料プレースメントは現在サンドボックス**であり、実在庫やリーチ保証の提供ではありません。実プレースメントには契約済みパートナーと、上限額の個別承認が必要です。予約は資金を拘束し、ドラフトは配信証明ではありません。不確かな注文は再試行前に突合が必要です。
 
 </details>
 
 <details>
 <summary><strong>プロダクト間のオプトイン・レコメンドを探る</strong></summary>
-
-`getuser network` は参加状況・レコメンド・計測カウンターを表示。ホストはレコメンドを表示できる場所（空状態など）を宣言。両プロダクトの同意なしに公開されません。表示にはホスト側の [Web SDK](https://github.com/polymerix-labs/getuser-web) 組み込みも必要です。
 
 マッチは提案です。どちら側もレコメンドを拒否・停止できます。スポンサー付きプレースメントはラベル表示され、アトリビューションはプロダクト間でユーザー ID を渡さず不透明なリファラルキーを使います。
 
@@ -327,14 +251,11 @@ getuser notifications --off                   # ダイジェスト無効化
 
 ```sh
 getuser validate              # ローカル検証；不正な設定は終了コード 2
-getuser today --minutes 15 --json
-getuser threads --json
-getuser portfolio --json
+getuser --json
+getuser inbox --json
 ```
 
 対応コマンドでは `--json` がデータを stdout に出力。**ドライランではありません。** `getuser validate --json` では返却の `errors` 配列を確認。プレーンなログには `NO_COLOR=1`。
-
-`getuser pause --run <run-id>` は特定ランを対象。`getuser resume` でプロジェクト再開。一時停止は公開済み投稿を取り下げず、課金も戻しません。
 
 </details>
 
@@ -342,10 +263,8 @@ getuser portfolio --json
 
 | 見えているもの | 試すこと |
 | --- | --- |
-| `threads` がない・ヘルプが `plan` から始まる | `npm ls -g getuser-cli --depth=0` を確認し、`npm install -g getuser-cli@latest` で更新。`0.10.1` パッケージは `--version` で古い番号を報告します。 |
 | `getuser` に `serve` と `migrate` しかない | シェルが Python サーバーを見つけています。`npx getuser-cli@latest --help` 実行か Python 環境を無効化。 |
-| Git remote がない | セットアップ時に `getuser onboard --url https://example.com` を公開プロジェクト URL で。 |
-| 会話がまだない | `getuser product` → `getuser discover` で直近スキャンを確認。ソースアクセスは `getuser connections`。 |
+| Git remote がない | セットアップ時に `getuser --url https://example.com` を公開プロジェクト URL で。 |
 | `Could not reach Getuser` | ヘルプと検証はローカルで動作。ログイン・探索・レポートはサービスが必要。`GETUSER_API` の既定は `https://api.getuser.io`。トークンを預けられるエンドポイントのみ使用。 |
 
 ## さっきリリースした機能で試してみる

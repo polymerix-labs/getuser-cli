@@ -8,9 +8,8 @@ import { spawnSync, spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { bin, prefix } from "./fixtures/cli.js";
 
-const tsx = join(process.cwd(), "node_modules", ".bin", "tsx");
-const entry = process.env.SMOKE_ENTRY ?? join(process.cwd(), "src", "index.ts");
 const stubFile = join(process.cwd(), "tests", "fixtures", "stub-api.mjs");
 
 let stub: ChildProcess;
@@ -60,8 +59,7 @@ function env(): NodeJS.ProcessEnv {
 }
 
 function run(args: string[], cwd: string, timeout = 12000) {
-  const bin = entry.endsWith(".js") ? process.execPath : tsx;
-  return spawnSync(bin, [entry, ...args], {
+  return spawnSync(bin, [...prefix, ...args], {
     encoding: "utf8", timeout, cwd, env: env(),
   });
 }
@@ -97,8 +95,7 @@ test("--json is one document, finite, machine-clean", async () => {
 test("--live --json: snapshot line first, then one JSON event per line with cursor", async () => {
   setControl({ stream: { events: 2, close_after: 3 } });
   const cwd = projectDir();
-  const bin = entry.endsWith(".js") ? process.execPath : tsx;
-  const child = spawn(bin, [entry, "discover", "--live", "--json"], {
+  const child = spawn(bin, [...prefix, "discover", "--live", "--json"], {
     cwd, env: env(), stdio: ["ignore", "pipe", "pipe"],
   });
   const lines: string[] = [];
@@ -124,8 +121,7 @@ test("reconnect after server close resumes with Last-Event-ID and dedupes overla
   // replay_overlap: the overlap row comes back — and must not be re-emitted.
   setControl({ stream: { events: 3, close_after: 2, replay_overlap: true } });
   const cwd = projectDir();
-  const bin = entry.endsWith(".js") ? process.execPath : tsx;
-  const child = spawn(bin, [entry, "discover", "--live", "--json"], {
+  const child = spawn(bin, [...prefix, "discover", "--live", "--json"], {
     cwd, env: env(), stdio: ["ignore", "pipe", "pipe"],
   });
   const lines: string[] = [];
@@ -197,15 +193,14 @@ test("novelties since last visit are marked, second visit drops the mark", async
   writeFileSync(join(freshHome, ".config", "getuser", "credentials.json"),
     JSON.stringify({ access_token: "test" }));
   const cwd = projectDir();
-  const bin = entry.endsWith(".js") ? process.execPath : tsx;
   const opts = {
     encoding: "utf8" as const, timeout: 12000, cwd,
     env: { ...process.env, HOME: freshHome, GETUSER_API: base, NO_COLOR: "1" },
   };
-  const first = spawnSync(bin, [entry, "discover", "--once"], opts);
+  const first = spawnSync(bin, [...prefix, "discover", "--once"], opts);
   assert.equal(first.status, 0);
   assert.match(first.stderr, /new since your last visit/);
-  const second = spawnSync(bin, [entry, "discover", "--once"], opts);
+  const second = spawnSync(bin, [...prefix, "discover", "--once"], opts);
   assert.equal(second.status, 0);
   const lines = second.stderr.split("\n").filter((l) => l.includes("new since"));
   assert.equal(lines.length, 0, "no novelty banner when nothing changed");
@@ -241,8 +236,7 @@ test("first visit establishes a dated baseline, never fake novelties", async () 
   writeFileSync(join(freshHome, ".config", "getuser", "credentials.json"),
     JSON.stringify({ access_token: "test" }));
   const cwd = projectDir();
-  const bin = entry.endsWith(".js") ? process.execPath : tsx;
-  const first = spawnSync(bin, [entry, "product", "--once"], {
+  const first = spawnSync(bin, [...prefix, "product", "--once"], {
     encoding: "utf8", timeout: 12000, cwd,
     env: { ...process.env, HOME: freshHome, GETUSER_API: base, NO_COLOR: "1" },
   });
@@ -251,7 +245,7 @@ test("first visit establishes a dated baseline, never fake novelties", async () 
   assert.match(first.stderr, /reference state/);
   assert.ok(!first.stderr.includes("nothing new"), "first visit is not a fake empty diff either");
   // second visit: real since-computation — changes are 2d old, so nothing new
-  const second = spawnSync(bin, [entry, "product", "--once"], {
+  const second = spawnSync(bin, [...prefix, "product", "--once"], {
     encoding: "utf8", timeout: 12000, cwd,
     env: { ...process.env, HOME: freshHome, GETUSER_API: base, NO_COLOR: "1" },
   });
@@ -270,22 +264,16 @@ test("opening product never triggers a snapshot POST", async () => {
     "the view must never trigger computation");
 });
 
-test("correction requires motivation and previews before writing", async () => {
+test("product correction is unavailable — rejected before any request", async () => {
   const cwd = projectDir();
-  // no reason → refused before writing
-  const bare = run(["product", "correct", "gitlab-support", "--status", "experimental"], cwd);
-  assert.equal(bare.status, 2);
-  assert.match(bare.stderr, /--reason/);
-  // with reason but no --yes → preview, nothing written
-  const preview = run(["product", "correct", "gitlab-support", "--status", "experimental", "--reason", "only beta quality"], cwd);
-  assert.equal(preview.status, 2);
-  assert.match(preview.stderr, /Correction preview/);
-  assert.match(preview.stderr, /before:\s+available/);
-  assert.match(preview.stderr, /after:\s+experimental/);
-  // with --yes → the PATCH goes out
-  const apply = run(["product", "correct", "gitlab-support", "--status", "experimental", "--reason", "only beta quality", "--yes"], cwd);
-  assert.equal(apply.status, 0, apply.stderr.slice(-300));
-  assert.match(apply.stderr, /correction recorded/);
+  await fetch(`${base}/__seen`); // drain
+  const r = run(["product", "correct", "gitlab-support", "--status", "experimental",
+    "--reason", "only beta quality", "--yes"], cwd);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /unknown option|unexpected argument|usage/);
+  const res = await fetch(`${base}/__seen`);
+  const seen = await res.json() as { method: string; url: string }[];
+  assert.deepEqual(seen, [], "a rejected command must never reach the API");
 });
 
 test("product --json carries profile, changes, impact, deliveries", async () => {

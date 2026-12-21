@@ -79,11 +79,11 @@ Run bare `getuser` any time. You get the brief: novelties since your last visit 
 
 `getuser inbox` is interactive: move through items, open one, approve the draft, edit it first, or cancel it. Editing invalidates the previous approval — what ships is what you last saw. Every mutation asks for confirmation; a bare `getuser inbox` never writes anything.
 
-Non-interactive decision commands (`review`, `approve`, `edit`, `cancel`) are part of the target contract, but they are **unavailable in this version** because of a positional-routing regression. They must not be used in scripts yet: the incomplete migration is explicit here rather than silently falling back to the inbox list. The interactive inbox remains the working decision surface; the scripted repair is the next Inbox migration step.
+Non-interactive decision commands (`review`, `approve`, `edit`, `cancel`) are part of the target contract, but they are **unavailable in this version** until approval can be tied to the reviewed revision. Use the interactive inbox.
 
 ## Product — a living profile
 
-`getuser product` shows what Getuser actually knows about your product: the claims it uses to match demand, the evidence behind each claim, the limits it has learned — and which conversations are currently blocked by which limit. Manual capability correction is part of the target contract, but it is **unavailable in this version** because the CLI/backend correction contract disagrees; the read view and change history remain available, and the incomplete migration is stated rather than silently retried.
+`getuser product` shows what Getuser actually knows about your product: the claims it uses to match demand, the evidence behind each claim, the limits it has learned — and which conversations are currently blocked by which limit. Manual capability correction is part of the target contract, but it is **unavailable in this version** because the CLI/backend correction contract disagrees; the read view and change history remain available.
 
 ## Learn — what the market teaches
 
@@ -137,10 +137,6 @@ getuser logout           sign out
 ```
 
 Every command supports `--json` where it produces data. `GETUSER_API` targets another server. Exit codes are honest: `0` success, `2` invalid input or validation errors, nonzero always for failure — reading never mutates, writing always confirms.
-
-## Migrating from pre-1.0 versions
-
-Older commands (`threads`, `release`, `tasks`, `network`, `placements`) are retired from the public surface. The journey they served is now the single `getuser` flow: brief, inbox, discover, learn. See [MIGRATION.md](MIGRATION.md) for the mapping.
 
 ## Help
 

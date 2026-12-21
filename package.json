@@ -12,16 +12,16 @@
   },
   "files": [
     "dist",
-    "docs",
-    "MIGRATION.md"
+    "docs"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "node --import tsx --test tests/*.test.ts",
+    "test": "node --import ./scripts/test-scratch.mjs --import tsx --test tests/*.test.ts",
+    "test:pty": "python3 scripts/pty-grammar-proof.py src/index.ts",
     "dev": "tsx src/index.ts",
     "prepare": "node scripts/prepare.mjs",
-    "smoke:pack": "node scripts/pack-smoke.mjs",
-    "selftest:pack": "node scripts/pack-selftest.mjs"
+    "smoke:pack": "node --import ./scripts/test-scratch.mjs scripts/pack-smoke.mjs",
+    "selftest:pack": "node --import ./scripts/test-scratch.mjs scripts/pack-selftest.mjs"
   },
   "engines": {
     "node": ">=20"

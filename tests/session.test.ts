@@ -50,7 +50,7 @@ test("device sign-in: pending polls then stores the token", async () => {
   const { base, stub } = await startStub();
   try {
     const home = makeHome();
-    const r = run(["login"], base, home);
+    const r = run([], base, home);
     assert.equal(r.status, 0, r.stderr);
     assert.ok(existsSync(credsFile(home)), "token written");
     assert.equal(JSON.parse(readFileSync(credsFile(home), "utf8")).access_token, "tok_new");

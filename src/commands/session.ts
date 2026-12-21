@@ -11,7 +11,7 @@ export async function ensureAuth(): Promise<void> {
   await login();
 }
 
-export async function login(): Promise<void> {
+async function login(): Promise<void> {
   const device = await api("/v1/sessions/device", {
     method: "POST", auth: false, body: { client: "cli" },
   }) as { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number };

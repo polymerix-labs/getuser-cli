@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "os";
 import { join } from "path";
 
-import { insights } from "../src/commands/users.js";
+import { learn } from "../src/commands/learn.js";
 
 // SWE-81 — learn rendering proofs: the attribution table with
 // independent totals, the honest unknown, the period header, the
@@ -71,7 +71,7 @@ afterEach(() => {
 
 test("distribution table per channel with independent totals", async () => {
   wire();
-  await insights(["learn", "--once"]);
+  await learn(["--once"]);
   assert.match(stderrBuf, /source\s+sessions\s+trial\s+active\s+paying/);
   assert.match(stderrBuf, /hn\s+120\s+18\s+9\s+2/);
   assert.match(stderrBuf, /reddit\s+80\s+6\s+2\s+0/);
@@ -81,14 +81,14 @@ test("distribution table per channel with independent totals", async () => {
 
 test("period header states the window", async () => {
   wire();
-  await insights(["learn", "--once"]);
+  await learn(["--once"]);
   assert.match(stderrBuf, /window: last 30 days/);
 });
 
 test("uninstrumented shows honest unknown, never a fake zero table", async () => {
   wire({ attribution: { project_id: "prj_test", state: "unknown",
                         reason: "no_instrumentation", window_days: 30 } });
-  await insights(["learn", "--once"]);
+  await learn(["--once"]);
   assert.match(stderrBuf, /Unknown — nothing instrumented yet/);
   assert.doesNotMatch(stderrBuf, /total\s+0\s+0\s+0\s+0/);
   // market learnings still render — no invented zeros either way
@@ -97,14 +97,14 @@ test("uninstrumented shows honest unknown, never a fake zero table", async () =>
 
 test("measured and hypothesis are visually distinct with population", async () => {
   wire();
-  await insights(["learn", "--once"]);
+  await learn(["--once"]);
   assert.match(stderrBuf, /● teams ask for fully-offline inference\s+n=14/);
   assert.match(stderrBuf, /○ price objected mainly by solo devs\s+n=3/);
 });
 
 test("--history reaches the API", async () => {
   wire();
-  await insights(["learn", "--once", "--history"]);
+  await learn(["--once", "--history"]);
   const lrn = calls.find((c) => /learnings/.test(c.url));
   assert.match(lrn!.url, /history=true/);
 });
@@ -118,19 +118,19 @@ test("superseded claims render in the changed-its-mind section", async () => {
       evidence_refs: [], period_start: null, period_end: null,
       superseded_at: "2025-01-15T00:00:00Z", recommendation: null },
   ] } });
-  await insights(["learn", "--once", "--history"]);
+  await learn(["--once", "--history"]);
   assert.match(stderrBuf, /What changed its mind/);
   assert.match(stderrBuf, /cloud deployment is enough/);
 });
 
 test("a session is not a person — the caution is visible", async () => {
   wire();
-  await insights(["learn", "--once"]);
+  await learn(["--once"]);
   assert.match(stderrBuf, /a session is not a person/);
 });
 
 test("no reading triggers any computation — zero writes on the wire", async () => {
   wire();
-  await insights(["learn", "--once"]);
+  await learn(["--once"]);
   assert.equal(calls.filter((c) => c.init?.method === "POST").length, 0);
 });

@@ -4,14 +4,13 @@ import { spawnSync, spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { bin, prefix } from "./fixtures/cli.js";
 
 // SWE-92 — regressions reproduced on the real binary: project identity,
 // resume after the first scan, and protection of an existing config.
-// These run the actual entrypoint (or the packed artifact via SMOKE_ENTRY)
+// These run the actual entrypoint (or the packed artifact via SMOKE_BIN)
 // against the stub API, in a disposable HOME — never the developer's.
 
-const tsx = join(process.cwd(), "node_modules", ".bin", "tsx");
-const entry = process.env.SMOKE_ENTRY ?? join(process.cwd(), "src", "index.ts");
 const stubFile = join(process.cwd(), "tests", "fixtures", "stub-api.mjs");
 
 type Seen = { method: string; url: string; body: unknown };
@@ -52,10 +51,9 @@ async function seen(): Promise<Seen[]> {
 
 function run(args: string[], opts: { answers?: string; cwd?: string } = {}) {
   const cwd = opts.cwd ?? mkdtempSync(join(tmpdir(), "gu-entry-"));
-  const bin = entry.endsWith(".js") ? process.execPath : tsx;
   return {
     cwd,
-    result: spawnSync(bin, [entry, ...args], {
+    result: spawnSync(bin, [...prefix, ...args], {
       encoding: "utf8",
       timeout: 15000,
       env: {

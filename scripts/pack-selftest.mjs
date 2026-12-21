@@ -6,7 +6,7 @@
 //   2. broken bin         — corrupted dist makes every command crash
 //   3. altered route      — a mutation hits a wrong endpoint
 //   4. retired leak       — help output mentions a retired command
-//   5. missing migration  — the README link targets a file absent from the package
+//   5. missing documentation — the output contract is absent
 // Then asserts the pristine copy PASSES. A gate that cannot fail is not
 // a gate.
 import { spawnSync } from "node:child_process";
@@ -76,12 +76,12 @@ expectRejected("broken bin", (pkgDir) => {
   writeFileSync(join(pkgDir, "dist", "index.js"), "this is not javascript(((");
 }, /version exit/);
 
-// 3. Altered route — task creation hits a wrong endpoint.
+// 3. Altered route — a visibility update hits a wrong endpoint.
 expectRejected("altered route", (pkgDir) => {
-  const f = join(pkgDir, "dist", "commands", "tasks.js");
+  const f = join(pkgDir, "dist", "commands", "share.js");
   const src = readFileSync(f, "utf8");
-  if (!src.includes("/tasks`")) throw new Error("mutation point missing");
-  writeFileSync(f, src.replace("/tasks`", "/wrong-tasks`"));
+  if (!src.includes("/public-space/progress")) throw new Error("mutation point missing");
+  writeFileSync(f, src.replace("/public-space/progress", "/wrong-visibility"));
 }, /routing suite/);
 
 // 4. Retired leak — help output mentions a retired command.
@@ -93,11 +93,10 @@ expectRejected("retired leak", (pkgDir) => {
   writeFileSync(f, src.replace(point, "getuser network"));
 }, /leaks retired command/);
 
-// 5. Missing migration contract — the README points at a file that is
-// absent from the installed package.
-expectRejected("missing migration contract", (pkgDir) => {
-  rmSync(join(pkgDir, "MIGRATION.md"), { force: true });
-}, /missing MIGRATION\.md/);
+// 5. Missing public output contract.
+expectRejected("missing output contract", (pkgDir) => {
+  rmSync(join(pkgDir, "docs", "exit-codes.md"), { force: true });
+}, /missing docs\/exit-codes\.md/);
 
 // The pristine copy must pass — a gate that rejects everything is useless.
 try {

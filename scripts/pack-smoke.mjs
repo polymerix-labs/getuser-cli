@@ -3,12 +3,9 @@
 // checkout → verifyInstalled() on the real bin with an isolated HOME.
 // The tarball + fingerprint land in pack-artifact/ so the release
 // workflow publishes EXACTLY the tested file, never a rebuild.
-// Network/placements legacy handlers are deliberately NOT part of this
-// gate (tests/legacy-compat.test.ts) — publication must not depend on
-// retired commands.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { verifyInstalled } from "./verify-artifact.mjs";
@@ -20,7 +17,6 @@ const ok = (msg) => console.log(`smoke:pack · ${msg}`);
 
 // 1. Pack — the tarball name comes from npm's own output, never a glob.
 const outDir = join(root, "pack-artifact");
-rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 const pack = spawnSync("npm", ["pack", "--silent", "--pack-destination", outDir],
   { cwd: root, encoding: "utf8" });
