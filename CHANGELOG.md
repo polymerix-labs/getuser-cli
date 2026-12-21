@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.3](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.15.2...getuser-cli-v0.15.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* **recette:** verify and install the exact published tarball (SWE-129) ([#69](https://github.com/polymerix-labs/getuser-cli/issues/69)) ([b652405](https://github.com/polymerix-labs/getuser-cli/commit/b652405bcdde6eab47c1350756c6f5aac5221e44))
+
 ## [0.15.2](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.15.1...getuser-cli-v0.15.2) (2026-12-21)
 
 
