@@ -248,3 +248,45 @@ test("denied footer says reconnecting will not help", () => {
   const lines = footerLines({ mode: "denied" }, 80, { color: false, motion: false, tick: 0 });
   assert.match(lines[0], /revoked|won't help/);
 });
+
+// --- SWE-94: embedded callers get control back on quit -----------------
+
+test("returnOnQuit makes q/SIGINT return instead of exiting", async () => {
+  const { runView } = await import("../src/live/view.js");
+  // A stream that never produces frames but honors the abort signal.
+  globalThis.fetch = (async (_url: string, init: RequestInit = {}) => {
+    const signal = init.signal as AbortSignal;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        signal.addEventListener("abort", () => {
+          try { controller.error(new DOMException("aborted", "AbortError")); } catch { /* closed */ }
+        });
+      },
+    });
+    return new Response(stream, { status: 200 });
+  }) as typeof fetch;
+
+  const hooks = {
+    initial: async () => ({}),
+    apply: () => null,
+    render: () => undefined,
+    toJson: () => ({}),
+    footer: () => ({ mode: "idle" as const }),
+  };
+  const realExit = process.exit;
+  let exited = false;
+  process.exit = (() => { exited = true; throw new Error("exit"); }) as never;
+  try {
+    const p = runView(["--live"], {
+      base: "http://stub", project: "prj_1", engine: "discover",
+      returnOnQuit: true,
+    }, hooks);
+    // Give the stream a tick to attach, then interrupt like Ctrl-C.
+    await new Promise((r) => setTimeout(r, 30));
+    process.emit("SIGINT");
+    await p; // must RESOLVE — the caller (onboarding) continues
+    assert.equal(exited, false, "returnOnQuit must never exit the process");
+  } finally {
+    process.exit = realExit;
+  }
+});

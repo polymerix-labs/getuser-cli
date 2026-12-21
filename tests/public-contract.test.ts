@@ -175,7 +175,7 @@ test("unlinked folder: the only setup suggestion is bare getuser --url, never in
   assert.doesNotMatch(r.stderr, /network|placements|portfolio/i);
 });
 
-test("onboarding edit never routes correction to the unavailable CLI command", async () => {
+test("onboarding edit routes correction to the console product page", async () => {
   await seen();
   setControl({
     flow: { step: "profile_ready", done: false,
@@ -185,8 +185,10 @@ test("onboarding edit never routes correction to the unavailable CLI command", a
   assert.equal(r.status, 0, r.stderr.slice(-500));
   assert.doesNotMatch(r.stderr, /Correct it with `getuser product`/,
     `the edit branch must not promise unavailable CLI correction — stderr: ${r.stderr.slice(-600)}`);
-  assert.match(r.stderr, /console/);
-  assert.match(r.stderr, /CLI correction is[\s\S]*temporarily unavailable|correction is[\s\S]*temporarily unavailable/i);
+  // SWE-94 — the correction surface is the console product page for THIS
+  // project; the flow resumes at the same question afterwards.
+  assert.match(r.stderr, /app\/projects\/prj_smoke\/product/);
+  assert.match(r.stderr, /resumes/i);
 });
 
 test("product never recommends the temporarily unavailable correction command", async () => {
