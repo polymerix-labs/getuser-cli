@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.18.0...getuser-cli-v0.19.0) (2026-12-21)
+
+
+### Features
+
+* **live:** v2 stream contract — opaque cursors, identity isolation, resync reload (SWE-101) ([#81](https://github.com/polymerix-labs/getuser-cli/issues/81)) ([378f083](https://github.com/polymerix-labs/getuser-cli/commit/378f0835942b45db3a66b21966d2fa35cdd2925e))
+
 ## [0.18.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.17.0...getuser-cli-v0.18.0) (2026-12-21)
 
 
