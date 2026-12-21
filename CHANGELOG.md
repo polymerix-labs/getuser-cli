@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.24.0...getuser-cli-v0.24.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **cli:** explain terminal consent and expired codes ([#93](https://github.com/polymerix-labs/getuser-cli/issues/93)) ([7d2e790](https://github.com/polymerix-labs/getuser-cli/commit/7d2e79029ddd2e16e002afc9f148f50c5204fb52))
+
 ## [0.24.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.23.0...getuser-cli-v0.24.0) (2026-12-21)
 
 
