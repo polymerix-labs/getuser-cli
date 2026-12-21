@@ -8,7 +8,7 @@ import {
 } from "../out.js";
 import { flag, host, openUrl, sleep } from "../types.js";
 import { ensureAuth } from "./session.js";
-import { detectProject, sanitizeUrl, syncConfig, reportSync, yamlFile } from "./project.js";
+import { detectProject, normalizeRepo, sanitizeUrl, syncConfig, reportSync, yamlFile } from "./project.js";
 import { discover } from "./discover.js";
 
 // SWE-53 — `getuser` is the single entrypoint. The flow itself lives
@@ -20,6 +20,7 @@ import { discover } from "./discover.js";
 export type Flow = {
   step: string; next: string | null; done: boolean;
   context: Record<string, unknown>; console_url: string;
+  org_id?: string | null;
 };
 
 type Channel = {
@@ -64,24 +65,43 @@ export async function getFlow(): Promise<Flow> {
   return await api("/v1/onboarding") as Flow;
 }
 
-async function repoStep(flow: Flow, argv: string[], ask: (q: string) => Promise<string>): Promise<Flow> {
-  const d = detectProject();
-  head("Let me look around", "this stays on your machine");
-  await speak(
-    `You're shipping ${bold(d.name)} — ${d.kind}${d.stack.length ? ` built on ${d.stack.join(" and ")}` : ""}.`
-    + (d.description ? `\n"${d.description}" — good, a pitch is half the battle.` : ""));
-  // Nothing leaves this machine without consent: a detected git remote is
-  // confirmed before it is transmitted — SWE-71.
+const orgOf = (flow: Flow): string | null =>
+  typeof flow.org_id === "string" ? flow.org_id
+    : (typeof flow.context.org_id === "string" ? flow.context.org_id : null);
+
+// Monorepo scope: this folder or the whole repo. Enter confirms on a
+// TTY; a pipeline needs an explicit scripted answer — never guessed.
+async function pickScope(d: ReturnType<typeof detectProject>,
+                         ask: (q: string) => Promise<string>): Promise<string | null> {
+  if (!d.subpath) return "";
+  const root = d.root ? ` (repo root ${d.root})` : "";
+  const a = (await ask(
+    `\n  This looks like a sub-project inside a bigger repo${root} — link ${hi(d.subpath)} only, or the whole repo? ${dim("[Enter/y] this folder · [r] whole repo · [s]top")} `,
+  )).trim().toLowerCase();
+  if (a === "r" || a === "root") return "";
+  if ((a === "" && process.stdin.isTTY) || ["y", "yes", "sub", "this"].includes(a)) return d.subpath;
+  note("Nothing sent — run `getuser` and I resume at this question.");
+  return null;
+}
+
+// Which repository does THIS folder point to — remote consent, pasted
+// URL or --url, then the monorepo scope. Shared by onboarding and the
+// done-flow relink: identity is always resolved for the folder under
+// our feet, never inherited from a stored flow (SWE-93).
+async function pickIdentity(
+  d: ReturnType<typeof detectProject>, argv: string[],
+  ask: (q: string) => Promise<string>, org: string | null,
+): Promise<{ url: string; subpath: string } | null> {
   let url = flag(argv, "--url");
   if (!url && d.repo) {
     const a = (await ask(
-      `\n  I'll link ${hi(host(d.repo))} to your account. ${dim("[Enter] confirm · paste another URL · [s]top")} `,
+      `\n  I'll link ${hi(host(d.repo))} to your account${org ? ` under ${dim(org)}` : ""}. ${dim("[Enter] confirm · paste another URL · [s]top")} `,
     )).trim();
     if (/^https?:\/\//i.test(a)) url = a;
     else if (!a && process.stdin.isTTY) url = d.repo;
     else {
       note("Nothing sent — run `getuser` and I resume at this question.");
-      return flow;
+      return null;
     }
   }
   if (!url) {
@@ -90,36 +110,39 @@ async function repoStep(flow: Flow, argv: string[], ask: (q: string) => Promise<
       .trim();
     if (!url) {
       note("Nothing to identify yet — run `getuser` inside your project (or with --url) and I resume from here.");
-      return flow;
-    }
-  }
-  // SWE-93 — inside a monorepo the folder's identity is ambiguous: show
-  // the repo root and this sub-project, and let the user choose which
-  // one this folder carries. Never inferred from the directory name.
-  let subpath = "";
-  if (d.subpath) {
-    const a = (await ask(
-      `\n  This looks like a sub-project inside a bigger repo — link ${hi(d.subpath)} only, or the whole repo? ${dim("[Enter/y] this folder · [r] whole repo · [s]top")} `,
-    )).trim().toLowerCase();
-    if (a === "r" || a === "root") subpath = "";
-    else if ((a === "" && process.stdin.isTTY) || ["y", "yes", "sub", "this"].includes(a)) subpath = d.subpath;
-    else {
-      note("Nothing sent — run `getuser` and I resume at this question.");
-      return flow;
+      return null;
     }
   }
   // Credentials never travel — the consented URL is sanitised before it
   // is displayed or posted, wherever it came from (SWE-93).
   const cleanUrl = sanitizeUrl(url);
   if (cleanUrl !== url) note("I stripped the credentials out of that URL — they never leave this machine.");
-  await speak(`${host(cleanUrl)}${d.readme ? ` and ${d.readme}` : ""} — that is all I need to work out who this is for.`, { delay: 8 });
-  return advance("repo_identified", { repo_url: cleanUrl, name: d.name, subpath });
+  // The monorepo scope only exists relative to THIS folder's git repo —
+  // a pasted URL pointing elsewhere carries no subpath.
+  const folderRepo = d.repo ? normalizeRepo(d.repo) : "";
+  const subpath = folderRepo && normalizeRepo(cleanUrl) === folderRepo
+    ? await pickScope(d, ask)
+    : "";
+  if (subpath === null) return null;
+  return { url: cleanUrl, subpath };
 }
 
-async function projectStep(flow: Flow): Promise<Flow> {
-  const url = String(flow.context.repo_url ?? "");
-  const name = String(flow.context.name ?? detectProject().name);
-  const subpath = String(flow.context.subpath ?? "");
+async function repoStep(flow: Flow, argv: string[], ask: (q: string) => Promise<string>): Promise<Flow> {
+  const d = detectProject();
+  head("Let me look around", "this stays on your machine");
+  await speak(
+    `You're shipping ${bold(d.name)} — ${d.kind}${d.stack.length ? ` built on ${d.stack.join(" and ")}` : ""}.`
+    + (d.description ? `\n"${d.description}" — good, a pitch is half the battle.` : ""));
+  const picked = await pickIdentity(d, argv, ask, orgOf(flow));
+  if (!picked) return flow;
+  await speak(`${host(picked.url)}${d.readme ? ` and ${d.readme}` : ""} — that is all I need to work out who this is for.`, { delay: 8 });
+  return advance("repo_identified", { repo_url: picked.url, name: d.name, subpath: picked.subpath });
+}
+
+type Ask = (q: string) => Promise<string>;
+
+async function projectStep(flow: Flow, ask: Ask): Promise<Flow> {
+  const d = detectProject();
 
   // SWE-93 — inspect the file BEFORE anything goes remote. An unreadable
   // or project-less getuser.yaml stops here with zero requests; a linked
@@ -135,6 +158,43 @@ async function projectStep(flow: Flow): Promise<Flow> {
     fail(4, `${FILE} already exists here without a project link — I left it untouched.`
       + ` Move it aside or add the project id yourself, then run getuser again.`);
   }
+
+  const ctxUrl = sanitizeUrl(String(flow.context.repo_url ?? ""));
+  const ctxSubpath = String(flow.context.subpath ?? "");
+  const folderUrl = d.repo ? sanitizeUrl(d.repo) : null;
+
+  // SWE-93 — this step can run in a DIFFERENT folder than the one that
+  // collected repo_url. When the folder's own repo disagrees with the
+  // flow, or the folder sits in a different sub-project of the same
+  // repo, the choice is asked — never inherited from the flow.
+  let url = ctxUrl;
+  let subpath = ctxSubpath;
+  if (folderUrl && normalizeRepo(folderUrl) !== normalizeRepo(ctxUrl)) {
+    const a = (await ask(
+      `\n  This folder's repo is ${hi(host(folderUrl))} but setup collected ${hi(host(ctxUrl))} — which should this folder link? ${dim("[Enter/y] setup repo · [f] this folder's repo · [s]top")} `,
+    )).trim().toLowerCase();
+    if (a === "f" || a === "folder" || a === "this") {
+      url = folderUrl;
+      const scope = await pickScope(d, ask);
+      if (scope === null) return flow;
+      subpath = scope;
+    } else if (!(a === "" && process.stdin.isTTY) && !["y", "yes", "setup"].includes(a)) {
+      note("Nothing sent — run `getuser` and I resume at this question.");
+      return flow;
+    }
+  } else if (ctxSubpath
+      && d.subpath !== ctxSubpath
+      && !d.subpath.startsWith(ctxSubpath + "/")) {
+    // Same repo but this folder is NOT inside the sub-project the flow
+    // linked (it moved, or sits at the repo root) — re-ask the scope
+    // instead of silently reusing a stale subpath. A whole-repo link
+    // (ctxSubpath "") matches every folder of the repo.
+    const scope = await pickScope(d, ask);
+    if (scope === null) return flow;
+    subpath = scope;
+  }
+
+  const name = d.name;
   let res: { project_id: string; name?: string; url?: string; resolved: boolean; sdk?: { token?: string } };
   try {
     res = await api("/v1/projects/resolve", {
@@ -173,7 +233,9 @@ async function projectStep(flow: Flow): Promise<Flow> {
       : "your distribution rules, in Git with your code");
   }
   if (!res.resolved) reportSync(await syncConfig(res.project_id, url || undefined));
-  return advance("project_resolved", { project_id: res.project_id });
+  // Keep the flow's identity in step with what was actually linked, so
+  // a later resume in THIS folder never re-derives a stale answer.
+  return advance("project_resolved", { project_id: res.project_id, repo_url: url, subpath });
 }
 
 async function profileStep(flow: Flow): Promise<Flow> {
@@ -296,25 +358,32 @@ async function watchFirstScan(flow: Flow, argv: string[]): Promise<Flow> {
   return flow.done ? flow : advance("done", {});
 }
 
-// A finished flow knows a project — but nothing proves THIS folder is that
-// project. Linking requires an explicit yes; automation must opt in with a
-// scripted answer, never silently inherit the previous project (SWE-92).
-export async function confirmRelink(pid: string): Promise<boolean> {
-  const q = `\n  A previous setup finished for ${hi(pid)} — link THIS folder to it? ${dim("[y]es · [Enter/n]o")} `;
-  if (!process.stdin.isTTY) {
-    const lines = (process.env.GETUSER_ANSWERS ?? "").split("\n");
-    const a = (lines.shift() ?? "").trim().toLowerCase();
-    process.stderr.write(q + "\n");
-    if (!["y", "yes"].includes(a)) {
-      note(`Nothing written — run getuser --url <repo-or-site> to link this folder explicitly, or run getuser interactively to confirm.`);
-      return false;
+// SWE-93 — a finished flow is NOT a link. A folder without getuser.yaml
+// resolves its OWN identity (remote consent, pasted URL or --url) before
+// anything is written; the project_id of a previous flow is never
+// copied — the server's resolve decides the real identity.
+export async function linkUnlinkedFolder(argv: string[], org: string | null): Promise<string | null> {
+  const ask = await makeAsk();
+  try {
+    const d = detectProject();
+    const picked = await pickIdentity(d, argv, ask, org);
+    if (!picked) return null;
+    const res = await api("/v1/projects/resolve", {
+      method: "POST",
+      body: { name: d.name, url: picked.url, subpath: picked.subpath },
+    }) as { project_id: string; resolved: boolean; sdk?: { token?: string } };
+    try {
+      writeExclusive(yamlFile(res.project_id, res.sdk?.token ?? ""));
+    } catch {
+      fail(4, `${FILE} appeared while I was resolving — I left it untouched.`
+        + ` Check the file, then run getuser again.`);
     }
-    return true;
+    if (!res.resolved) reportSync(await syncConfig(res.project_id, picked.url));
+    info(`  ${dim(`linked ${FILE} to ${res.project_id}`)}\n`);
+    return res.project_id;
+  } finally {
+    (ask as { close?: () => void }).close?.();
   }
-  const rl = createInterface({ input: process.stdin, output: process.stderr });
-  const a = (await rl.question(q)).trim().toLowerCase();
-  rl.close();
-  return ["y", "yes"].includes(a);
 }
 
 // Drive the flow from wherever the server left off. Each case handles
@@ -328,7 +397,7 @@ export async function runFlow(flow: Flow, argv: string[]): Promise<void> {
       const before = current.step;
       switch (current.step) {
         case "signed_in": current = await repoStep(current, argv, ask); break;
-        case "repo_identified": current = await projectStep(current); break;
+        case "repo_identified": current = await projectStep(current, ask); break;
         case "project_resolved": current = await profileStep(current); break;
         case "profile_ready": current = await verifyStep(current, ask); break;
         case "profile_verified": current = await explainStep(current); break;
