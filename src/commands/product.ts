@@ -1,6 +1,6 @@
-import { api, BASE } from "../api.js";
-import { isJson, printJson, info, head, say, speak, note, banner, bold, dim, hi, ok, warn, accent } from "../out.js";
-import { plural } from "../types.js";
+import { api, ApiError, BASE } from "../api.js";
+import { isJson, printJson, info, head, say, speak, note, banner, bold, dim, hi, ok, warn, accent, fail } from "../out.js";
+import { flag, plural, pos } from "../types.js";
 import { needProject } from "./project.js";
 import { runView, type StreamStatus } from "../live/view.js";
 import { stripCtl } from "../live/cells.js";
@@ -19,7 +19,8 @@ import { homedir } from "node:os";
 
 type Capability = {
   claim: string; status: string; source?: string; source_kind?: string;
-  corrected?: boolean; hypothesis?: boolean;
+  corrected?: boolean; hypothesis?: boolean; key?: string;
+  revision?: string; corrected_by?: string;
 };
 type Profile = {
   status: string; tagline?: string; product_type?: string;
@@ -277,7 +278,7 @@ async function renderBody(state: State): Promise<void> {
   if (p.needs_review.length) bits.push(`${p.needs_review.length} correction${p.needs_review.length > 1 ? "s" : ""} need review`);
   if (state.deliveriesMore) bits.push("deliveries continue beyond this page");
   if (state.errors.deliveries) bits.push(`deliveries unavailable — ${state.errors.deliveries}`);
-  note(`${bits.join(" · ")}. Manual correction is temporarily unavailable in this version; use --changes for full history.`);
+  note(`${bits.join(" · ")}. Correct a claim: getuser product correct <capability> --status <s> --reason <why> · --changes for full history.`);
   info("");
 }
 
@@ -319,6 +320,7 @@ async function mergeProfile(state: State, pid: string): Promise<void> {
 export async function product(argv: string[]): Promise<void> {
   const pid = needProject();
 
+  if (pos("product", argv)[0] === "correct") return correct(pid, argv);
   if (argv.includes("--changes")) return showChanges(pid, argv);
 
   await runView<State>(argv, {
@@ -434,4 +436,151 @@ async function showChanges(pid: string, argv: string[]): Promise<void> {
     note(`history continues — getuser product --changes --cursor ${data.next_cursor}`, 4);
   }
   info("");
+}
+
+// ── SWE-106 — correction: select unambiguously, preview, consent on the
+// shown revision, 409 → re-read (never an automatic overwrite) ────────
+
+const CORRECTABLE_STATUSES = ["available", "partial", "experimental",
+  "planned", "unsupported", "unknown"];
+
+async function correct(pid: string, argv: string[]): Promise<void> {
+  const query = pos("product", argv)[1];
+  const status = flag(argv, "--status");
+  const reason = flag(argv, "--reason");
+  const yes = argv.includes("--yes");
+  if (!query || !status || !reason) {
+    fail(2, "usage: getuser product correct <capability> --status <s> --reason <why> — a correction without a motif is not auditable");
+  }
+  if (!CORRECTABLE_STATUSES.includes(status!)) {
+    fail(2, `usage: --status must be one of: ${CORRECTABLE_STATUSES.join(", ")}`);
+  }
+  const profile = await api(`/v1/projects/${pid}/product`) as
+    { capabilities: Capability[]; limitations: Capability[] };
+  const caps = [...(profile.capabilities ?? []),
+                ...(profile.limitations ?? [])];
+
+  // Resolution: exact key wins; a unique prefix resolves; several
+  // matches need an explicit human pick — refusal writes nothing.
+  let matches = caps.filter((c) => c.key === query || c.claim === query);
+  if (!matches.length) {
+    matches = caps.filter((c) =>
+      (c.key ?? "").startsWith(query!) || c.claim.startsWith(query!));
+  }
+  if (!matches.length) {
+    fail(2, `unknown capability "${query}" — candidates: ${
+      caps.map((c) => c.key ?? c.claim).join(", ") || "none"}`);
+  }
+  let cap: Capability;
+  if (matches.length === 1) {
+    cap = matches[0];
+  } else if (!process.stdin.isTTY) {
+    fail(2, `"${query}" matches ${matches.map((m) => m.key ?? m.claim).join(", ")} — repeat with the full key; nothing was written`);
+  } else {
+    const picked = await pickClaim(matches);
+    if (!picked) fail(2, "selection cancelled — nothing was written");
+    cap = picked;
+  }
+  const key = cap.key ?? cap.claim;
+
+  // Preview before/after + the exact scope and revision being consented.
+  say(`  ${bold("Correction preview")}`);
+  say(`  claim:    ${cap.claim}`);
+  say(`  before:   ${cap.status}${cap.corrected ? ` ${dim("(already corrected)")}` : ""}`);
+  say(`  after:    ${status}`);
+  say(`  scope:    key ${key} · revision ${cap.revision ?? "unversioned"}`);
+  say(`  reason:   ${reason}`);
+  if (!yes) {
+    if (!process.stdin.isTTY) {
+      fail(2, "preview only — re-run with --yes to apply; corrections always show their diff first");
+    }
+    const answer = await promptLine("type yes to apply the correction: ");
+    if (answer.trim() !== "yes") {
+      fail(2, "correction refused — nothing was written");
+    }
+  }
+
+  try {
+    const res = await api(
+      `/v1/projects/${pid}/product/capabilities/${encodeURIComponent(key)}`,
+      { method: "PATCH",
+        body: { patch: { status }, reason,
+                expected_revision: cap.revision } }) as
+      { state: string; revision?: string };
+    say(`  ${ok("✓")} correction applied — it survives the next snapshot or comes back explained. revision ${res.revision ?? "?"}`);
+    info("");
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 409) {
+      // 409 → re-read, show the current truth, stop. No auto-reapply.
+      const fresh = await api(`/v1/projects/${pid}/product`) as
+        { capabilities: Capability[]; limitations: Capability[] };
+      const cur = [...(fresh.capabilities ?? []),
+                   ...(fresh.limitations ?? [])]
+        .find((c) => (c.key ?? c.claim) === key);
+      say(`  ${warn("the version you previewed changed")} — now ${cur?.status ?? "?"} (revision ${cur?.revision ?? "?"})`);
+      fail(4, "re-read done — confirm on the shown version and re-run; nothing was overwritten");
+    }
+    throw e;
+  }
+}
+
+function pickClaim(matches: Capability[]): Promise<Capability | null> {
+  const stdin = process.stdin;
+  const out = process.stderr;
+  stdin.setRawMode(true);
+  stdin.resume();
+  stdin.setEncoding("utf8");
+  let sel = 0;
+  const draw = () => {
+    out.write("\x1b[2J\x1b[H");
+    say(`  ${bold("Ambiguous — pick the claim to correct:")}`);
+    matches.forEach((m, i) => {
+      say(`  ${i === sel ? hi("▸") : " "} ${m.key ?? m.claim} ${dim(`— ${m.claim} (${m.status})`)}`);
+    });
+    say(dim("  [↑/k ↓/j] move · [enter] select · [q/esc] cancel"));
+  };
+  draw();
+  return new Promise((resolve) => {
+    const done = (v: Capability | null) => {
+      stdin.setRawMode(false);
+      stdin.pause();
+      stdin.removeAllListeners("data");
+      out.write("\x1b[2J\x1b[H");
+      resolve(v);
+    };
+    stdin.on("data", (k: string) => {
+      if (k === "" || k === "q" || k === "\x1b") return done(null);
+      if (k === "\x1b[A" || k === "k") sel = Math.max(0, sel - 1);
+      else if (k === "\x1b[B" || k === "j") sel = Math.min(matches.length - 1, sel + 1);
+      else if (k === "\r") return done(matches[sel]);
+      draw();
+    });
+  });
+}
+
+function promptLine(label: string): Promise<string> {
+  return new Promise((res) => {
+    const stdin = process.stdin;
+    process.stderr.write(`  ${label}`);
+    stdin.resume();
+    stdin.setEncoding("utf8");
+    let buf = "";
+    const onData = (chunk: string) => {
+      // Canonical mode delivers the whole line as one chunk — iterate.
+      for (const k of chunk) {
+        if (k === "\u0003") {
+          fail(2, "correction refused — nothing was written");
+        }
+        if (k === "\r" || k === "\n") {
+          stdin.removeListener("data", onData);
+          stdin.pause();
+          process.stderr.write("\n");
+          res(buf);
+          return;
+        } else if (k === "\u007f") buf = buf.slice(0, -1);
+        else buf += k;
+      }
+    };
+    stdin.on("data", onData);
+  });
 }

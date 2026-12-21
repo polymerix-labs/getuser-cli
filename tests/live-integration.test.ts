@@ -288,15 +288,89 @@ test("opening product never triggers a snapshot POST", async () => {
     "the view must never trigger computation");
 });
 
-test("product correction is unavailable — rejected before any request", async () => {
+test("product correct applies on the previewed revision — real PATCH, decodable body", async () => {
   const { cwd } = projectDir();
   await seenRequests(); // drain
-  const r = run(["product", "correct", "gitlab-support", "--status", "experimental",
-    "--reason", "only beta quality", "--yes"], cwd);
-  assert.equal(r.status, 2);
-  assert.match(r.stderr, /unknown option|unexpected argument|usage/);
+  const r = run(["product", "correct", "exports-parquet", "--status", "planned",
+    "--reason", "roadmap says Q3", "--yes"], cwd);
+  assert.equal(r.status, 0, r.stderr.slice(-500));
   const seen = await seenRequests();
-  assert.deepEqual(seen, [], "a rejected command must never reach the API");
+  assert.equal(seen[0].method, "GET");
+  assert.match(seen[0].url, /\/product$/);
+  const patch = seen.find((s) => s.method === "PATCH")!;
+  assert.ok(patch, "a confirmed preview must issue exactly one PATCH");
+  assert.match(patch.url, /capabilities\/exports-parquet$/);
+  const body = patch.body as Record<string, unknown>;
+  assert.deepEqual(body.patch, { status: "planned" });
+  assert.equal(body.reason, "roadmap says Q3");
+  // The PATCH consents to the revision served at preview (snap_1.0).
+  assert.equal(body.expected_revision, "snap_1.0");
+});
+
+test("product correct without --yes in a pipe previews and writes nothing", async () => {
+  const { cwd } = projectDir();
+  await seenRequests();
+  const r = run(["product", "correct", "exports-csv", "--status", "partial",
+    "--reason", "still stabilizing"], cwd);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /preview only|re-run with --yes/);
+  const seen = await seenRequests();
+  assert.ok(!seen.some((s) => s.method === "PATCH"),
+    "an unconfirmed preview must never write");
+});
+
+test("product correct: ambiguous prefix in a pipe refuses — zero PATCH", async () => {
+  const { cwd } = projectDir();
+  await seenRequests();
+  const r = run(["product", "correct", "exports", "--status", "partial",
+    "--reason", "why", "--yes"], cwd);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /exports-csv[\s\S]*exports-parquet|matches/);
+  const seen = await seenRequests();
+  assert.ok(!seen.some((s) => s.method === "PATCH"),
+    "an ambiguous pick must never write");
+});
+
+test("product correct: unknown claim and invalid status fail before writing", async () => {
+  const { cwd } = projectDir();
+  await seenRequests();
+  const bad = run(["product", "correct", "gitlab-support", "--status", "magical",
+    "--reason", "x", "--yes"], cwd);
+  assert.equal(bad.status, 2);
+  assert.deepEqual(await seenRequests(), [], "argv-invalid: zero HTTP");
+  const r = run(["product", "correct", "nonexistent-claim", "--status", "planned",
+    "--reason", "why", "--yes"], cwd);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /unknown capability/);
+  const seen = await seenRequests();
+  assert.ok(!seen.some((s) => s.method === "PATCH"));
+});
+
+test("product correct: 409 → re-read the current version, exit 4, no auto-reapply", async () => {
+  const { cwd } = projectDir();
+  await seenRequests();
+  // Another workstation lands a write between preview and PATCH:
+  // the stub makes the revision diverge at PATCH time only.
+  setControl({ cap_revision_at_patch: {
+    "exports-csv": { revision: "snap_2.0", status: "partial" } } });
+  const r = run(["product", "correct", "exports-csv", "--status", "planned",
+    "--reason", "roadmap", "--yes"], cwd);
+  assert.equal(r.status, 4, `conflict must exit 4 — stderr: ${r.stderr.slice(-400)}`);
+  assert.match(r.stderr, /snap_2\.0/);
+  const seen = await seenRequests();
+  const order = seen.map((s) => `${s.method} ${s.url.replace(/.*\/v1\/projects\/[^/]+/, "")}`);
+  assert.deepEqual(order, ["GET /product",
+                           "PATCH /product/capabilities/exports-csv",
+                           "GET /product"],
+    "409 must trigger exactly one re-read, never a retried write");
+  // Voluntary re-apply on the re-read version now succeeds.
+  setControl({});
+  const retry = run(["product", "correct", "exports-csv", "--status", "planned",
+    "--reason", "roadmap", "--yes"], cwd);
+  assert.equal(retry.status, 0, retry.stderr.slice(-400));
+  const seen2 = await seenRequests();
+  const patch = seen2.find((s) => s.method === "PATCH")!;
+  assert.equal((patch.body as Record<string, unknown>).expected_revision, "snap_2.0");
 });
 
 test("product --json carries profile, changes, impact, deliveries", async () => {

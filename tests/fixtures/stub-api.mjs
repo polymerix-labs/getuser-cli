@@ -76,17 +76,31 @@ const onboarding = [
       first_brief: false, window_since: null, snapshot_at: new Date().toISOString(),
       budget_minutes: 30, total_minutes: 0, window: [], tasks: [], empty_day: true };
   }],
-  [/^GET \/v1\/projects\/[^/]+\/product$/, () => control().product
-    ?? { status: "ready", tagline: "Import merge requests from anywhere",
-         product_type: "devtool",
-         capabilities: [
-           { claim: "gitlab-support", status: "available", source: "src/gitlab.ts" },
-           { claim: "indexing-speed", status: "partial", source: "bench/index.md" },
-         ],
-         limitations: [{ claim: "local-only", status: "unsupported" }],
-         audiences: ["platform teams"], hypotheses: [], unknowns: ["bitbucket interest"],
-         sources: ["README.md"], corrected: 1, needs_review: [],
-         last_synced_at: new Date(Date.now() - 3600e3).toISOString() }],
+  [/^GET \/v1\/projects\/[^/]+\/product$/, () => {
+    const p = control().product
+      ?? { status: "ready", tagline: "Import merge requests from anywhere",
+           product_type: "devtool",
+           capabilities: [
+             { claim: "gitlab-support", status: "available", source: "src/gitlab.ts" },
+             { claim: "indexing-speed", status: "partial", source: "bench/index.md" },
+             { claim: "exports-csv", status: "available", source: "src/csv.ts" },
+             { claim: "exports-parquet", status: "unknown" },
+           ],
+           limitations: [{ claim: "local-only", status: "unsupported" }],
+           audiences: ["platform teams"], hypotheses: [], unknowns: ["bitbucket interest"],
+           sources: ["README.md"], corrected: 1, needs_review: [],
+           last_synced_at: new Date(Date.now() - 3600e3).toISOString() };
+    mergeControlCaps();
+    return { ...p, capabilities: withRevisions(p.capabilities),
+             limitations: withRevisions(p.limitations),
+             corrected: capHistory.length || p.corrected || 0,
+             corrections: capHistory.map((h) => ({
+               capability_key: h.capability_key, patch: h.patch,
+               reason: h.reason, corrected_by: "usr_test",
+               state: "applied",
+               revision: Number((h.applied_revision ?? "x.0").split(".")[1]),
+               updated_at: h.at })) };
+  }],
   [/^GET \/v1\/projects\/[^/]+\/inbox/, () => control().inbox ?? { items: [], count: 0, empty: true }],
   [/^GET \/v1\/projects\/[^/]+\/actions/, () => control().actions ?? { actions: [] }],
   [/^GET \/v1\/projects\/[^/]+\/runs$/, () => ({ runs: [] })],
@@ -147,7 +161,60 @@ const discoverV2 = [
   })],
 ];
 
+// SWE-106 — per-capability optimistic-lock revisions: every served claim
+// carries `revision`; a PATCH must repeat the revision it previewed.
+// capState is mutable: control().cap_state seeds another workstation's
+// write (revision bump + status), and a successful PATCH bumps it too —
+// a retry of the same expected_revision is a 409, never a second write.
+const capState = new Map();
+const capHistory = [];
+const mergeControlCaps = () => {
+  for (const [k, v] of Object.entries(control().cap_state ?? {})) {
+    capState.set(k, v);
+  }
+};
+const revOf = (key) => capState.get(key)?.revision ?? "snap_1.0";
+const withRevisions = (caps) => (caps ?? []).map((c) => {
+  const key = c.key ?? c.claim;
+  const st = capState.get(key) ?? {};
+  return { ...c, key, revision: st.revision ?? "snap_1.0",
+           ...(st.status ? { status: st.status } : {}) };
+});
+
 const productV2 = [
+  [/^GET \/v1\/projects\/[^/]+\/product\/capabilities\/[^/]+\/corrections/, (req) => {
+    const key = decodeURIComponent(req.url.match(/capabilities\/([^/]+)\/corrections/)[1]);
+    return { project_id: "prj_smoke", capability_key: key,
+             corrections: capHistory.filter((h) => h.capability_key === key) };
+  }],
+  [/^PATCH \/v1\/projects\/[^/]+\/product\/capabilities\/[^/]+/, (req) => {
+    if (control().patch_status) {
+      return { __status: control().patch_status, code: "patch_unavailable" };
+    }
+    const key = decodeURIComponent(req.url.match(/capabilities\/([^/?]+)/)[1]);
+    mergeControlCaps();
+    // cap_revision_at_patch: another workstation's write landing between
+    // the client's preview GET and this PATCH — the revision moved.
+    for (const [k, v] of Object.entries(control().cap_revision_at_patch ?? {})) {
+      capState.set(k, v);
+    }
+    const expected = req.parsed?.expected_revision;
+    if (expected === undefined) {
+      return { __status: 422, code: "invalid_expected_revision" };
+    }
+    const current = revOf(key);
+    if (expected !== current) {
+      return { __status: 409, code: "revision_conflict",
+               detail: { current_revision: current } };
+    }
+    const [snap, n] = current.split(".");
+    const next = `${snap}.${Number(n) + 1}`;
+    capState.set(key, { revision: next, status: req.parsed?.patch?.status });
+    capHistory.unshift({ capability_key: key, patch: req.parsed?.patch,
+      reason: req.parsed?.reason, expected_revision: expected,
+      applied_revision: next, at: new Date().toISOString() });
+    return { capability_key: key, state: "applied", revision: next };
+  }],
   [/^GET \/v1\/projects\/[^/]+\/product\/changes/, (req) => {
     // the bound is real: page 1 carries next_cursor, page 2 ends it
     const older = req.url.includes("cursor=");
@@ -206,6 +273,9 @@ const productV2 = [
 const canned = [
   [/^GET \/v1\/me$/, { user_id: "usr_1",
     orgs: [{ org_id: "org_1", role: "owner" }] }],
+  [/^GET \/v1\/projects$/, {
+    projects: [{ id: "prj_smoke", name: "smoke", url: null,
+      created_at: "2026-01-01T00:00:00Z" }] }],
   [/^GET \/v1\/projects\/[^/]+$/, () => ({
     id: "prj_smoke", name: "smoke", url: null, paused: false,
     continuous_mode: false, onboarding: { state: "done" },
@@ -228,7 +298,11 @@ const canned = [
   [/^PUT \/v1\/projects\/[^/]+\/public-space\/progress$/, {
     progress_visibility: { calendar: true, score: true, outcomes: false },
   }],
-  [/^GET \/v1\/projects\/[^/]+\/public-space$/, { slug: "demo", enabled: true }],
+  [/^GET \/v1\/projects\/[^/]+\/public-space$/, {
+    space: { slug: "demo", enabled: true },
+    available_fields: [] }],
+  [/^GET \/v1\/projects\/[^/]+\/public-updates$/, { updates: [] }],
+  [/^GET \/v1\/projects\/[^/]+\/evidence$/, { evidence: [] }],
 ];
 
 // SWE-72 — revisioned config semantics mirroring the backend domain:
@@ -392,6 +466,7 @@ createServer((req, res) => {
       return res.end(JSON.stringify(val));
     }
     const parsed = raw ? JSON.parse(raw) : {};
+    req.parsed = parsed;
     const cfgMatch = /^\/v1\/projects\/([^/]+)\/config$/.exec(req.url);
     if (cfgMatch) {
       const val = req.method === "GET" ? configGet(cfgMatch[1])
@@ -405,7 +480,7 @@ createServer((req, res) => {
       : pHit ? pHit[1](req)
       : d2Hit ? d2Hit[1]()
       : dHit ? dHit[1]()
-      : hit ? hit[1] : {};
+      : hit ? (typeof hit[1] === "function" ? hit[1](req) : hit[1]) : {};
     const status = val?.__status ?? 200;
     if (val && typeof val === "object") delete val.__status;
     res.statusCode = status;
