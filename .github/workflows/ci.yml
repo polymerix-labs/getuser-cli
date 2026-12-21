@@ -62,3 +62,16 @@ jobs:
           cache: npm
       - run: npm ci && npm run build
       - run: npm run smoke:pack
+
+  # SWE-129 — the recette harness proves its negative witnesses on every
+  # PR: six sabotaged artifacts must fail, the intact one must pass.
+  recette-selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node scripts/recette.mjs
+        env:
+          RECETTE_SELFTEST: "1"
