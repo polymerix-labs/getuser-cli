@@ -306,7 +306,8 @@ test("product --json carries profile, changes, impact, deliveries", async () => 
   const doc = JSON.parse(r.stdout);
   assert.equal(doc.profile.status, "ready");
   assert.equal(doc.impact[1].conversations, 2);
-  assert.equal(doc.deliveries[0].state, "verified");
+  assert.equal(doc.deliveries[0].delivery_stage, "verified");
+  assert.equal(doc.deliveries[0].proof.ref, "v1.4.0");
   assert.ok(Array.isArray(doc.changes));
 });
 

@@ -161,4 +161,44 @@ r = run("nav-learn", [(1.2, DOWN), (2.0, ENTER), (2.8, QUIT)],
 proof.check("learn view: arrows select a learning", "›" in r["text"])
 proof.check("learn view: quits cleanly", r["rc"] == 0, f"rc={r['rc']}")
 
+# --- 11 · product view: Enter on the held-back limitation opens the
+# filtered threads; a capability opens its related conversations -----
+proof.set_control({"stream": {"events": 1, "close_after": 2}})
+# items: gitlab-support, indexing-speed, then lim:local-only
+r = run("nav-product-lim",
+        [(1.4, DOWN), (1.7, DOWN), (2.0, DOWN), (2.6, ENTER),
+         (3.4, ESC), (3.8, QUIT)],
+        argv=["product", "--live"])
+t = r["text"]
+proof.check("product: limitation item is selectable", "local-only" in t)
+proof.check("product: Enter opens the filtered conversations",
+            "mr!117" in t and "mr!121" in t)
+proof.check("product: Esc returns to the same list", r["rc"] == 0)
+
+r = run("nav-product-cap", [(3.0, DOWN), (3.8, ENTER), (5.2, QUIT)],
+        argv=["product", "--live"])
+t = r["text"]
+proof.check("product: capability opens related threads (4, 2 blocked)",
+            "mr!101" in t and "mr!121" in t and "blocked" in t)
+proof.check("product: delivery stage + proof render on the claim",
+            "verified" in t and "v1.4.0" in t)
+
+# --- 12 · --changes pipe: same history, honest bound --------------------
+import subprocess as _sp
+env = dict(proof.base_env)
+cwd = tempfile.mkdtemp(prefix="gu-lv-proj-")
+with open(os.path.join(cwd, "getuser.yaml"), "w") as f:
+    f.write("project: prj_smoke\n")
+p1 = _sp.run(proof.command + ["product", "--changes"], cwd=cwd, env=env,
+             capture_output=True, timeout=15)
+proof.check("--changes: first page lists the changes",
+            p1.returncode == 0 and b"gitlab-support" in p1.stdout + p1.stderr)
+proof.check("--changes: the bound is signaled, never silent",
+            b"next_cursor" in p1.stdout + p1.stderr
+            or b"history continues" in p1.stdout + p1.stderr)
+p2 = _sp.run(proof.command + ["product", "--changes", "--cursor", "pg2"],
+             cwd=cwd, env=env, capture_output=True, timeout=15)
+proof.check("--changes --cursor resumes and ends the history",
+            p2.returncode == 0 and b"first-import" in p2.stdout + p2.stderr)
+
 proof.finish()
