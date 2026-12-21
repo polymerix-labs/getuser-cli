@@ -17,9 +17,14 @@ let base: string;
 let home: string;
 let workdir: string;
 let prevCwd: string;
+let controlFile: string;
 
 before(async () => {
-  stub = spawn(process.execPath, [stubFile], { stdio: ["ignore", "pipe", "inherit"] });
+  controlFile = join(mkdtempSync(join(tmpdir(), "gu-ctl-")), "control.json");
+  stub = spawn(process.execPath, [stubFile], {
+    stdio: ["ignore", "pipe", "inherit"],
+    env: { ...process.env, STUB_CONTROL: controlFile },
+  });
   base = await new Promise<string>((resolve, reject) => {
     stub.stdout!.on("data", (d: Buffer) => {
       const m = /ready (\d+)/.exec(d.toString());
@@ -91,10 +96,14 @@ test("two workstations: the second sees the conflict, nothing overwritten", asyn
       JSON.stringify({ access_token: "test" }));
   }
 
-  // Both workstations start reconciled on the same remote state.
+  // Both workstations start reconciled on the same remote state. A has
+  // no accepted base yet and the remote is non-empty — it sees the
+  // divergence, reviews the diff, and reconciles with consent.
   writeConfig(`project: ${PID}\nscan_budget: 10\nrequires_approval: true\n`);
   process.env.HOME = homeA;
-  assert.equal(await syncConfig(PID), "pushed"); // first push of this ruleset
+  process.env.GETUSER_ANSWERS = "r";
+  assert.equal(await syncConfig(PID), "reconciled"); // first push of this ruleset
+  delete process.env.GETUSER_ANSWERS;
   process.env.HOME = homeB;
   assert.equal(await syncConfig(PID), "synced"); // B adopts, base reconciled
 
@@ -115,6 +124,21 @@ test("two workstations: the second sees the conflict, nothing overwritten", asyn
   const cfg = (remote as { config: Record<string, unknown> }).config;
   assert.equal(cfg.scan_budget, 30, "no silent budget rollback");
   assert.equal(cfg.requires_approval, true, "no implicit approval change");
+
+  // A third virgin HOME never replaces the accepted revision — with no
+  // reconciled base and a non-empty remote it sees the conflict too.
+  const homeE = mkdtempSync(join(tmpdir(), "gu-wsE-"));
+  mkdirSync(join(homeE, ".config", "getuser"), { recursive: true });
+  writeFileSync(join(homeE, ".config", "getuser", "credentials.json"),
+    JSON.stringify({ access_token: "test" }));
+  process.env.HOME = homeE;
+  process.env.GETUSER_ANSWERS = ""; // decline to resolve — cancel
+  writeConfig(`project: ${PID}\nscan_budget: 55\n`);
+  assert.equal(await syncConfig(PID), "conflict");
+  delete process.env.GETUSER_ANSWERS;
+  const remote2 = await fetch(`${base}/v1/projects/${PID}/config`).then((r) => r.json());
+  assert.equal((remote2 as { config: { scan_budget: number } }).config.scan_budget, 30,
+    "a fresh HOME never implicitly overwrites the accepted config");
   process.env.HOME = homeA;
 });
 
@@ -142,7 +166,9 @@ test("pure remote divergence with no local edits is a conflict, never an overwri
     JSON.stringify({ access_token: "test" }));
   process.env.HOME = homeD;
   writeConfig(`project: ${PID}\nscan_budget: 99\nrequires_approval: true\n`);
-  await syncConfig(PID); // D pushes (fresh base — legitimate fast-forward)
+  process.env.GETUSER_ANSWERS = "r"; // D consents on the shown diff
+  assert.equal(await syncConfig(PID), "reconciled");
+  delete process.env.GETUSER_ANSWERS;
 
   // C syncs again without having touched a single rule.
   process.env.HOME = homeC;
@@ -164,4 +190,85 @@ test("invalid rules are rejected — last safe config stays", async () => {
   const after = await fetch(`${base}/v1/projects/${PID}/config`).then((r) => r.json());
   assert.deepEqual((after as { config: Record<string, unknown> }).config, safe,
     "the invalid push never replaced the safe config");
+});
+
+test("keep-remote resolution rewrites the file, sdk token preserved", async () => {
+  const { syncConfig } = await import("../src/commands/project.js");
+  const homeF = mkdtempSync(join(tmpdir(), "gu-wsF-"));
+  mkdirSync(join(homeF, ".config", "getuser"), { recursive: true });
+  writeFileSync(join(homeF, ".config", "getuser", "credentials.json"),
+    JSON.stringify({ access_token: "test" }));
+  process.env.HOME = homeF;
+
+  // F carries a divergent ruleset plus its sdk token — the token must
+  // survive adoption; it never travels and is never lost.
+  writeConfig(`project: ${PID}\nsdk:\n  token: f_token_123\nscan_budget: 1\n`);
+  process.env.GETUSER_ANSWERS = "k";
+  const state = await syncConfig(PID);
+  delete process.env.GETUSER_ANSWERS;
+  assert.equal(state, "adopted");
+
+  const remote = await fetch(`${base}/v1/projects/${PID}/config`).then((r) => r.json());
+  const remoteCfg = (remote as { config: Record<string, unknown> }).config;
+  const { readConfig } = await import("../src/yaml.js");
+  const local = readConfig() as Record<string, unknown>;
+  assert.equal((local.sdk as { token: string }).token, "f_token_123",
+    "the local sdk token survives adoption");
+  const { sdk: _s, ...rules } = local;
+  assert.deepEqual(rules,
+    Object.fromEntries(Object.entries(remoteCfg).filter(([k]) => k !== "repository")),
+    "local rules now equal the remote rules");
+
+  // Reconciled — a follow-up sync is a clean no-op.
+  assert.equal(await syncConfig(PID), "synced");
+});
+
+test("denied read surfaces denied — a refusal is not a push", async () => {
+  const { syncConfig } = await import("../src/commands/project.js");
+  writeFileSync(controlFile, JSON.stringify({ forced_status: 403 }));
+  writeConfig(`project: ${PID}\nscan_budget: 77\n`);
+  try {
+    assert.equal(await syncConfig(PID), "denied");
+  } finally {
+    writeFileSync(controlFile, "{}");
+  }
+  // Refusal replayed away — the same push then lands normally.
+  process.env.GETUSER_ANSWERS = "r"; // remote diverged while we were locked out
+  const s = await syncConfig(PID);
+  delete process.env.GETUSER_ANSWERS;
+  assert.ok(["reconciled", "pushed"].includes(s), s);
+});
+
+test("malformed yaml is invalid — the safe remote config stays", async () => {
+  writeConfig("project: [unclosed\n");
+  const { syncConfig } = await import("../src/commands/project.js");
+  const state = await syncConfig(PID);
+  assert.equal(state, "invalid");
+  const remote = await fetch(`${base}/v1/projects/${PID}/config`).then((r) => r.json());
+  assert.ok((remote as { config: Record<string, unknown> }).config, "remote untouched");
+});
+
+test("crash after write: no local base yet, but local equals remote — synced, no second POST", async () => {
+  const { syncConfig } = await import("../src/commands/project.js");
+  const homeG = mkdtempSync(join(tmpdir(), "gu-wsG-"));
+  mkdirSync(join(homeG, ".config", "getuser"), { recursive: true });
+  writeFileSync(join(homeG, ".config", "getuser", "credentials.json"),
+    JSON.stringify({ access_token: "test" }));
+  process.env.HOME = homeG;
+
+  // G reconciles its rules, then "crashes" before the sync-state lands
+  // — the remote already has them, the local base file was never written.
+  const remote = await fetch(`${base}/v1/projects/${PID}/config`).then((r) => r.json());
+  const rules = Object.entries((remote as { config: Record<string, unknown> }).config)
+    .filter(([k]) => k !== "repository" && k !== "project")
+    .map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join("\n");
+  writeConfig(`project: ${PID}\n${rules}\n`);
+
+  await seen(); // drain
+  const state = await syncConfig(PID);
+  assert.equal(state, "synced",
+    "local == remote after a post-write crash resumes as synced, never a conflict");
+  const s = await seen();
+  assert.ok(!s.some((r) => r.method === "POST" && r.url.endsWith("/config")),
+    "no blind repush after a crash mid-write");
 });

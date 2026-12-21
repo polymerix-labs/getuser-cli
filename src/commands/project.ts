@@ -3,8 +3,9 @@ import { execSync } from "node:child_process";
 import { relative } from "node:path";
 import { api, ApiError } from "../api.js";
 import { hashConfig, readSyncState, writeSyncState } from "../syncstate.js";
-import { readConfig, projectId, FILE } from "../yaml.js";
-import { fail, warn, info } from "../out.js";
+import { stringify } from "yaml";
+import { readConfig, projectId, writeRaw, FILE } from "../yaml.js";
+import { fail, warn, info, dim } from "../out.js";
 
 // Reading the project on disk: repository, stack, and the local config file.
 
@@ -102,6 +103,8 @@ export type ConfigSync =
   | "synced"     // local file and accepted remote revision are identical
   | "pushed"     // local changes accepted as a new revision
   | "conflict"   // remote moved under us — surfaced, nothing overwritten
+  | "adopted"    // user chose to keep the remote — local file rewritten
+  | "reconciled" // user saw the diff and pushed local over it, consented
   | "invalid"    // local rules rejected — last safe config kept remotely
   | "denied"     // read access refused
   | "absent";    // no local file — nothing to sync
@@ -110,9 +113,101 @@ const SENSITIVE = /^(sdk|sdk_key|api_key|token|secret|password)$/i;
 const clean = (cfg: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(cfg).filter(([k]) => !SENSITIVE.test(k)));
 
-export async function syncConfig(pid: string, repository?: string): Promise<ConfigSync> {
-  const { sdk: _sdk, ...config } = readConfig() ?? {};
+// Per-key diff for conflict resolution — values are rule values only:
+// sensitive keys were already stripped before this ever runs.
+function diffRules(local: Record<string, unknown>,
+                   remote: Record<string, unknown>): { key: string; local: unknown; remote: unknown }[] {
+  return [...new Set([...Object.keys(local), ...Object.keys(remote)])].sort()
+    .filter((k) => JSON.stringify(local[k]) !== JSON.stringify(remote[k]))
+    .map((key) => ({ key, local: local[key], remote: remote[key] }));
+}
+
+// Answers come through one seam: the caller's ask (onboard shares its
+// readline), else a self-contained TTY readline, else scripted
+// GETUSER_ANSWERS lines — no answer means cancel: a pipeline never
+// resolves a conflict implicitly.
+async function defaultAsk(): Promise<(q: string) => Promise<string>> {
+  if (process.stdin.isTTY) {
+    const { createInterface } = await import("node:readline/promises");
+    const rl = createInterface({ input: process.stdin, output: process.stderr });
+    return Object.assign((q: string) => rl.question(q), { close: () => rl.close() });
+  }
+  const lines = (process.env.GETUSER_ANSWERS ?? "").split("\n");
+  return async (q: string) => { process.stderr.write(q + "\n"); return lines.shift() ?? ""; };
+}
+
+// The resolution contract (SWE-72): show the redacted diff, offer
+// keep-remote / reconcile-mine / cancel. Consent is on the version just
+// shown — a reconcile pushes with the displayed remote revision as base,
+// so a remote that moved again still comes back a conflict.
+async function resolveConflict(
+  pid: string, repoUrl: string | undefined,
+  localRules: Record<string, unknown>, remoteRules: Record<string, unknown>,
+  remoteRevision: number, ask?: (q: string) => Promise<string>,
+): Promise<ConfigSync> {
+  const diff = diffRules(localRules, remoteRules);
+  info(warn(`  ⚠ ${FILE} diverged from the accepted remote configuration (revision ${remoteRevision}):`));
+  for (const d of diff) {
+    const l = d.local === undefined ? dim("(absent)") : JSON.stringify(d.local);
+    const r = d.remote === undefined ? dim("(absent)") : JSON.stringify(d.remote);
+    info(`      ${d.key}: ${dim("local")} ${l}  ${dim("→ remote")} ${r}`);
+  }
+  const askFn = ask ?? await defaultAsk();
+  const answer = (await askFn(
+    `    ${dim("[k]eep remote · [r]econcile mine over it · [Enter] keep both, decide later")} `,
+  )).trim().toLowerCase();
+  if (!ask) (askFn as { close?: () => void }).close?.();
+
+  if (answer === "k" || answer === "keep") {
+    // Adopt the remote rules: rewrite the file keeping only the project
+    // link and the local-only sdk token, then reconcile the base.
+    const cfg = readConfig() ?? {};
+    const next: Record<string, unknown> = { project: cfg.project };
+    if (cfg.sdk) next.sdk = cfg.sdk;
+    Object.assign(next, remoteRules);
+    writeRaw(stringify(next));
+    writeSyncState(pid, { revision: remoteRevision, hash: hashConfig(remoteRules) });
+    info(`  ${dim("kept the remote rules — local file updated to match.")}`);
+    return "adopted";
+  }
+  if (answer === "r" || answer === "reconcile") {
+    try {
+      const body: Record<string, unknown> = {
+        config: { ...localRules, ...(repoUrl ? { repository: repoUrl } : {}) },
+        base_revision: remoteRevision,
+      };
+      if (repoUrl) body.repository = repoUrl;
+      const res = await api(`/v1/projects/${pid}/config`, {
+        method: "POST", body,
+      }) as { revision?: number };
+      writeSyncState(pid, { revision: res.revision ?? remoteRevision + 1, hash: hashConfig(localRules) });
+      info(`  ${dim(`reconciled — local rules accepted as revision ${res.revision ?? remoteRevision + 1}.`)}`);
+      return "reconciled";
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        info(warn("  ⚠ the remote moved again — nothing written. Run getuser to see the fresh diff."));
+        return "conflict";
+      }
+      if (err instanceof ApiError && err.status === 422) return "invalid";
+      throw err;
+    }
+  }
+  info(`  ${dim("nothing written — the remote config stays in effect until you reconcile.")}`);
+  return "conflict";
+}
+
+export async function syncConfig(
+  pid: string, repository?: string,
+  ask?: (q: string) => Promise<string>,
+): Promise<ConfigSync> {
   if (!existsSync(FILE)) return "absent";
+  let config: Record<string, unknown>;
+  try {
+    const { sdk: _sdk, ...rest } = readConfig() ?? {};
+    config = rest;
+  } catch {
+    return "invalid"; // malformed YAML — the last safe config stays
+  }
 
   // Only transmit the URL the user consented to during onboarding.
   const repoUrl = repository;
@@ -147,13 +242,18 @@ export async function syncConfig(pid: string, repository?: string): Promise<Conf
     return "synced";
   }
 
-  // 3. Local rules unchanged since reconciliation — the divergence is
-  // purely remote. Nothing here is ours to push: surface the conflict,
-  // never overwrite what someone else changed. A pending consented
-  // repository URL still goes through — it is not a rule edit.
-  if (state && state.hash === localHash && state.revision !== (remote.revision ?? 0)
-      && !repoPending) {
-    return "conflict";
+  // 3. Divergence we cannot silently absorb: either the remote moved
+  // while local rules sat untouched, or there is NO reconciled base at
+  // all (fresh HOME) and the remote is non-empty — an implicit push
+  // would overwrite rules nobody here consented to lose. Surface the
+  // diff and let the user resolve: keep remote / reconcile / cancel.
+  const remoteRev = remote.revision ?? 0;
+  const rulesDiffer = JSON.stringify(remoteRules) !== JSON.stringify(localRules);
+  const noBase = !state && Object.keys(remoteRules).length > 0;
+  const remoteMoved = !!state && state.hash === localHash && state.revision !== remoteRev;
+  if (rulesDiffer && !repoPending && (remoteMoved || noBase)) {
+    return resolveConflict(pid, repoUrl, localRules, remoteRules,
+      remoteRev, ask);
   }
 
   // 4. Push with the RECONCILED revision as base — a remote that moved
@@ -173,7 +273,19 @@ export async function syncConfig(pid: string, repository?: string): Promise<Conf
     writeSyncState(pid, { revision: res.revision ?? base + 1, hash: localHash });
     return "pushed";
   } catch (err) {
-    if (err instanceof ApiError && err.status === 409) return "conflict";
+    if (err instanceof ApiError && err.status === 409) {
+      // The remote moved between our GET and POST — re-read it and put
+      // the fresh diff + resolution choices in front of the user.
+      try {
+        const fresh = await api(`/v1/projects/${pid}/config`) as typeof remote;
+        const freshRules = strip(clean(fresh.config ?? {}));
+        return await resolveConflict(pid, repoUrl, localRules, freshRules,
+          fresh.revision ?? base + 1, ask);
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 403 || e.status === 401)) return "denied";
+        return "conflict";
+      }
+    }
     if (err instanceof ApiError && err.status === 422) return "invalid";
     throw err;
   }
