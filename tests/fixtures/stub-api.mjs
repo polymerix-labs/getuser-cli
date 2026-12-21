@@ -102,7 +102,7 @@ const onboarding = [
                updated_at: h.at })) };
   }],
   [/^GET \/v1\/projects\/[^/]+\/inbox/, () => control().inbox ?? { items: [], count: 0, empty: true }],
-  [/^GET \/v1\/projects\/[^/]+\/actions/, () => control().actions ?? { actions: [] }],
+  [/^GET \/v1\/projects\/[^/]+\/actions$/, () => control().actions ?? { actions: [] }],
   [/^GET \/v1\/projects\/[^/]+\/runs$/, () => ({ runs: [] })],
   [/^GET \/v1\/projects\/[^/]+\/today/, () => control().today ?? { tasks: [] }],
 ];
@@ -168,6 +168,12 @@ const discoverV2 = [
 // a retry of the same expected_revision is a 409, never a second write.
 const capState = new Map();
 const capHistory = [];
+// Action content revisions (SWE-108) — module-level because control()
+// re-reads its file on every request.
+const actionRevs = new Map();
+const actionRev = (aid) =>
+  actionRevs.get(aid) ?? control().action_revisions?.[aid] ?? `rev_${aid}`;
+const actionApprovals = new Map();
 const mergeControlCaps = () => {
   for (const [k, v] of Object.entries(control().cap_state ?? {})) {
     capState.set(k, v);
@@ -271,6 +277,60 @@ const productV2 = [
 ];
 
 const canned = [
+  // SWE-108 — an action carries an immutable content revision; approve
+  // binds to the revision actually read (expected_revision), a stale
+  // one 409s with the current revision. action_revision_at_approve
+  // simulates another workstation's write landing between the client's
+  // read and its POST.
+  [/^GET \/v1\/projects\/[^/]+\/actions\/[^/]+$/, (req) => {
+    const aid = decodeURIComponent(req.url.split("/").pop());
+    const rev = actionRev(aid);
+    const act = (control().actions?.actions ?? control().actions ?? [])
+      .find((a) => a.id === aid) ?? {};
+    return { action: { id: aid, type: "reply", state: "pending_approval",
+                       content: { text: "we just shipped that" },
+                       target: { external_id: "hn_42" },
+                       budget_cents: 0, currency: "EUR", ...act },
+             revision: rev,
+             target: act.target ?? { external_id: "hn_42" },
+             identity: { channel: "hackernews", connected: true,
+                         send_as: ["devtester"] },
+             cost: { budget_cents: 0, currency: "EUR" } };
+  }],
+  [/^POST \/v1\/projects\/[^/]+\/actions\/[^/]+\/approve/, (req) => {
+    const aid = decodeURIComponent(req.url.split("/")[5]);
+    if (!req.headers["idempotency-key"])
+      return { __status: 400, code: "missing_idempotency_key",
+               retryable: false };
+    const expected = req.parsed?.expected_revision;
+    if (typeof expected !== "string" || !expected)
+      return { __status: 422, code: "invalid_expected_revision",
+               retryable: false };
+    const prior = actionApprovals.get(aid);
+    if (prior)
+      return prior.key === req.headers["idempotency-key"]
+        ? { __status: 202, ...prior.result }
+        : { __status: 409, code: "already_approved", retryable: false };
+    // another workstation's write lands between read and POST
+    for (const [k, v] of Object.entries(control().action_revision_at_approve ?? {}))
+      actionRevs.set(k, v);
+    const current = actionRev(aid);
+    if (expected !== current)
+      return { __status: 409, code: "revision_conflict", retryable: false,
+               detail: { current_revision: current } };
+    const result = { action_id: aid, state: "approved",
+                     snapshot: `snap_${current}` };
+    actionApprovals.set(aid, { key: req.headers["idempotency-key"], result });
+    return { __status: 202, ...result };
+  }],
+  [/^POST \/v1\/projects\/[^/]+\/actions\/[^/]+\/edit/, (req) => {
+    const aid = decodeURIComponent(req.url.split("/")[5]);
+    actionRevs.set(aid,
+      `rev_${aid}_${Math.random().toString(36).slice(2, 8)}`);
+    actionApprovals.delete(aid);  // an edit voids the previous consent
+    return { action_id: aid, state: "pending_approval",
+             reapproval_required: true };
+  }],
   [/^GET \/v1\/me$/, { user_id: "usr_1",
     orgs: [{ org_id: "org_1", role: "owner" }] }],
   [/^GET \/v1\/projects$/, {
@@ -441,6 +501,8 @@ createServer((req, res) => {
       return res.end(JSON.stringify(streamConnections.splice(0)));
     }
     requests.push({ method: req.method, url: req.url,
+      ...(req.headers["idempotency-key"]
+          ? { idem: req.headers["idempotency-key"] } : {}),
       body: raw ? JSON.parse(raw) : null });
     const loginHit = LOGIN_ROUTES.find(([re]) => re.test(`${req.method} ${req.url}`));
     const obHit = onboarding.find(([re]) => re.test(`${req.method} ${req.url}`));
