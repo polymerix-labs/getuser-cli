@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.24.1...getuser-cli-v0.25.0) (2026-12-22)
+
+
+### Features
+
+* **brief:** open opportunity conversations from the brief ([#95](https://github.com/polymerix-labs/getuser-cli/issues/95)) ([0c4dc02](https://github.com/polymerix-labs/getuser-cli/commit/0c4dc020722455f153517354553c6771a07f0825))
+
 ## [0.24.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.24.0...getuser-cli-v0.24.1) (2026-12-21)
 
 
