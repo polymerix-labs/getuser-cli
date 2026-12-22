@@ -41,14 +41,22 @@ export async function inbox(argv: string[]): Promise<void> {
   if (kind) qs.set("kind", kind);
   const channel = flag(argv, "--channel");
   if (channel) qs.set("channel", channel);
+  // A task or a link names one conversation — the API filters server-side,
+  // so the item is found even beyond the first page.
+  const conv = flag(argv, "--conversation");
+  if (conv) qs.set("conversation", conv);
   qs.set("limit", "50");
   const data = await api(`/v1/projects/${pid}/inbox?${qs}`) as Inbox;
   if (isJson(argv)) return printJson(data);
+  if (conv && !data.items.length) {
+    say(warn("no inbox item for that conversation — it may be resolved or filtered out"));
+    return;
+  }
   if (!process.stdin.isTTY || argv.includes("--no-interactive")) {
     renderList(data);
     return;
   }
-  return interactive(pid, data);
+  return interactive(pid, data, Boolean(conv));
 }
 
 function flag(argv: string[], name: string): string | undefined {
@@ -116,14 +124,14 @@ async function post(pid: string, key: string, action: string, body?: unknown): P
             { method: "POST", body: body ?? {} });
 }
 
-async function interactive(pid: string, data: Inbox): Promise<void> {
+async function interactive(pid: string, data: Inbox, openFirst = false): Promise<void> {
   const stdin = process.stdin;
   const out = process.stderr;
   stdin.setRawMode(true);
   stdin.resume();
   stdin.setEncoding("utf8");
   let sel = 0;
-  let detail = false;
+  let detail = openFirst && data.items.length > 0;
   let message = "";
   const draw = () => {
     out.write("\x1b[2J\x1b[H"); // clear + home

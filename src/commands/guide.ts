@@ -10,14 +10,17 @@ import type { Run } from "../types.js";
 
 type Inbox = { items: { kind: string; title: string; read?: boolean }[]; count: number; empty: boolean };
 type Actions = { actions: { id: string; type: string; channel?: string }[] };
-type TodayTask = { id?: string; title?: string; status?: string; kind?: string };
+type TodayTask = { id?: string; title?: string; status?: string; kind?: string;
+                   source_ref?: { type?: string; id?: string } | null };
 type Engines = { discover?: unknown; product?: unknown; learn?: unknown };
 type Brief = {
   first_brief: boolean; window_since: string | null; snapshot_at: string;
   budget_minutes: number; total_minutes: number;
   window: { kind: string; title: string; channel?: string }[];
   tasks: { id: string; title: string; type?: string; channel?: string;
-           est_minutes: number; priority?: string }[];
+           est_minutes: number; priority?: string;
+           source_ref?: { type?: string; id?: string } | null }[];
+  open_tasks?: number;
   empty_day: boolean;
 };
 
@@ -132,9 +135,11 @@ export async function guide(argv: string[]): Promise<void> {
     }
     info("");
     const steps: [string, string][] = [];
-    if (brief.window.length)
+    const convTasks = brief.tasks.filter(
+      (t) => t.source_ref?.type === "conversation" && t.source_ref.id);
+    if (brief.window.length || convTasks.length)
       steps.push(["getuser inbox", "act on the new replies and opportunities"]);
-    if (brief.tasks.length)
+    if (brief.tasks.length > convTasks.length)
       note("acting on individual tasks from the brief is not available yet — this gap is explicit, never rerouted to Inbox.");
     if (!steps.length && !brief.tasks.length)
       steps.push(["getuser discover", "see what the market is doing while nothing needs you"]);
@@ -147,9 +152,10 @@ export async function guide(argv: string[]): Promise<void> {
   if (tasks.length) {
     say(`${bold(String(tasks.length))} ready ${tasks.length === 1 ? "task" : "tasks"} today — each one says why.`);
     for (const t of tasks.slice(0, 5)) if (t.title) say(`• ${t.title}`, 4);
-    // Task execution is not yet part of the public brief contract. Say so
-    // honestly instead of sending the person to an unrelated inbox.
-    note("acting on individual tasks from the brief is not available yet — this gap is explicit, never rerouted to Inbox.", 4);
+    if (tasks.some((t) => t.source_ref?.type === "conversation" && t.source_ref.id))
+      note("open one: getuser inbox --conversation <cnv_… id>", 4);
+    else
+      note("acting on individual tasks from the brief is not available yet — this gap is explicit, never rerouted to Inbox.", 4);
   }
   if (drafts.length) {
     say(`${bold(String(drafts.length))} ${drafts.length === 1 ? "reply is" : "replies are"} drafted — your yes sends them.`);
@@ -184,7 +190,9 @@ function renderBrief(b: {
   first_brief: boolean; window_since: string | null;
   budget_minutes: number; total_minutes: number;
   window: { kind: string; title: string; channel?: string }[];
-  tasks: { id: string; title: string; channel?: string; est_minutes: number }[];
+  tasks: { id: string; title: string; channel?: string; est_minutes: number;
+           source_ref?: { type?: string; id?: string } | null }[];
+  open_tasks?: number;
   empty_day: boolean;
 }): void {
   say(bold("While you were building"));
@@ -204,9 +212,14 @@ function renderBrief(b: {
     note("nothing fits the day — a valid answer, never padded", 4);
   }
   for (const t of b.tasks) {
-    say(`  ${dim(`${t.est_minutes}m`.padStart(4))}  ${t.title}${t.channel ? dim(`  · ${t.channel}`) : ""}`, 0);
+    const cid = t.source_ref?.type === "conversation" ? t.source_ref.id : null;
+    say(`  ${dim(`${t.est_minutes}m`.padStart(4))}  ${t.title}${t.channel ? dim(`  · ${t.channel}`) : ""}${cid ? dim(`  · ${cid}`) : ""}`, 0);
   }
+  if (b.tasks.some((t) => t.source_ref?.type === "conversation" && t.source_ref.id))
+    note("open one: getuser inbox --conversation <cnv_… id above>", 4);
   if (!b.empty_day)
     note(`${b.total_minutes} of ${b.budget_minutes} minutes — then back to code`, 4);
+  if ((b.open_tasks ?? 0) > b.tasks.length)
+    note(`${b.open_tasks} open ${b.open_tasks === 1 ? "task" : "tasks"} in total — the console holds the full list`, 4);
   info("");
 }
