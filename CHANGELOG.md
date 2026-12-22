@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.25.0...getuser-cli-v0.25.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **cli:** accept --conversation in the inbox argv grammar ([#97](https://github.com/polymerix-labs/getuser-cli/issues/97)) ([b8df918](https://github.com/polymerix-labs/getuser-cli/commit/b8df918a8139afc1015805da5261c57b9c86d7eb))
+
 ## [0.25.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.24.1...getuser-cli-v0.25.0) (2026-12-22)
 
 
