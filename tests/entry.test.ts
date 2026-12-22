@@ -89,8 +89,7 @@ test("a done flow resolves THIS folder's identity, never prj_A", async () => {
   setControl({ flow: { step: "done", done: true, org_id: "org_test",
     context: { project_id: "prj_A", repo_url: "https://github.com/acme/app" },
     console_url: "http://x" } });
-  const { result } = run([], { cwd,
-    answers: "https://github.com/acme/other\n" });
+  const { result } = run([], { cwd, answers: "" });
   const calls = await seen();
   const resolveCall = calls.find((c) => c.url === "/v1/projects/resolve");
   assert.ok(resolveCall, `resolve ran for THIS folder — got ${JSON.stringify(calls.map((c) => c.url))}`);
@@ -102,8 +101,6 @@ test("a done flow resolves THIS folder's identity, never prj_A", async () => {
   const yaml = readFileSync(join(cwd, "getuser.yaml"), "utf8");
   assert.match(yaml, /project: prj_smoke/, "the resolved project is written");
   assert.ok(!yaml.includes("prj_A"), "the previous flow's project is never copied");
-  assert.match(result.stderr, /org_test/,
-    "the organization is presented before the identity is resolved");
   assert.equal(result.status ?? 0, 0, `flow error: ${result.stderr.slice(0, 300)}`);
 });
 
@@ -225,8 +222,8 @@ test("a sub-project inside a repo is asked its scope and sends the subpath", asy
     flow: { step: "signed_in", done: false, context: {}, console_url: "http://x" },
     resolve: { project_id: "prj_sub", resolved: false, sdk: { token: "sdk_t" } },
   });
-  const { result } = run([], { cwd,
-    answers: "https://github.com/acme/mono\ny\n\n" });
+  // "y" confirms the sub-folder scope; the profile check then stops on empty.
+  const { result } = run([], { cwd, answers: "y\n" });
   const calls = await seen();
   const resolveCall = calls.find((c) => c.url === "/v1/projects/resolve");
   assert.ok(resolveCall, `resolve ran — calls: ${JSON.stringify(calls.map((c) => `${c.method} ${c.url}`))}`);

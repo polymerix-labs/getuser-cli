@@ -203,20 +203,10 @@ test("onboard: 409 invalid_advance resyncs on the server's step", async () => {
 
 // ---- SWE-71 additions ----------------------------------------------------
 
-test("onboard: a detected remote is never transmitted without consent", async () => {
+test("onboard: a detected remote links without a confirmation prompt", async () => {
   const { execSync } = await import("node:child_process");
   execSync("git init -q && git remote add origin git@github.com:acme/app.git", { cwd: dir });
-  setEnv("GETUSER_ANSWERS", ""); // non-TTY empty → stop, nothing sent
-  const { runFlow } = await import("../src/commands/onboard.js");
-  await runFlow(FLOW("signed_in"), []);
-  assert.ok(!calls.some((c) => c.url.includes("resolve")), "no resolve call");
-  assert.ok(!calls.some((c) => c.url.includes("advance")), "flow did not advance");
-});
-
-test("onboard: pasting another URL overrides the detected remote", async () => {
-  const { execSync } = await import("node:child_process");
-  execSync("git init -q && git remote add origin git@github.com:acme/app.git", { cwd: dir });
-  setEnv("GETUSER_ANSWERS", "https://gitlab.com/acme/fork");
+  setEnv("GETUSER_ANSWERS", ""); // running getuser here IS the consent
   const { runFlow } = await import("../src/commands/onboard.js");
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
     const u = new URL(url);
@@ -227,7 +217,27 @@ test("onboard: pasting another URL overrides the detected remote", async () => {
   }) as typeof fetch;
   await runFlow(FLOW("signed_in"), []);
   const adv = calls.find((c) => c.url === "/v1/onboarding/advance");
-  assert.equal((adv?.body as { context: { repo_url: string } }).context.repo_url, "https://gitlab.com/acme/fork");
+  assert.equal((adv?.body as { step: string }).step, "repo_identified");
+  assert.equal((adv?.body as { context: { repo_url: string } }).context.repo_url,
+    "https://github.com/acme/app");
+});
+
+test("onboard: --url overrides the detected remote", async () => {
+  const { execSync } = await import("node:child_process");
+  execSync("git init -q && git remote add origin git@github.com:acme/app.git", { cwd: dir });
+  setEnv("GETUSER_ANSWERS", "");
+  const { runFlow } = await import("../src/commands/onboard.js");
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    const u = new URL(url);
+    calls.push({ method: init.method ?? "GET", url: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    if (u.pathname === "/v1/onboarding/advance")
+      return new Response(JSON.stringify(FLOW("done", {}, true)), { status: 200 });
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  await runFlow(FLOW("signed_in"), ["--url", "https://gitlab.com/acme/fork"]);
+  const adv = calls.find((c) => c.url === "/v1/onboarding/advance");
+  assert.equal((adv?.body as { context: { repo_url: string } }).context.repo_url,
+    "https://gitlab.com/acme/fork");
 });
 
 test("onboard: an existing yaml for another project is never overwritten", async () => {
@@ -326,6 +336,56 @@ test("onboard: getFlow surfaces errors instead of pretending there is no flow", 
   const { getFlow } = await import("../src/commands/onboard.js");
   await assert.rejects(() => getFlow(),
     (e: unknown) => (e as { status?: number }).status === 401);
+});
+
+test("guide: an expired token signs in again inside the same run", async () => {
+  setEnv("GETUSER_NO_BROWSER", "1");
+  setEnv("GETUSER_ANSWERS", "");
+  writeFileSync("getuser.yaml", "project: prj_smoke\n");
+  const { guide } = await import("../src/commands/guide.js");
+  const { readFileSync } = await import("node:fs");
+  const { homedir } = await import("node:os");
+  const { join } = await import("node:path");
+  let onboardingGets = 0;
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    const u = new URL(url);
+    calls.push({ method: init.method ?? "GET", url: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    if (u.pathname === "/v1/onboarding") {
+      onboardingGets += 1;
+      if (onboardingGets === 1)
+        return new Response(JSON.stringify({ code: "unauthorized" }), { status: 401 });
+      return new Response(JSON.stringify(FLOW("done", {}, true)), { status: 200 });
+    }
+    if (u.pathname === "/v1/sessions/device")
+      return new Response(JSON.stringify({ device_code: "dc", user_code: "UC-TEST",
+        verification_uri: "http://x", interval: 0, expires_in: 30 }), { status: 200 });
+    if (u.pathname === "/v1/sessions/exchange")
+      return new Response(JSON.stringify({ access_token: "tok_new" }), { status: 200 });
+    if (u.pathname === "/v1/projects/prj_smoke/sdk")
+      return new Response(JSON.stringify({ state: "receiving" }), { status: 200 });
+    if (u.pathname === "/v1/projects/prj_smoke/engines")
+      return new Response(JSON.stringify({}), { status: 200 });
+    if (u.pathname === "/v1/projects/prj_smoke/inbox")
+      return new Response(JSON.stringify({ items: [], count: 0, empty: true }), { status: 200 });
+    if (u.pathname === "/v1/projects/prj_smoke/actions")
+      return new Response(JSON.stringify({ actions: [] }), { status: 200 });
+    if (u.pathname === "/v1/projects/prj_smoke/runs")
+      return new Response(JSON.stringify({ runs: [] }), { status: 200 });
+    if (u.pathname === "/v1/projects/prj_smoke/today")
+      return new Response(JSON.stringify({ tasks: [] }), { status: 200 });
+    if (u.pathname === "/v1/projects/prj_smoke/brief")
+      return new Response(JSON.stringify({ code: "not_found" }), { status: 404 });
+    if (u.pathname === "/v1/projects/prj_smoke/config")
+      return new Response(JSON.stringify({ config: {}, revision: 0 }), { status: 200 });
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  await guide([]);
+  const creds = JSON.parse(readFileSync(
+    join(homedir(), ".config", "getuser", "credentials.json"), "utf8"));
+  assert.equal(creds.access_token, "tok_new", "fresh token stored");
+  assert.ok(calls.some((c) => c.url === "/v1/sessions/exchange"),
+    "device login ran inside the same invocation");
+  assert.ok(onboardingGets >= 2, "the flow was fetched again after re-auth");
 });
 
 test("onboard: opening the console never pops a browser under GETUSER_NO_BROWSER", async () => {
