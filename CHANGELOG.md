@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.2](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.25.1...getuser-cli-v0.25.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **onboarding:** re-authenticate in place and link the detected repo ([#99](https://github.com/polymerix-labs/getuser-cli/issues/99)) ([f345772](https://github.com/polymerix-labs/getuser-cli/commit/f34577288a1d6b0ea5a7eea46ce7bf75ae431cd1))
+
 ## [0.25.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.25.0...getuser-cli-v0.25.1) (2026-12-22)
 
 
