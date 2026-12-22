@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.25.2...getuser-cli-v0.26.0) (2026-12-22)
+
+
+### Features
+
+* **onboarding:** offer consented local source collection when the remote is unreadable ([#101](https://github.com/polymerix-labs/getuser-cli/issues/101)) ([1e5e87f](https://github.com/polymerix-labs/getuser-cli/commit/1e5e87f81b14fbd1fd37616fd304ba9e2a239fe1))
+
 ## [0.25.2](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.25.1...getuser-cli-v0.25.2) (2026-12-22)
 
 
