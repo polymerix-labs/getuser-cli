@@ -64,7 +64,7 @@ const VISIBILITY_KEYS = ["calendar", "score", "outcomes"];
 
 const discoverUsage = usage(["getuser discover [--once | --live] [--json]"]);
 const inboxUsage = usage([
-  "getuser inbox [--json] [--unread] [--kind <kind>] [--channel <channel>] [--no-interactive]",
+  "getuser inbox [--json] [--unread] [--kind <kind>] [--channel <channel>] [--conversation <id>] [--no-interactive]",
 ]);
 const learnUsage = usage([
   "getuser learn [--json] [--once | --live] [--history]",
@@ -89,10 +89,10 @@ export const grammars: Record<string, Grammar> = {
   inbox: {
     options: options({
       bool: [json, "--unread", "--no-interactive", "--yes"],
-      value: ["--kind", "--channel", "--content"],
+      value: ["--kind", "--channel", "--content", "--conversation"],
     }),
     forms: [
-      form([], [json, "--unread", "--kind", "--channel", "--no-interactive"], inboxUsage),
+      form([], [json, "--unread", "--kind", "--channel", "--conversation", "--no-interactive"], inboxUsage),
       form(["review", "<value>"], [json], inboxUsage),
       form(["approve", "<value>"], [json, "--yes"], inboxUsage, ["--yes"]),
       form(["edit", "<value>"], [json, "--content"], inboxUsage, ["--content"]),
