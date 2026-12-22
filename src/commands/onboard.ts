@@ -226,91 +226,121 @@ async function projectStep(flow: Flow, ask: Ask): Promise<Flow> {
   return advance("project_resolved", { project_id: res.project_id, repo_url: url, subpath });
 }
 
-// Local evidence collection — offered when the server cannot read the
-// repo (no GitHub remote, other forge, private repo with no App), and
-// once more as the remedy when a remote read produced nothing. The
-// manifest is shown BEFORE consent; the default is no.
-async function offerLocalSources(
-  pid: string, ask: Ask,
-): Promise<boolean> {
-  const collected = collectLocalSources(process.cwd());
-  if (!collected.files.length) {
-    note("I found no readable source files in this folder.");
-    return false;
-  }
-  const kb = Math.max(1, Math.round(collected.bytes / 1024));
-  head("Read this folder", "only these files leave your machine, only for the analysis");
-  for (const f of collected.files.slice(0, 15)) say(dim(`  ${f.path}`));
-  if (collected.files.length > 15) {
-    say(dim(`  … and ${collected.files.length - 15} more`));
-  }
-  if (collected.skippedSecrets) {
-    say(dim(`  ${collected.skippedSecrets} file(s) skipped — they looked sensitive`));
-  }
-  const a = (await ask(
-    `\n  Send ${collected.files.length} file(s), ~${kb} KB, to Getuser for the product analysis? ${dim("[y]es · Enter/[n]o")} `,
-  )).trim().toLowerCase();
-  if (a !== "y" && a !== "yes") {
-    note("Nothing sent — the analysis needs the repository or these files. `getuser` resumes here.");
-    return false;
-  }
-  await api(`/v1/projects/${pid}/sources`, {
-    method: "POST", body: { files: collected.files },
-  });
-  await step(`${collected.files.length} file(s) sent for analysis`);
-  return true;
+type ProductRead = { status: string; pending_refresh?: boolean };
+
+const ANALYSIS_PHASE_MS = Number(process.env.GETUSER_ANALYSIS_WAIT_MS ?? 90_000);
+const MAX_ANALYSIS_ATTEMPTS = 3;
+
+async function getProduct(pid: string): Promise<ProductRead> {
+  return api(`/v1/projects/${pid}/product`) as Promise<ProductRead>;
 }
 
-async function profileStep(flow: Flow, ask: Ask): Promise<Flow> {
-  const pid = String(flow.context.project_id);
+// The folder under our feet may be uploaded ONLY when it is the exact
+// scope the project was resolved on — same remote, same subpath — and
+// the session is interactive. Pipes, CI and a --url pointing at a
+// different repo never move local bytes.
+function localScopeDir(flow: Flow): string | null {
+  if (!process.stdin.isTTY || process.env.GETUSER_NO_LOCAL_SOURCES) return null;
+  const d = detectProject();
   const repoUrl = String(flow.context.repo_url ?? "");
-  const serverCanRead = repoUrl.includes("github.com");
-  let status = "none";
+  if (!repoUrl || !d.repo) return null;
+  if (normalizeRepo(d.repo).toLowerCase() !== repoUrl.toLowerCase()) return null;
+  const subpath = String(flow.context.subpath ?? d.subpath ?? "");
+  if (d.root) return subpath ? `${d.root}/${subpath}` : d.root;
+  return subpath === (d.subpath || "") ? process.cwd() : null;
+}
 
-  if (!serverCanRead) {
-    // No readable remote — the folder itself is the evidence, and the
-    // upload already queues the analysis on those exact bytes.
-    const sent = await offerLocalSources(pid, ask);
-    if (!sent) void api(`/v1/projects/${pid}/snapshot`, { method: "POST" }).catch(() => undefined);
-  } else {
-    void api(`/v1/projects/${pid}/snapshot`, { method: "POST" }).catch(() => undefined);
+// Automatic filtered upload — no manifest, no question: launching
+// `getuser` in this folder already authorized the analysis, and the
+// exclusions are stated as it happens. The API re-verifies everything.
+async function sendLocalSources(pid: string, dir: string): Promise<boolean> {
+  const collected = collectLocalSources(dir);
+  if (!collected.files.length) return false;
+  say(dim(`Sending ${collected.files.length} selected project file(s) to Getuser for the analysis: docs, code and config only; secrets and binaries stay on this machine.`));
+  try {
+    await api(`/v1/projects/${pid}/sources`, {
+      method: "POST", body: { files: collected.files },
+    });
+    return true;
+  } catch (e) {
+    note(`Local sources were refused: ${e instanceof ApiError ? e.message : "the analysis needs a readable remote instead."}`);
+    return false;
   }
+}
 
-  const spin = spinner("Reading the product — source, README, manifests");
-  const deadline = Date.now() + 60_000;
-  while (Date.now() < deadline) {
-    const p = await api(`/v1/projects/${pid}/product`) as { status: string };
-    status = p.status;
-    if (status === "ready" || status === "failed") break;
-    await sleep(1500);
-  }
-  spin.stop();
-
-  if ((status === "failed" || status === "absent") && serverCanRead) {
-    // Private repo with no App connected, or an unreachable remote —
-    // the folder under our feet is still readable, with consent.
-    const sent = await offerLocalSources(pid, ask);
-    if (sent) {
-      const spin2 = spinner("Reading the product — the files you approved");
-      const deadline2 = Date.now() + 60_000;
-      while (Date.now() < deadline2) {
-        const p = await api(`/v1/projects/${pid}/product`) as { status: string };
-        status = p.status;
-        if (status === "ready" || status === "failed") break;
-        await sleep(1500);
-      }
-      spin2.stop();
+// One analysis drive shared by the profile and verify steps: wait out
+// work already queued, then demand — remote read first when the repo
+// is reachable from the server, the filtered local upload when it is
+// not or it durably failed. A transient "failed" with a queued retry
+// means keep waiting, never re-demand.
+async function analyzeUntilSettled(
+  pid: string, flow: Flow,
+): Promise<"ready" | "running" | "failed"> {
+  const poll = async (ms: number): Promise<"ready" | "running" | "failed"> => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      const p = await getProduct(pid);
+      if (p.status === "ready") return "ready";
+      if (p.status === "failed" && !p.pending_refresh) return "failed";
+      await sleep(1500);
     }
+    return "running";
+  };
+
+  const first = await getProduct(pid);
+  if (first.status === "ready") return "ready";
+
+  // Work already queued — join it, never stack a second demand.
+  if (first.pending_refresh) {
+    const joined = await poll(ANALYSIS_PHASE_MS);
+    if (joined !== "failed") return joined;
   }
 
-  if (status === "ready") await step("Product understood");
-  else note("I'm still reading — the profile fills in as it lands.");
-  return advance("profile_ready", { profile_status: status });
+  if (String(flow.context.repo_url ?? "").includes("github.com")) {
+    if (!first.pending_refresh) {
+      await api(`/v1/projects/${pid}/snapshot`, { method: "POST" })
+        .catch(() => undefined);
+    }
+    const state = await poll(ANALYSIS_PHASE_MS);
+    if (state !== "failed") return state;
+  }
+
+  const dir = localScopeDir(flow);
+  if (dir !== null) {
+    const uploaded = await sendLocalSources(pid, dir);
+    if (uploaded) return poll(ANALYSIS_PHASE_MS);
+  }
+  return "failed";
+}
+
+async function profileStep(flow: Flow): Promise<Flow> {
+  const pid = String(flow.context.project_id);
+  const attempts = Number(flow.context.analysis_attempts ?? 0);
+  // Bounded: after MAX failed drives a rerun writes nothing — the
+  // same blind demand is never fired on every launch.
+  if (attempts >= MAX_ANALYSIS_ATTEMPTS) {
+    note("The product analysis keeps failing. Check that the repository is readable or contact support.");
+    return flow;
+  }
+  const spin = spinner("Analyzing your product");
+  const state = await analyzeUntilSettled(pid, flow);
+  spin.stop();
+  if (state === "ready") {
+    await step("Product understood");
+    return advance("profile_ready", { profile_status: "ready" });
+  }
+  const next = attempts + 1;
+  if (state === "running") {
+    note("The analysis is still running. `getuser` picks it up right here.");
+    return flow;
+  }
+  note("The analysis did not finish. `getuser` resumes right here.");
+  return advance("project_resolved", { analysis_attempts: next });
 }
 
 async function verifyStep(flow: Flow, ask: (q: string) => Promise<string>): Promise<Flow> {
   const pid = String(flow.context.project_id);
-  const p = await api(`/v1/projects/${pid}/product`) as {
+  let p = await api(`/v1/projects/${pid}/product`) as {
     status: string; tagline?: string; product_type?: string;
     capabilities?: { claim: string; status?: string; source?: string }[];
     limitations?: { claim: string }[]; audiences?: { segment: string }[];
@@ -318,16 +348,31 @@ async function verifyStep(flow: Flow, ask: (q: string) => Promise<string>): Prom
   };
   // SWE-94 — nothing is confirmed before the profile actually landed:
   // an empty or failed read stops here and the flow resumes later.
+  // Flows parked here before the local-upload fix recover through the
+  // same drive — never a blind remote retry that ignores the upload.
   if (p.status !== "ready") {
-    if (p.status === "failed") {
-      // A failed refresh gets one fresh demand — the server dedupes it
-      // while pending, so reruns never stack snapshots (SWE-94).
-      void api(`/v1/projects/${pid}/snapshot`, { method: "POST" }).catch(() => undefined);
-      say(dim("The last profile refresh failed — I queued a new one; run `getuser` again shortly."));
+    const attempts = Number(flow.context.analysis_attempts ?? 0);
+    if (attempts < MAX_ANALYSIS_ATTEMPTS) {
+      const spin = spinner("Analyzing your product");
+      const state = await analyzeUntilSettled(pid, flow);
+      spin.stop();
+      if (state === "ready") {
+        const fresh = await api(`/v1/projects/${pid}/product`) as typeof p;
+        if (fresh.status === "ready") p = fresh;
+        else return flow;
+      } else {
+        if (state === "running") {
+          note("Still analyzing your product. `getuser` resumes right here.");
+          return flow;
+        }
+        note("The analysis did not finish. `getuser` resumes right here.");
+        return advance("profile_ready",
+          { analysis_attempts: attempts + 1 });
+      }
     } else {
-      say(dim("Still reading your product — run `getuser` again once the profile lands."));
+      note("The product analysis keeps failing. Check that the repository is readable or contact support.");
+      return flow;
     }
-    return flow;
   }
   info("");
   head("What I understood");
@@ -488,7 +533,7 @@ export async function runFlow(flow: Flow, argv: string[]): Promise<void> {
       switch (current.step) {
         case "signed_in": current = await repoStep(current, argv, ask); break;
         case "repo_identified": current = await projectStep(current, ask); break;
-        case "project_resolved": current = await profileStep(current, ask); break;
+        case "project_resolved": current = await profileStep(current); break;
         case "profile_ready": current = await verifyStep(current, ask); break;
         case "profile_verified": current = await explainStep(current); break;
         case "discovery_explained": current = await channelsStep(current, ask); break;

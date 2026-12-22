@@ -453,29 +453,87 @@ test("onboard: verify refuses to confirm a profile that is not ready", async () 
     calls.push({ method: init.method ?? "GET", url: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
     if (u.pathname === "/v1/projects/prj_1/product")
       return new Response(JSON.stringify({ status: "none", capabilities: [] }), { status: 200 });
+    if (u.pathname === "/v1/onboarding/advance")
+      return advanceReply(init);
     return new Response("{}", { status: 200 });
   }) as typeof fetch;
   setEnv("GETUSER_ANSWERS", "y"); // even a scripted yes must not confirm
   await runFlow(FLOW("profile_ready", { project_id: "prj_1" }), []);
-  assert.ok(!calls.some((c) => c.url === "/v1/onboarding/advance"),
-    "no advance — an unread profile is never verified");
+  assert.ok(!calls.some((c) => c.url === "/v1/onboarding/advance"
+    && (c.body as { step?: string })?.step !== "profile_ready"),
+    "no forward advance — an unread profile is never verified");
 });
 
-test("onboard: a failed profile queues a fresh snapshot and stops", async () => {
+test("onboard: a failed profile with work queued is joined, never re-demanded", async () => {
+  const { runFlow } = await import("../src/commands/onboard.js");
+  let productCalls = 0;
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    const u = new URL(url);
+    calls.push({ method: init.method ?? "GET", url: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    if (u.pathname === "/v1/projects/prj_1/product") {
+      productCalls++;
+      const ready = productCalls > 1;
+      return new Response(JSON.stringify({
+        status: ready ? "ready" : "failed", pending_refresh: !ready,
+        tagline: ready ? "ship fast" : undefined, capabilities: [], audiences: [],
+      }), { status: 200 });
+    }
+    if (u.pathname === "/v1/onboarding/advance")
+      return advanceReply(init);
+    if (u.pathname === "/v1/channels")
+      return new Response(JSON.stringify({ channels: [] }), { status: 200 });
+    if (u.pathname === "/v1/connections")
+      return new Response(JSON.stringify({ connections: [] }), { status: 200 });
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  setEnv("GETUSER_ANSWERS", "y");
+  await runFlow(FLOW("profile_ready", { project_id: "prj_1" }), []);
+  assert.ok(!calls.some((c) => c.method === "POST" && c.url.endsWith("/snapshot")),
+    "queued work is joined, never re-demanded");
+  assert.ok(!calls.some((c) => c.url.endsWith("/sources")),
+    "no local upload either — the queued analysis is enough");
+  assert.ok(calls.some((c) => c.url === "/v1/onboarding/advance"
+    && (c.body as { step?: string })?.step === "profile_verified"),
+    "the joined refresh reaching ready confirms the profile");
+});
+
+test("onboard: still-running analysis stops the run with zero writes", async () => {
   const { runFlow } = await import("../src/commands/onboard.js");
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
     const u = new URL(url);
     calls.push({ method: init.method ?? "GET", url: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
     if (u.pathname === "/v1/projects/prj_1/product")
-      return new Response(JSON.stringify({ status: "failed", capabilities: [] }), { status: 200 });
-    if (u.pathname === "/v1/projects/prj_1/snapshot")
-      return new Response(JSON.stringify({ state: "requested" }), { status: 200 });
+      return new Response(JSON.stringify({ status: "failed", pending_refresh: true, capabilities: [] }), { status: 200 });
     return new Response("{}", { status: 200 });
   }) as typeof fetch;
   setEnv("GETUSER_ANSWERS", "y");
+  setEnv("GETUSER_ANALYSIS_WAIT_MS", "120");
   await runFlow(FLOW("profile_ready", { project_id: "prj_1" }), []);
-  assert.ok(calls.some((c) => c.method === "POST" && c.url === "/v1/projects/prj_1/snapshot"),
-    "a failed refresh re-queues the snapshot demand");
-  assert.ok(!calls.some((c) => c.url === "/v1/onboarding/advance"),
-    "still no confirmation without a ready profile");
+  assert.ok(!calls.some((c) => c.method === "POST"),
+    "a run that finds only pending work writes nothing");
+});
+
+test("onboard: a terminal failure does not re-demand blindly", async () => {
+  const { runFlow } = await import("../src/commands/onboard.js");
+  let productCalls = 0;
+  globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    const u = new URL(url);
+    calls.push({ method: init.method ?? "GET", url: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    if (u.pathname === "/v1/projects/prj_1/product") {
+      productCalls++;
+      return new Response(JSON.stringify({ status: "failed", pending_refresh: false, capabilities: [] }), { status: 200 });
+    }
+    if (u.pathname === "/v1/onboarding/advance")
+      return advanceReply(init);
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  setEnv("GETUSER_ANSWERS", "y");
+  await runFlow(FLOW("profile_ready", { project_id: "prj_1", repo_url: "github.com/o/x" }), []);
+  // One remote demand max, no advance, no local upload outside a TTY.
+  const snaps = calls.filter((c) => c.method === "POST" && c.url === "/v1/projects/prj_1/snapshot");
+  assert.ok(snaps.length <= 1, `at most one snapshot demand, got ${snaps.length}`);
+  assert.ok(!calls.some((c) => c.url.endsWith("/sources")),
+    "pipes never move local bytes");
+  assert.ok(!calls.some((c) => c.url === "/v1/onboarding/advance" && (c.body as { step?: string })?.step !== "profile_ready"),
+    "no forward leap on a failed profile");
 });
