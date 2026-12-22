@@ -65,10 +65,6 @@ export async function getFlow(): Promise<Flow> {
   return await api("/v1/onboarding") as Flow;
 }
 
-const orgOf = (flow: Flow): string | null =>
-  typeof flow.org_id === "string" ? flow.org_id
-    : (typeof flow.context.org_id === "string" ? flow.context.org_id : null);
-
 // Monorepo scope: this folder or the whole repo. Enter confirms on a
 // TTY; a pipeline needs an explicit scripted answer — never guessed.
 async function pickScope(d: ReturnType<typeof detectProject>,
@@ -84,26 +80,17 @@ async function pickScope(d: ReturnType<typeof detectProject>,
   return null;
 }
 
-// Which repository does THIS folder point to — remote consent, pasted
-// URL or --url, then the monorepo scope. Shared by onboarding and the
+// Which repository does THIS folder point to — --url override, the
+// detected remote, or a pasted URL when there is no remote. Running
+// `getuser` inside the project folder IS the consent: the remote links
+// without a confirmation round-trip. Shared by onboarding and the
 // done-flow relink: identity is always resolved for the folder under
 // our feet, never inherited from a stored flow (SWE-93).
 async function pickIdentity(
   d: ReturnType<typeof detectProject>, argv: string[],
-  ask: (q: string) => Promise<string>, org: string | null,
+  ask: (q: string) => Promise<string>,
 ): Promise<{ url: string; subpath: string } | null> {
-  let url = flag(argv, "--url");
-  if (!url && d.repo) {
-    const a = (await ask(
-      `\n  I'll link ${hi(host(d.repo))} to your account${org ? ` under ${dim(org)}` : ""}. ${dim("[Enter] confirm · paste another URL · [s]top")} `,
-    )).trim();
-    if (/^https?:\/\//i.test(a)) url = a;
-    else if (!a && process.stdin.isTTY) url = d.repo;
-    else {
-      note("Nothing sent — run `getuser` and I resume at this question.");
-      return null;
-    }
-  }
+  let url = flag(argv, "--url") ?? (d.repo || undefined);
   if (!url) {
     url = (await ask(
       `\n  ${warn("No git remote.")} Paste the repository or product URL (or Enter to stop — run getuser again later): `))
@@ -133,7 +120,7 @@ async function repoStep(flow: Flow, argv: string[], ask: (q: string) => Promise<
   await speak(
     `You're shipping ${bold(d.name)} — ${d.kind}${d.stack.length ? ` built on ${d.stack.join(" and ")}` : ""}.`
     + (d.description ? `\n"${d.description}" — good, a pitch is half the battle.` : ""));
-  const picked = await pickIdentity(d, argv, ask, orgOf(flow));
+  const picked = await pickIdentity(d, argv, ask);
   if (!picked) return flow;
   await speak(`${host(picked.url)}${d.readme ? ` and ${d.readme}` : ""} — that is all I need to work out who this is for.`, { delay: 8 });
   return advance("repo_identified", { repo_url: picked.url, name: d.name, subpath: picked.subpath });
@@ -397,14 +384,14 @@ async function watchFirstScan(flow: Flow, argv: string[]): Promise<Flow> {
 }
 
 // SWE-93 — a finished flow is NOT a link. A folder without getuser.yaml
-// resolves its OWN identity (remote consent, pasted URL or --url) before
+// resolves its OWN identity (detected remote, pasted URL or --url) before
 // anything is written; the project_id of a previous flow is never
 // copied — the server's resolve decides the real identity.
-export async function linkUnlinkedFolder(argv: string[], org: string | null): Promise<string | null> {
+export async function linkUnlinkedFolder(argv: string[]): Promise<string | null> {
   const ask = await makeAsk();
   try {
     const d = detectProject();
-    const picked = await pickIdentity(d, argv, ask, org);
+    const picked = await pickIdentity(d, argv, ask);
     if (!picked) return null;
     const res = await api("/v1/projects/resolve", {
       method: "POST",

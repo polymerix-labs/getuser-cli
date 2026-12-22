@@ -1,4 +1,4 @@
-import { api } from "../api.js";
+import { api, ApiError } from "../api.js";
 import { readToken } from "../creds.js";
 import { localLink, FILE } from "../yaml.js";
 import { isJson, printJson, info, say, speak, note, next, banner, dim, bold, fail } from "../out.js";
@@ -72,7 +72,22 @@ export async function guide(argv: string[]): Promise<void> {
   const { getFlow, runFlow } = await import("./onboard.js");
   // SWE-93 — getFlow throws on 401/outage/etc; those stay distinct and
   // are classified by the top-level handler, never mistaken for no flow.
-  const flow = await getFlow();
+  let flow: Awaited<ReturnType<typeof getFlow>>;
+  try {
+    flow = await getFlow();
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) {
+      // The stored token died since the last run — sign in inside THIS
+      // invocation instead of ending on "run getuser again". onboard()
+      // runs ensureAuth → device login → the server-owned flow resumes
+      // from its confirmed state; a second 401 still exits via index.ts.
+      const { clearToken } = await import("../creds.js");
+      clearToken();
+      const { onboard } = await import("./onboard.js");
+      return onboard(argv);
+    }
+    throw err;
+  }
   if (!flow.done) return runFlow(flow, argv);
   const link = localLink();
   if (link.state === "invalid") {
@@ -86,12 +101,10 @@ export async function guide(argv: string[]): Promise<void> {
   let pid = link.state === "linked" ? link.project : null;
   if (!pid) {
     // SWE-93 — a finished flow never hands its project to this folder:
-    // resolve THIS folder's own identity with explicit consent, or stop.
+    // resolve THIS folder's own identity, or stop when there is none.
     // A refusal writes nothing and sends no request.
     const { linkUnlinkedFolder } = await import("./onboard.js");
-    const org = typeof flow.org_id === "string" ? flow.org_id
-      : (typeof flow.context.org_id === "string" ? flow.context.org_id : null);
-    pid = await linkUnlinkedFolder(argv, org);
+    pid = await linkUnlinkedFolder(argv);
   }
   if (!pid) {
     banner();
