@@ -9,6 +9,7 @@ import {
 import { flag, host, openUrl, sleep } from "../types.js";
 import { ensureAuth } from "./session.js";
 import { detectProject, normalizeRepo, sanitizeUrl, syncConfig, reportSync, yamlFile } from "./project.js";
+import { collectLocalSources } from "../sources.js";
 import { discover } from "./discover.js";
 
 // SWE-53 — `getuser` is the single entrypoint. The flow itself lives
@@ -225,11 +226,57 @@ async function projectStep(flow: Flow, ask: Ask): Promise<Flow> {
   return advance("project_resolved", { project_id: res.project_id, repo_url: url, subpath });
 }
 
-async function profileStep(flow: Flow): Promise<Flow> {
+// Local evidence collection — offered when the server cannot read the
+// repo (no GitHub remote, other forge, private repo with no App), and
+// once more as the remedy when a remote read produced nothing. The
+// manifest is shown BEFORE consent; the default is no.
+async function offerLocalSources(
+  pid: string, ask: Ask,
+): Promise<boolean> {
+  const collected = collectLocalSources(process.cwd());
+  if (!collected.files.length) {
+    note("I found no readable source files in this folder.");
+    return false;
+  }
+  const kb = Math.max(1, Math.round(collected.bytes / 1024));
+  head("Read this folder", "only these files leave your machine, only for the analysis");
+  for (const f of collected.files.slice(0, 15)) say(dim(`  ${f.path}`));
+  if (collected.files.length > 15) {
+    say(dim(`  … and ${collected.files.length - 15} more`));
+  }
+  if (collected.skippedSecrets) {
+    say(dim(`  ${collected.skippedSecrets} file(s) skipped — they looked sensitive`));
+  }
+  const a = (await ask(
+    `\n  Send ${collected.files.length} file(s), ~${kb} KB, to Getuser for the product analysis? ${dim("[y]es · Enter/[n]o")} `,
+  )).trim().toLowerCase();
+  if (a !== "y" && a !== "yes") {
+    note("Nothing sent — the analysis needs the repository or these files. `getuser` resumes here.");
+    return false;
+  }
+  await api(`/v1/projects/${pid}/sources`, {
+    method: "POST", body: { files: collected.files },
+  });
+  await step(`${collected.files.length} file(s) sent for analysis`);
+  return true;
+}
+
+async function profileStep(flow: Flow, ask: Ask): Promise<Flow> {
   const pid = String(flow.context.project_id);
-  void api(`/v1/projects/${pid}/snapshot`, { method: "POST" }).catch(() => undefined);
-  const spin = spinner("Reading the product — source, README, manifests");
+  const repoUrl = String(flow.context.repo_url ?? "");
+  const serverCanRead = repoUrl.includes("github.com");
   let status = "none";
+
+  if (!serverCanRead) {
+    // No readable remote — the folder itself is the evidence, and the
+    // upload already queues the analysis on those exact bytes.
+    const sent = await offerLocalSources(pid, ask);
+    if (!sent) void api(`/v1/projects/${pid}/snapshot`, { method: "POST" }).catch(() => undefined);
+  } else {
+    void api(`/v1/projects/${pid}/snapshot`, { method: "POST" }).catch(() => undefined);
+  }
+
+  const spin = spinner("Reading the product — source, README, manifests");
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
     const p = await api(`/v1/projects/${pid}/product`) as { status: string };
@@ -238,6 +285,24 @@ async function profileStep(flow: Flow): Promise<Flow> {
     await sleep(1500);
   }
   spin.stop();
+
+  if ((status === "failed" || status === "absent") && serverCanRead) {
+    // Private repo with no App connected, or an unreachable remote —
+    // the folder under our feet is still readable, with consent.
+    const sent = await offerLocalSources(pid, ask);
+    if (sent) {
+      const spin2 = spinner("Reading the product — the files you approved");
+      const deadline2 = Date.now() + 60_000;
+      while (Date.now() < deadline2) {
+        const p = await api(`/v1/projects/${pid}/product`) as { status: string };
+        status = p.status;
+        if (status === "ready" || status === "failed") break;
+        await sleep(1500);
+      }
+      spin2.stop();
+    }
+  }
+
   if (status === "ready") await step("Product understood");
   else note("I'm still reading — the profile fills in as it lands.");
   return advance("profile_ready", { profile_status: status });
@@ -423,7 +488,7 @@ export async function runFlow(flow: Flow, argv: string[]): Promise<void> {
       switch (current.step) {
         case "signed_in": current = await repoStep(current, argv, ask); break;
         case "repo_identified": current = await projectStep(current, ask); break;
-        case "project_resolved": current = await profileStep(current); break;
+        case "project_resolved": current = await profileStep(current, ask); break;
         case "profile_ready": current = await verifyStep(current, ask); break;
         case "profile_verified": current = await explainStep(current); break;
         case "discovery_explained": current = await channelsStep(current, ask); break;
