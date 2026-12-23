@@ -11,6 +11,7 @@ import { ensureAuth } from "./session.js";
 import { detectProject, normalizeRepo, sanitizeUrl, syncConfig, reportSync, yamlFile } from "./project.js";
 import { collectLocalSources } from "../sources.js";
 import { discover } from "./discover.js";
+import { spinnerFrame } from "../live/footer.js";
 
 // SWE-53 — `getuser` is the single entrypoint. The flow itself lives
 // server-side (onboarding_flows): this file renders the current step and
@@ -27,7 +28,7 @@ export type Flow = {
 type Channel = {
   id: string; label: string; status: string;
   connect: { type: string };
-  capabilities: { can_discover?: boolean };
+  capabilities: { can_discover?: boolean; discovers_publicly?: boolean };
 };
 
 // Questions go through one seam. TTY → readline; non-TTY (CI, pipes,
@@ -93,9 +94,24 @@ async function pickIdentity(
 ): Promise<{ url: string; subpath: string } | null> {
   let url = flag(argv, "--url") ?? (d.repo || undefined);
   if (!url) {
-    url = (await ask(
-      `\n  ${warn("No git remote.")} Paste the repository or product URL (or Enter to stop — run getuser again later): `))
-      .trim();
+    say(`${warn("No Git remote.")} Paste the repository or product URL and press Enter.`);
+    say(dim("Press Enter without a URL to stop and resume later."));
+    const animate = process.stdin.isTTY && process.stderr.isTTY && !process.env.CI
+      && !process.env.GETUSER_NO_MOTION && !process.env.NO_COLOR && !process.argv.includes("--json");
+    let tick = 0;
+    const timer = animate ? setInterval(() => {
+      process.stderr.write(`\r  ${spinnerFrame(++tick)} URL: `);
+    }, 120) : undefined;
+    const stop = () => {
+      if (timer) clearInterval(timer);
+    };
+    if (timer) process.stdin.once("data", stop);
+    try {
+      url = (await ask(`  ${timer ? spinnerFrame(0) : ">"} URL: `)).trim();
+    } finally {
+      stop();
+      process.stdin.removeListener("data", stop);
+    }
     if (!url) {
       note("Nothing to identify yet — run `getuser` inside your project (or with --url) and I resume from here.");
       return null;
@@ -228,7 +244,6 @@ async function projectStep(flow: Flow, ask: Ask): Promise<Flow> {
 
 type ProductRead = { status: string; pending_refresh?: boolean };
 
-const ANALYSIS_PHASE_MS = Number(process.env.GETUSER_ANALYSIS_WAIT_MS ?? 90_000);
 const MAX_ANALYSIS_ATTEMPTS = 3;
 
 async function getProduct(pid: string): Promise<ProductRead> {
@@ -276,13 +291,14 @@ async function sendLocalSources(pid: string, dir: string): Promise<boolean> {
 async function analyzeUntilSettled(
   pid: string, flow: Flow,
 ): Promise<"ready" | "running" | "failed"> {
+  const ANALYSIS_PHASE_MS = Number(process.env.GETUSER_ANALYSIS_WAIT_MS ?? 90_000);
   const poll = async (ms: number): Promise<"ready" | "running" | "failed"> => {
     const end = Date.now() + ms;
     while (Date.now() < end) {
       const p = await getProduct(pid);
       if (p.status === "ready") return "ready";
       if (p.status === "failed" && !p.pending_refresh) return "failed";
-      await sleep(1500);
+      await sleep(Math.min(1500, Math.max(0, end - Date.now())));
     }
     return "running";
   };
@@ -343,7 +359,7 @@ async function verifyStep(flow: Flow, ask: (q: string) => Promise<string>): Prom
   let p = await api(`/v1/projects/${pid}/product`) as {
     status: string; tagline?: string; product_type?: string;
     capabilities?: { claim: string; status?: string; source?: string }[];
-    limitations?: { claim: string }[]; audiences?: { segment: string }[];
+    limitations?: { claim: string }[]; audiences?: (string | { segment: string })[];
     unknowns?: unknown[]; sources?: unknown[];
   };
   // SWE-94 — nothing is confirmed before the profile actually landed:
@@ -386,9 +402,8 @@ async function verifyStep(flow: Flow, ask: (q: string) => Promise<string>): Prom
   if (p.unknowns?.length) {
     say(dim(`${p.unknowns.length} thing${p.unknowns.length > 1 ? "s" : ""} I couldn't source yet — corrections land as overlays, never silent edits.`));
   }
-  if (p.audiences?.length) {
-    say(dim(`for ${p.audiences.slice(0, 3).map((a) => a.segment).join(", ")}`));
-  }
+  const audiences = (p.audiences ?? []).map((a) => typeof a === "string" ? a : a?.segment).filter(Boolean);
+  if (audiences.length) say(dim(`for ${audiences.slice(0, 3).join(", ")}`));
   info("");
   const productUrl = `${flow.console_url}/app/projects/${pid}/product`;
   const a = (await ask(
@@ -420,14 +435,13 @@ async function explainStep(flow: Flow): Promise<Flow> {
   const connected = new Set(conns.connections.map((c) => c.provider));
   const discoverable = channels.channels.filter(
     (c) => c.status === "ready" && c.capabilities.can_discover);
-  const queried = discoverable.filter(
-    (c) => c.connect.type === "none" || connected.has(c.id));
-  const skipped = discoverable.filter(
-    (c) => c.connect.type !== "none" && !connected.has(c.id));
+  const queried = discoverable.filter((c) => c.capabilities.discovers_publicly || connected.has(c.id));
+  const skipped = discoverable.filter((c) => c.capabilities.discovers_publicly === false && !connected.has(c.id));
   info("");
   head("How I find your users");
   await speak(
-    `I listen on ${bold(String(queried.length))} networks already — ${queried.slice(0, 5).map((c) => c.label).join(", ")}${queried.length > 5 ? "…" : ""}.`
+    (queried.length ? `I can search ${queried.map((c) => c.label).join(", ")}.`
+      : "I look for public discussions about the problems your product solves.")
     + (skipped.length
       ? ` ${bold(String(skipped.length))} more unlock once connected — people ask for products like yours there too.`
       : "")
@@ -530,6 +544,10 @@ export async function runFlow(flow: Flow, argv: string[]): Promise<void> {
     let current = flow;
     while (!current.done) {
       const before = current.step;
+      // The live view owns raw input; readline must not echo its shortcuts.
+      if (before === "channels_done" || before === "first_discovery") {
+        (ask as { close?: () => void }).close?.();
+      }
       switch (current.step) {
         case "signed_in": current = await repoStep(current, argv, ask); break;
         case "repo_identified": current = await projectStep(current, ask); break;
