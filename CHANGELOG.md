@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.2](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.26.1...getuser-cli-v0.26.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **cli:** resumable onboarding URL prompt and honest live discover view ([#105](https://github.com/polymerix-labs/getuser-cli/issues/105)) ([a10ccb5](https://github.com/polymerix-labs/getuser-cli/commit/a10ccb57b7bdbdadd52ad8b46d35f3b077060c5e))
+
 ## [0.26.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.26.0...getuser-cli-v0.26.1) (2026-12-22)
 
 
