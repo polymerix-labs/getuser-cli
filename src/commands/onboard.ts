@@ -8,9 +8,13 @@ import {
 } from "../out.js";
 import { flag, host, openUrl, sleep } from "../types.js";
 import { ensureAuth } from "./session.js";
-import { detectProject, normalizeRepo, sanitizeUrl, syncConfig, reportSync, yamlFile } from "./project.js";
+import { detectProject, normalizeRepo, sanitizeUrl, syncConfig, reportSync, yamlFile,
+  chooseYamlRecovery, repairYamlLink, isGenericFolder,
+  probeProject, tryAccountProjects, tryIdentity, canAskUser } from "./project.js";
 import { collectLocalSources } from "../sources.js";
 import { discover } from "./discover.js";
+import { writeSelection, writeFolderException, yamlFingerprint } from "../state.js";
+import { readFileSync } from "node:fs";
 import { spinnerFrame } from "../live/footer.js";
 
 // SWE-53 — `getuser` is the single entrypoint. The flow itself lives
@@ -134,38 +138,177 @@ async function pickIdentity(
 async function repoStep(flow: Flow, argv: string[], ask: (q: string) => Promise<string>): Promise<Flow> {
   const d = detectProject();
   head("Let me look around", "this stays on your machine");
-  await speak(
-    `You're shipping ${bold(d.name)} — ${d.kind}${d.stack.length ? ` built on ${d.stack.join(" and ")}` : ""}.`
-    + (d.description ? `\n"${d.description}" — good, a pitch is half the battle.` : ""));
-  const picked = await pickIdentity(d, argv, ask);
+  const generic = isGenericFolder(d);
+  await speak(generic
+    ? "This folder doesn't look like a project — no git remote, no manifest."
+      + " Tell me what you're building and I'll find its home."
+    : `You're shipping ${bold(d.name)} — ${d.kind}${d.stack.length ? ` built on ${d.stack.join(" and ")}` : ""}.`
+      + (d.description ? `\n"${d.description}" — good, a pitch is half the battle.` : ""));
+
+  // Diagnose getuser.yaml BEFORE asking for a URL — a broken link must
+  // surface now, not after the user does the work. The file is only
+  // ever read here; every write stays behind an explicit choice.
+  const link = localLink();
+  let presetMode: "separate" | "repair" | null = null;
+  let presetProject: ProjectRow | null = null;
+  if (link.state === "invalid" || link.state === "unlinked" || link.state === "special") {
+    const decision = await chooseYamlRecovery(link.state, ask);
+    if (decision === "cancel") return flow;
+    presetMode = decision;
+  } else if (link.state === "linked") {
+    // One cheap probe: an explicit denial means the link cannot stand.
+    // Anything inconclusive (outage, 5xx) is NOT a verdict — the URL
+    // step proceeds and projectStep's resolve stays authoritative.
+    let denied = false;
+    try { denied = !(await probeProject(link.project)); }
+    catch { /* unknown — let the resolve decide later */ }
+    if (denied) {
+      const acc = await tryAccountProjects();
+      if (acc) {
+        const choice = await offerLinkChoice(ask, link.project,
+          `This folder is linked to ${hi(link.project)} but that project isn't accessible here.`,
+          async () => acc);
+        if (choice.kind === "picked") {
+          presetMode = "separate";
+          presetProject = choice.project;
+        } else if (choice.kind === "cancel") {
+          return flow;
+        }
+        // keep/unavailable → proceed; projectStep handles the conflict.
+      }
+    }
+  }
+
+  // A project already picked in the diagnostic carries its URL — asking
+  // for it again would be a pointless round-trip.
+  const picked = presetProject?.url
+    ? { url: sanitizeUrl(presetProject.url), subpath: presetProject.subpath ?? "" }
+    : await pickIdentity(d, argv, ask);
   if (!picked) return flow;
   await speak(`${host(picked.url)}${d.readme ? ` and ${d.readme}` : ""} — that is all I need to work out who this is for.`, { delay: 8 });
-  return advance("repo_identified", { repo_url: picked.url, name: d.name, subpath: picked.subpath });
+  return advance("repo_identified", {
+    repo_url: picked.url,
+    // A generic folder's name is never a product name — derive it from
+    // the consented URL instead of sending "projects" or "Desktop".
+    name: generic ? (nameFromUrl(picked.url) || d.name) : d.name,
+    subpath: picked.subpath,
+    ...(presetMode ? { link_mode: presetMode } : {}),
+    ...(presetProject ? { project_id: presetProject.id } : {}),
+  });
 }
 
 type Ask = (q: string) => Promise<string>;
+type ProjectRow = { id: string; name?: string; url?: string; subpath?: string };
+
+// A generic folder has no product identity — the name sent to resolve
+// comes from the consented URL (repo or host), never from folder names
+// like "projects" or "Desktop".
+function nameFromUrl(url: string): string {
+  try {
+    const u = new URL(url.includes("://") ? url : `https://${url}`);
+    const seg = u.pathname.split("/").filter(Boolean).pop();
+    const base = (seg ?? u.hostname).replace(/\.git$/, "")
+      .replace(/[-_]+/g, " ").trim();
+    return base || u.hostname;
+  } catch {
+    return "";
+  }
+}
+
+// The three-way answer to "the folder's link cannot stand": pick another
+// accessible project (continue without touching the file), keep the link
+// and let the server decide, or stop. `unavailable` means the account's
+// project list could not be read — callers fall back to the safe refusal.
+type LinkChoice = { kind: "picked"; project: ProjectRow } | { kind: "keep" } | { kind: "cancel" } | { kind: "unavailable" };
+
+async function offerLinkChoice(
+  ask: Ask, excludeId: string | null, intro: string,
+  loadIds: () => Promise<{ me: { user_id: string }; org: { org_id: string }; projects: ProjectRow[] }>,
+): Promise<LinkChoice> {
+  // A bare pipe with no scripted answers cannot answer the picker —
+  // don't even spend the project-list request; the caller stops cleanly.
+  if (!canAskUser()) return { kind: "cancel" };
+  let ids: Awaited<ReturnType<typeof loadIds>>;
+  try {
+    ids = await loadIds();
+  } catch {
+    return { kind: "unavailable" };
+  }
+  const choices = ids.projects.filter((p) => p.id !== excludeId).slice(0, 6);
+  const list = choices.map((p, i) => `  ${i + 1}. ${p.name ?? p.id}  ${dim(p.url ?? "")}`).join("\n");
+  const answer = (await ask(
+    `\n  ${intro}\n  ${dim("Your file is unchanged. What should I do?")}\n`
+    + (list ? `${list}\n` : "")
+    + `  ${dim("[Enter] stop · [number] use a different project · [k]eep the link")}`,
+  )).trim().toLowerCase();
+  if (answer === "k" || answer === "keep") return { kind: "keep" };
+  const idx = Number(answer) - 1;
+  if (Number.isInteger(idx) && idx >= 0 && idx < choices.length) {
+    return { kind: "picked", project: choices[idx]! };
+  }
+  return { kind: "cancel" };
+}
 
 async function projectStep(flow: Flow, ask: Ask): Promise<Flow> {
   const d = detectProject();
-
-  // SWE-93 — inspect the file BEFORE anything goes remote. An unreadable
-  // or project-less getuser.yaml stops here with zero requests; a linked
-  // folder is sent up front so the server can never create a duplicate
-  // identity underneath it. Bytes, comments and the SDK key stay the
-  // user's — exclusive create, never an overwrite.
   const link = localLink();
-  if (link.state === "invalid") {
-    fail(4, `${FILE} is here but I can't read it — I left every byte untouched.`
-      + ` Fix the YAML or move the file aside, then run getuser again.`);
+  const mode = String(flow.context.link_mode ?? "");
+  const preset = String(flow.context.project_id ?? "");
+
+  // getuser.yaml that cannot name a project gets a decision BEFORE any
+  // project request — continue separately, repair after backup, or stop.
+  const yamlIssue = link.state === "invalid" || link.state === "unlinked" || link.state === "special";
+  let effectiveMode = mode;
+  if (yamlIssue && !effectiveMode) {
+    effectiveMode = await chooseYamlRecovery(link.state, ask);
+    if (effectiveMode === "cancel") {
+      fail(4, `${FILE} is here but ${link.state === "invalid" ? "I can't read it"
+        : link.state === "special" ? "it's a link or special file"
+        : "it has no project link"}`
+        + " — I left it untouched. Run getuser interactively to choose, or move the file aside.");
+    }
   }
-  if (link.state === "unlinked") {
-    fail(4, `${FILE} already exists here without a project link — I left it untouched.`
-      + ` Move it aside or add the project id yourself, then run getuser again.`);
-  }
+
+  let idsCache: { me: { user_id: string }; org: { org_id: string }; projects: ProjectRow[] } | null = null;
+  const loadIds = async () => {
+    if (!idsCache) {
+      const acc = await tryAccountProjects();
+      if (!acc) throw new Error("account context unavailable");
+      idsCache = acc;
+    }
+    return idsCache;
+  };
 
   const ctxUrl = sanitizeUrl(String(flow.context.repo_url ?? ""));
   const ctxSubpath = String(flow.context.subpath ?? "");
   const folderUrl = d.repo ? sanitizeUrl(d.repo) : null;
+  const linkedPid = link.state === "linked" ? link.project : null;
+  const separate = effectiveMode === "separate";
+
+  const yamlHash = link.state === "special" ? null : (() => {
+    try { return yamlFingerprint(readFileSync(FILE, "utf8")); } catch { return null; }
+  })();
+  const finishSeparate = async (pid: string, url: string, subpath: string): Promise<Flow> => {
+    let ids: Awaited<ReturnType<typeof loadIds>>;
+    try {
+      ids = await loadIds();
+    } catch {
+      fail(4, "I couldn't reach your account to record the project choice"
+        + " — nothing was written. Run getuser again.");
+    }
+    writeSelection(ids.me.user_id, ids.org.org_id, pid);
+    if (yamlHash !== null) {
+      writeFolderException(process.cwd(), ids.me.user_id, ids.org.org_id, pid, yamlHash);
+    }
+    return advance("project_resolved", { project_id: pid, repo_url: url, subpath });
+  };
+
+  // A project explicitly picked before the URL step wins: the folder
+  // stays unlinked, the file untouched, no second resolve needed.
+  if (preset && mode === "separate") {
+    return finishSeparate(preset, String(flow.context.repo_url ?? ""),
+      String(flow.context.subpath ?? ""));
+  }
 
   // SWE-93 — this step can run in a DIFFERENT folder than the one that
   // collected repo_url. When the folder's own repo disagrees with the
@@ -198,33 +341,115 @@ async function projectStep(flow: Flow, ask: Ask): Promise<Flow> {
     subpath = scope;
   }
 
-  const name = d.name;
+  const name = isGenericFolder(d) ? (nameFromUrl(url) || d.name) : d.name;
+  const resolveBody: Record<string, unknown> = { name, url, subpath };
+  // The old link travels only while it still governs — an explicit
+  // separate/repair choice omits it on purpose, never by accident.
+  if (linkedPid && !separate && effectiveMode !== "repair") {
+    resolveBody.linked_project_id = linkedPid;
+  }
+
   let res: { project_id: string; name?: string; url?: string; resolved: boolean; sdk?: { token?: string } };
   try {
     res = await api("/v1/projects/resolve", {
-      method: "POST",
-      body: {
-        name, url, subpath,
-        ...(link.state === "linked" ? { linked_project_id: link.project } : {}),
-      },
+      method: "POST", body: resolveBody,
     }) as typeof res;
   } catch (err) {
     if (err instanceof ApiError && err.code === "project_conflict") {
       const resolvedTo = (err.body as { detail?: { project_id?: string } }).detail?.project_id;
-      fail(4, `This folder is already linked to ${link.state === "linked" ? link.project : "another project"}`
-        + `${resolvedTo ? ` — this repo resolves to ${resolvedTo}` : ""}. I left ${FILE} untouched.`
-        + ` Edit the project id yourself if you really mean to switch.`);
+      const choice = await offerLinkChoice(ask, linkedPid, linkedPid
+        ? `This folder is linked to ${hi(linkedPid)} but that project isn't accessible here.`
+          + `${resolvedTo ? ` The URL resolves to ${hi(resolvedTo)}.` : ""}`
+        : "This folder's configuration cannot stand — pick the project to work with.",
+        loadIds);
+      if (choice.kind === "picked") return finishSeparate(choice.project.id, url, subpath);
+      if (choice.kind === "keep") {
+        try {
+          res = await api("/v1/projects/resolve", {
+            method: "POST",
+            body: { ...resolveBody,
+              ...(linkedPid ? { linked_project_id: linkedPid } : {}) },
+          }) as typeof res;
+        } catch (err2) {
+          if (err2 instanceof ApiError && err2.code === "project_conflict") {
+            note("The linked project still conflicts — nothing was written.");
+            return flow;
+          }
+          throw err2;
+        }
+      } else {
+        if (choice.kind === "unavailable") {
+          fail(4, `This folder is already linked to ${linkedPid ?? "another project"}`
+            + `${resolvedTo ? ` — this repo resolves to ${resolvedTo}` : ""}.`
+            + ` I left ${FILE} untouched.`);
+        }
+        note("Stopped — run `getuser` again to resume.");
+        // A scripted session (tests, CI) stops cleanly; a bare pipe gets
+        // the explicit refusal code the contract expects.
+        if (process.env.GETUSER_ANSWERS === undefined) {
+          fail(4, "The project conflict is unresolved — nothing was written.");
+        }
+        return flow;
+      }
+    } else {
+      throw err;
     }
-    throw err;
   }
-  if (link.state === "linked") {
-    // Server guarantees linked resolves only ever return the linked
-    // project — defend anyway if they ever disagree.
-    if (res.project_id !== link.project) {
-      fail(4, `This folder is already linked to ${link.project} — I left ${FILE} untouched.`
+
+  if (separate) {
+    // The file stays byte-identical; the choice lives in the private
+    // per-account state and is honored by every later command.
+    return finishSeparate(res.project_id, url, subpath);
+  }
+
+  if (linkedPid && res.project_id !== linkedPid) {
+    // The URL resolved to a different project than the link — the same
+    // explicit choice applies: keep the link, work separately, or stop.
+    const choice = await offerLinkChoice(ask, linkedPid,
+      `This folder is linked to ${hi(linkedPid)} but this URL resolves to ${hi(res.project_id)}.`,
+      loadIds);
+    if (choice.kind === "picked") return finishSeparate(choice.project.id, url, subpath);
+    if (choice.kind === "keep") {
+      return advance("project_resolved", {
+        project_id: linkedPid, repo_url: ctxUrl, subpath: ctxSubpath,
+      });
+    }
+    if (choice.kind === "unavailable") {
+      fail(4, `This folder is already linked to ${linkedPid} — I left ${FILE} untouched.`
         + ` Edit the project id yourself if you really mean to switch.`);
     }
+    note("Stopped — run `getuser` again to resume.");
+    if (process.env.GETUSER_ANSWERS === undefined) {
+      fail(4, "The project link conflict is unresolved — nothing was written.");
+    }
+    return flow;
+  }
+
+  if (effectiveMode === "repair" && link.state !== "special") {
+    // Repair = backup the exact bytes, then a fresh safe file for the
+    // resolved project — rules, comments and keys never cross products.
+    repairYamlLink(res.project_id, res.sdk?.token ?? "");
+    await step(`${FILE} repaired`, "the previous file is backed up privately");
+    if (!res.resolved) reportSync(await syncConfig(res.project_id, url || undefined, ask));
+    return advance("project_resolved", { project_id: res.project_id, repo_url: url, subpath });
+  }
+
+  if (linkedPid) {
+    // res.project_id === linkedPid here — a different resolution was
+    // handled by the choice above, never silently.
     await step(`Already linked — ${FILE} points to ${res.project_id}`);
+  } else if (isGenericFolder(d)) {
+    // A generic folder (no git, no manifest) never receives a file —
+    // the account-level selection is the record.
+    let ids: Awaited<ReturnType<typeof loadIds>>;
+    try {
+      ids = await loadIds();
+    } catch {
+      fail(4, "I couldn't reach your account to record the project choice"
+        + " — nothing was written. Run getuser again.");
+    }
+    writeSelection(ids.me.user_id, ids.org.org_id, res.project_id);
+    await step(`Project connected — ${res.project_id}`, "nothing was added to this folder");
   } else {
     try {
       writeExclusive(yamlFile(res.project_id, res.sdk?.token ?? ""));
@@ -235,10 +460,12 @@ async function projectStep(flow: Flow, ask: Ask): Promise<Flow> {
     await step(`${FILE} written`, res.resolved
       ? "linked to the project that already exists for this repo — never a duplicate"
       : "your distribution rules, in Git with your code");
+    try {
+      const id = await tryIdentity();
+      if (id) writeSelection(id.me.user_id, id.org.org_id, res.project_id);
+    } catch { /* the yaml is the record here — selection is best-effort */ }
   }
   if (!res.resolved) reportSync(await syncConfig(res.project_id, url || undefined, ask));
-  // Keep the flow's identity in step with what was actually linked, so
-  // a later resume in THIS folder never re-derives a stale answer.
   return advance("project_resolved", { project_id: res.project_id, repo_url: url, subpath });
 }
 
@@ -519,8 +746,17 @@ export async function linkUnlinkedFolder(argv: string[]): Promise<string | null>
     if (!picked) return null;
     const res = await api("/v1/projects/resolve", {
       method: "POST",
-      body: { name: d.name, url: picked.url, subpath: picked.subpath },
+      body: { name: isGenericFolder(d) ? (nameFromUrl(picked.url) || d.name) : d.name,
+              url: picked.url, subpath: picked.subpath },
     }) as { project_id: string; resolved: boolean; sdk?: { token?: string } };
+    if (isGenericFolder(d)) {
+      // A generic folder never receives a file — the resolved project
+      // becomes the account-level selection instead.
+      const id = await tryIdentity();
+      if (id) writeSelection(id.me.user_id, id.org.org_id, res.project_id);
+      info(`  ${dim(`project ${res.project_id} selected — nothing was added to this folder`)}\n`);
+      return res.project_id;
+    }
     try {
       writeExclusive(yamlFile(res.project_id, res.sdk?.token ?? ""));
     } catch {

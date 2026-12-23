@@ -1,5 +1,6 @@
 import { api, ApiError } from "../api.js";
 import { readToken, writeToken, clearToken } from "../creds.js";
+import { clearIdentities } from "../state.js";
 import { info, fail, head, say, step, spinner, note, bold, dim, hi, ok } from "../out.js";
 import { openUrl, sleep } from "../types.js";
 
@@ -47,5 +48,8 @@ async function login(): Promise<void> {
 
 export function logout(): void {
   clearToken();
+  // Cached account identities are token-scoped hints — dropping them on
+  // sign-out means the next login re-resolves instead of reusing.
+  try { clearIdentities(); } catch { /* state cleanup is best-effort */ }
   info(`  ${ok("✓")} Signed out — the local token is gone. Your projects and runs are untouched.`);
 }

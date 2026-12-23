@@ -59,6 +59,18 @@ async function seenRequests(): Promise<{ method: string; url: string }[]> {
   return res.json() as Promise<{ method: string; url: string }[]>;
 }
 
+// needProject resolves the destination first (identity + authorized
+// probe reads). Sequence assertions strip that leading prefix — the
+// command's own calls are still checked exactly.
+function stripProbes<T extends { method: string; url: string }>(journal: T[]): T[] {
+  const out = [...journal];
+  while (out.length && out[0].method === "GET"
+    && (out[0].url === "/v1/me" || /^\/v1\/projects\/[^/]+\/sdk$/.test(out[0].url))) {
+    out.shift();
+  }
+  return out;
+}
+
 async function streamConnections(project?: string): Promise<
   { project: string; engine: string; lastEventId: string | null }[]> {
   const res = await stubGet("/__streams");
@@ -294,7 +306,7 @@ test("product correct applies on the previewed revision — real PATCH, decodabl
   const r = run(["product", "correct", "exports-parquet", "--status", "planned",
     "--reason", "roadmap says Q3", "--yes"], cwd);
   assert.equal(r.status, 0, r.stderr.slice(-500));
-  const seen = await seenRequests();
+  const seen = stripProbes(await seenRequests());
   assert.equal(seen[0].method, "GET");
   assert.match(seen[0].url, /\/product$/);
   const patch = seen.find((s) => s.method === "PATCH")!;
@@ -357,7 +369,7 @@ test("product correct: 409 → re-read the current version, exit 4, no auto-reap
     "--reason", "roadmap", "--yes"], cwd);
   assert.equal(r.status, 4, `conflict must exit 4 — stderr: ${r.stderr.slice(-400)}`);
   assert.match(r.stderr, /snap_2\.0/);
-  const seen = await seenRequests();
+  const seen = stripProbes(await seenRequests());
   const order = seen.map((s) => `${s.method} ${s.url.replace(/.*\/v1\/projects\/[^/]+/, "")}`);
   assert.deepEqual(order, ["GET /product",
                            "PATCH /product/capabilities/exports-csv",

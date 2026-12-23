@@ -76,6 +76,10 @@ test("empty inbox renders the done-for-today message", async () => {
 
 test("--unread and --kind reach the query string", async () => {
   await inbox(["--unread", "--kind", "reply", "--json"]);
-  assert.match(calls[0].url, /unread=true/);
-  assert.match(calls[0].url, /kind=reply/);
+  // needProject may probe identity/link access first — assert on the
+  // inbox request itself, not on call order.
+  const inboxCall = calls.find((c) => c.url.includes("/inbox"));
+  assert.ok(inboxCall, "an inbox request was made");
+  assert.match(inboxCall!.url, /unread=true/);
+  assert.match(inboxCall!.url, /kind=reply/);
 });

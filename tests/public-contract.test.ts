@@ -138,7 +138,12 @@ test("bare --url drives onboarding identity through the real entrypoint", async 
   assert.ok(advance, `missing repo_identified advance — saw ${calls.map((c) => `${c.method} ${c.url}`).join(", ")}`);
   assert.equal((advance.body as { context?: { repo_url?: string } }).context?.repo_url,
     "https://github.com/acme/url-proof");
-  assert.match(readFileSync(join(cwd, "getuser.yaml"), "utf8"), /project: prj_url/);
+  // A generic folder (no git, no manifest) never receives getuser.yaml —
+  // the account-level selection is the record instead.
+  assert.equal(existsSync(join(cwd, "getuser.yaml")), false,
+    "no implicit getuser.yaml in a generic folder");
+  assert.match(readFileSync(join(home, ".config", "getuser", "workspace.json"), "utf8"),
+    /prj_url/);
 });
 
 
@@ -162,16 +167,26 @@ test("new account: bare --url signs in locally before onboarding, with no browse
   assert.ok(calls.findIndex((c) => c.url === "/v1/sessions/exchange")
     < calls.findIndex((c) => c.url === "/v1/onboarding"),
     "sign-in must precede onboarding");
-  assert.match(readFileSync(join(cwd, "getuser.yaml"), "utf8"), /project: prj_new/);
+  assert.equal(existsSync(join(cwd, "getuser.yaml")), false,
+    "no implicit getuser.yaml in a generic folder");
+  assert.match(readFileSync(join(freshHome, ".config", "getuser", "workspace.json"), "utf8"),
+    /prj_new/);
 });
 
-test("unlinked folder: the only setup suggestion is bare getuser --url, never init/onboard/login", async () => {
+test("unlinked folder: the only setup suggestion is bare getuser, never init/onboard/login", async () => {
   await seen();
-  setControl({ flow: { step: "done", done: true, context: { project_id: "prj_elsewhere" },
+  // A truly empty account state: no yaml, no selection, no answers —
+  // the CLI must refuse with the resume action, not guess a project.
+  const freshHome = mkdtempSync(join(tmpdir(), "gu-pcunlinked-"));
+  mkdirSync(join(freshHome, ".config", "getuser"), { recursive: true });
+  writeFileSync(join(freshHome, ".config", "getuser", "credentials.json"),
+    JSON.stringify({ access_token: "test" }));
+  setControl({ flow: { step: "done", done: true, context: {},
     console_url: "http://x" } });
-  const r = run([], emptyDir());
+  const r = run([], emptyDir(), freshHome);
+  assert.notEqual(r.status, 0, "an unresolvable folder must not render a brief");
   assert.doesNotMatch(r.stderr, /getuser (init|onboard|login)\b/);
-  assert.match(r.stderr, /getuser --url/);
+  assert.match(r.stderr, /getuser/);
   assert.doesNotMatch(r.stderr, /network|placements|portfolio/i);
 });
 

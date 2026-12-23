@@ -8,9 +8,9 @@ import { needProject } from "./project.js";
 
 export async function sdk(argv: string[]): Promise<void> {
   await ensureAuth();
-  const pid = needProject();
+  const { pid } = await needProject();
   const token = readConfig()?.sdk?.token;
-  if (!token) fail(4, `No SDK key in ${FILE}. It is written on the first "getuser" run.`);
+  if (!token) fail(4, `No SDK key here — the key lives in ${FILE}. Run "getuser" inside your project folder to link it first; nothing is written from other folders.`);
   if (isJson(argv)) return printJson({ project_id: pid, token });
   const st = await api(`/v1/projects/${pid}/sdk`) as { state: string };
   banner("Measure what happens after the click.");

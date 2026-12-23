@@ -48,3 +48,16 @@ export function run(args: string[]) {
     cwd,
   });
 }
+
+// needProject resolves the destination before the command runs: an
+// identity read and an authorized project probe. They are reads, never
+// mutations — sequence assertions strip this leading resolution prefix
+// and keep checking the command's own calls exactly.
+export function stripProbes<T extends { method: string; url: string }>(journal: T[]): T[] {
+  const out = [...journal];
+  while (out.length && out[0].method === "GET"
+    && (out[0].url === "/v1/me" || /^\/v1\/projects\/[^/]+\/sdk$/.test(out[0].url))) {
+    out.shift();
+  }
+  return out;
+}

@@ -28,7 +28,7 @@ const flag = (argv: string[], name: string): string | null => {
 };
 
 export async function notifications(argv: string[]): Promise<void> {
-  const pid = needProject();
+  const { pid } = await needProject();
   const freq = argv.includes("--off") ? "off"
     : argv.includes("--weekly") ? "weekly"
     : argv.includes("--daily") ? "daily"

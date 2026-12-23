@@ -277,6 +277,12 @@ const productV2 = [
 ];
 
 const canned = [
+  // Account-level reads used by the CLI's destination resolution:
+  // identity and the org's project list.
+  [/^GET \/v1\/me$/, () => control().me
+    ?? { user_id: "usr_test", orgs: [{ org_id: "org_test", role: "owner" }] }],
+  [/^GET \/v1\/projects$/, () => control().projects ?? { projects: [
+    { id: PID, name: "Smoke", url: "https://example.test/smoke", org_id: "org_test" }] }],
   // SWE-108 — an action carries an immutable content revision; approve
   // binds to the revision actually read (expected_revision), a stale
   // one 409s with the current revision. action_revision_at_approve
