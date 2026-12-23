@@ -147,10 +147,15 @@ async function journey() {
         `got ${disc.stdout.slice(0, 160)}`);
 
   // a write must reach the contracted route with the decoded body —
-  // a command that only lists instead of acting turns this red
+  // a command that only lists instead of acting turns this red.
+  // needProject resolves the destination first: leading GET probes
+  // (identity, authorized project read) are reads, not mutations —
+  // the mutation set is still asserted exactly.
+  const isProbe = (r) => r.method === "GET"
+    && (r.url === "/v1/me" || /^\/v1\/projects\/[^/]+\/sdk$/.test(r.url));
   await seen();
   const share = run(["share", "--on", "calendar", "--json"], proj);
-  const shareSeen = await seen();
+  const shareSeen = (await seen()).filter((r) => !isProbe(r));
   check("share --on exits 0", share.status === 0, share.stderr?.slice(0, 200));
   check("share --on issues exactly one decoded PUT",
         shareSeen.length === 1 && shareSeen[0].method === "PUT"
