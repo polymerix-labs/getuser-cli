@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.26.2...getuser-cli-v0.27.0) (2026-12-23)
+
+
+### Features
+
+* **cli:** recoverable project destination selection ([#107](https://github.com/polymerix-labs/getuser-cli/issues/107)) ([9f1a6ff](https://github.com/polymerix-labs/getuser-cli/commit/9f1a6ffa09613381a5e47de38e7a527f849b4e39))
+
 ## [0.26.2](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.26.1...getuser-cli-v0.26.2) (2026-12-23)
 
 
