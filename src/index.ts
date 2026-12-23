@@ -5,6 +5,7 @@ import { info } from "./out.js";
 import * as cmd from "./commands.js";
 import { registry } from "./registry.js";
 import { validateCommandArgs } from "./argv.js";
+import { maybeOfferUpdate } from "./update.js";
 
 const argv = process.argv.slice(2);
 const [name] = argv;
@@ -27,6 +28,10 @@ if (name === "--help" || name === "-h" || name === "help") {
       process.exit(0);
     }
     if (!spec) cmd.validateBareArgs(argv);
+    // Every command — bare getuser included — gets the update check
+    // first: a newer release is offered once, never forced, and never
+    // at the cost of blocking the command itself.
+    await maybeOfferUpdate();
     // Handlers always receive argv without the command name — one
     // convention for every command (SWE-65/70).
     if (spec) validateCommandArgs(name, argv.slice(1));
