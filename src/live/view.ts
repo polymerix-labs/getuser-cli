@@ -85,8 +85,10 @@ export type ViewHooks<S> = {
   // or null when nothing visible changed.
   apply: (state: S, event: StreamEvent) => string | null;
   // Render the body to stderr. Called once up front, then only on
-  // resync or terminal resize — never per tick, never per event.
-  render: (state: S) => void;
+  // resync — never per tick, never per event.
+  render: (state: S) => void | Promise<void>;
+  liveSummary?: (state: S) => string[];
+  refreshSummary?: (state: S) => Promise<void>;
   // Incremental output for one event: the new lines are appended under
   // the existing body instead of reprinting the screen. When absent,
   // events only touch the footer.
@@ -121,7 +123,7 @@ export async function runView<S>(argv: string[], opts: Options, hooks: ViewHooks
   if (mode === "once") {
     let s: S;
     try { s = await hooks.initial(); } catch (err) { exitForInitialError(err); }
-    hooks.render(s!);
+    await hooks.render(s!);
     return;
   }
   if (mode === "json") {
@@ -190,7 +192,7 @@ export async function runView<S>(argv: string[], opts: Options, hooks: ViewHooks
     if (!n || !process.stderr.isTTY) return;
     process.stderr.write(`\x1b[${n}A`);
     for (let i = 0; i < n; i++) process.stderr.write("\x1b[2K" + (i < n - 1 ? "\x1b[1B" : ""));
-    process.stderr.write(`\x1b[${n - 1}A\r`);
+    process.stderr.write(n > 1 ? `\x1b[${n - 1}A\r` : "\r");
     footerRows = 0;
     regionRows = 0;
   };
@@ -198,7 +200,7 @@ export async function runView<S>(argv: string[], opts: Options, hooks: ViewHooks
   const drawLive = (): void => {
     if (!process.stderr.isTTY || mode === "live-json" || stopped) return;
     eraseLive();
-    const region = regionLines();
+    const region = [...(hooks.liveSummary?.(state!) ?? []).map(l => clipCells(l, width())), ...regionLines()];
     for (const l of region) process.stderr.write(l + "\n");
     regionRows = region.length;
     const lines = footerLines(hooks.footer(state!, status), width(), { color, motion, tick, shortcuts: opts.shortcuts });
@@ -236,18 +238,11 @@ export async function runView<S>(argv: string[], opts: Options, hooks: ViewHooks
   // Initial body render, then the selection region + footer take the
   // bottom lines.
   if (mode !== "live-json") {
-    hooks.render(state!);
+    await hooks.render(state!);
   } else {
     process.stdout.write(JSON.stringify({ type: "snapshot", state: hooks.toJson(state!) }) + "\n");
   }
   syncItems();
-
-  const redraw = (): void => {
-    if (stopped) return;
-    eraseLive();
-    if (mode !== "live-json") hooks.render(state!);
-    drawLive();
-  };
 
   // Keyboard and terminal restoration. Everything here is idempotent:
   // q and Ctrl+C during a backoff sleep restore exactly the same way,
@@ -280,7 +275,8 @@ export async function runView<S>(argv: string[], opts: Options, hooks: ViewHooks
     }
   };
   const onSigint = (): void => quit(130);
-  const onWinch = (): void => redraw();
+  // The body is permanent scrollback. Resize only the live rows.
+  const onWinch = (): void => drawLive();
 
   let cleaned = false;
   const cleanup = (): void => {
@@ -313,10 +309,17 @@ export async function runView<S>(argv: string[], opts: Options, hooks: ViewHooks
   }
   process.on("SIGWINCH", onWinch);
 
+  let nextRefresh = Date.now() + 5000;
   const onFrame = async (frame: Frame): Promise<void> => {
     if (stopped) return;
     switch (frame.kind) {
       case "keepalive":
+        // Classifications can change counts without a new opportunity event.
+        if (mode === "live" && process.stderr.isTTY && hooks.refreshSummary && Date.now() >= nextRefresh) {
+          nextRefresh = Date.now() + 10000;
+          await hooks.refreshSummary(state!);
+          drawLive();
+        }
         return;
       case "resync":
         // Never fake being up to date: the old bound is gone — reload
@@ -329,7 +332,7 @@ export async function runView<S>(argv: string[], opts: Options, hooks: ViewHooks
           return;
         }
         eraseLive();
-        hooks.render(state!);
+        await hooks.render(state!);
         drawLive();
         return;
       case "revoked":

@@ -1,7 +1,7 @@
 import { api, BASE } from "../api.js";
 import { info, head, say, speak, banner, bold, dim, hi, ok, warn, accent } from "../out.js";
 import { needProject } from "./project.js";
-import { runView, type StreamStatus } from "../live/view.js";
+import { resolveMode, runView, type StreamStatus } from "../live/view.js";
 import { stripCtl } from "../live/cells.js";
 import type { FooterState } from "../live/footer.js";
 import type { StreamEvent } from "../live/sse.js";
@@ -146,27 +146,31 @@ function renderCard(c: Card, isNew: boolean): void {
   for (const l of cardLines(c, isNew)) say(l, 0);
 }
 
-async function renderBody(state: State): Promise<void> {
+function counters(s: Summary): string {
+  return [
+    counter(s.examined, "examined"),
+    counter(s.relevant, "relevant"),
+    counter(s.qualified, "qualified"),
+    counter(s.opportunities, "to review"),
+    counter(s.product_blockers, "blockers"),
+  ].filter(Boolean).join(dim("  ·  "));
+}
+
+async function renderBody(state: State, live: boolean): Promise<void> {
   banner("Who's looking for what you built.");
   info("");
   const s = state.summary;
   if (s) {
-    const parts = [
-      counter(s.examined, "examined"),
-      counter(s.relevant, "relevant"),
-      counter(s.qualified, "qualified"),
-      counter(s.opportunities, "to review"),
-      counter(s.product_blockers, "blockers"),
-    ].filter(Boolean).join(dim("  ·  "));
     say(`${dim(`last ${s.period_days} days — ${s.unit}s, dedup ${"channel+external_id"}`)}`);
-    say(parts);
+    if (!live) say(counters(s));
     if (s.scanned_total && !s.scanned_total.available) {
       say(dim("read volume unavailable — no finished scan in the period; an empty scan is not a market conclusion"));
     }
     info("");
   }
   if (!state.cards.length) {
-    await speak("No qualified demand yet — discovery runs between your sessions. A silent scan is not a verdict on the market.");
+    await speak(state.scanning ? "Searching for discussions. Results will appear as they are evaluated."
+      : "No qualified demand yet — discovery runs between your sessions. A silent scan is not a verdict on the market.");
     info("");
     return;
   }
@@ -227,7 +231,11 @@ export async function discover(
   }, {
     initial: () => load(pid),
     apply: applyEvent,
-    render: (state) => { void renderBody(state); },
+    render: state => renderBody(state, resolveMode(argv) === "live" && !!process.stderr.isTTY),
+    liveSummary: state => [state.summary ? counters(state.summary) : "Discussion counts unavailable"],
+    refreshSummary: async state => {
+      state.summary = await api(`/v1/projects/${pid}/discover/summary`).catch(() => null) as Summary | null;
+    },
     append: (_state, ev) => {
       if (ev.type === "opportunity.qualified") {
         return [`  ${warn("★")} ${bold(`new opportunity — ${ev.decision ?? "review"}`)} ${dim("· just arrived")}`];

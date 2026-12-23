@@ -337,7 +337,7 @@ export async function product(argv: string[]): Promise<void> {
       }
       return null;
     },
-    render: (state) => { void renderBody(state); },
+    render: renderBody,
     items: (state) => [
       ...state.profile.capabilities.map((c) => {
       const label = SUPPORT_LABEL[c.status] ?? "unverified";

@@ -112,6 +112,8 @@ proof.check("48 cols: selection still visible", "sig" in r["text"] or "benchmark
 # --- 3 · width 120 + resize mid-run ------------------------------------
 r = run("resize-120→48", [(2.0, QUIT)], cols=120, resizes=[(1.2, 48, 24)])
 proof.check("resize mid-run does not crash and quits", r["rc"] == 0)
+proof.check("resize never repeats the discovery header",
+            r["text"].count("Who's looking for what you built.") == 1)
 proof.check("resize redraws the region (selection intact)", "›" in r["text"] or "of" in r["text"])
 
 # --- 4 · unicode excerpt: control sequences are neutralized ------------
