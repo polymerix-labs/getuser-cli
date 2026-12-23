@@ -41,7 +41,8 @@ test("a newer version prompts; yes installs, no is remembered for a day", async 
   const fetchFn = (async () => new Response(JSON.stringify({ version: "9.9.9" }))) as typeof fetch;
   const installs: number[] = [];
   const install = () => { installs.push(1); return 0; };
-  const answers = ["n", "y"];
+  // A bare Enter is not consent either — only y/yes installs.
+  const answers = [""];
   const ask = async () => answers.shift() ?? "";
   const base = { env: {}, fetchFn, install, ask, tty: true, now: Date.now() };
 

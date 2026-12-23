@@ -143,14 +143,16 @@ export async function maybeOfferUpdate(opts: {
   if (realPrompt) process.stdin.once("data", stop);
   let answer = "";
   try {
-    answer = (await ask(`  ${animate ? spinnerFrame(0) : ">"} Update now? ${dim("[Y/n]")} `)).trim().toLowerCase();
+    answer = (await ask(`  ${animate ? spinnerFrame(0) : ">"} Update now? ${dim("[y/N]")} `)).trim().toLowerCase();
   } finally {
     stop();
     if (realPrompt) process.stdin.removeListener("data", stop);
     (ask as { close?: () => void }).close?.();
   }
 
-  if (answer === "n" || answer === "no") {
+  // Only an explicit yes installs — a bare Enter must never trigger a
+  // global npm install the user did not actually ask for.
+  if (answer !== "y" && answer !== "yes") {
     cache.declined = latest;
     cache.declined_at = new Date(now).toISOString();
     writeCache(cache);
