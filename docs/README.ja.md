@@ -1,274 +1,564 @@
+<!--
+  README for github.com/polymerix-labs/getuser-cli
+  Logos are served from https://getuser.io/brand — the official brand kit. Never retype the triangle as a character.
+-->
+
 <p align="center">
-  <a href="../README.md">🇬🇧 English</a> · <a href="README.fr.md">🇫🇷 Français</a> · <a href="README.es.md">🇪🇸 Español</a> · <a href="README.pt.md">🇧🇷 Português</a> · <a href="README.de.md">🇩🇪 Deutsch</a><br>
-  <b>🇯🇵 日本語</b> · <a href="README.zh.md">🇨🇳 简体中文</a> · <a href="README.ko.md">🇰🇷 한국어</a> · <a href="README.hi.md">🇮🇳 हिन्दी</a> · <a href="README.ar.md">🇸🇦 العربية</a>
+  <a href="https://getuser.io">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://getuser.io/brand/getuser-logo-dark.svg">
+      <img alt="getuser" src="https://getuser.io/brand/getuser-logo-light.svg" height="56">
+    </picture>
+  </a>
+</p>
+
+<h1 align="center">あなたが作っている間に、Getuser はユーザーを見つけます。</h1>
+
+<p align="center">
+  <strong>ビルダーのための継続的ディストリビューション。</strong><br>
+  デプロイのあとの、欠けていたコマンド。
 </p>
 
 <p align="center">
-  <a href="https://getuser.io/"><img src="getuser.svg" width="460" alt="Getuser — Distribution as Code"></a>
-</p>
-
-<h1 align="center">あなたが作ったものを、すでに求めている人を見つけよう。</h1>
-
-<p align="center">
-  <strong>開発者のためのディストリビューション。ターミナルから。</strong><br>
-  Getuser は関連する質問を見つけ、レビュー用の返信ドラフトを作成し、どの会話がプロダクトの利用につながったかを示します。
+  リリースしました。どこかで、誰かがあなたの作ったものをちょうど求めています。<br>
+  Getuser はその人を見つけ、プロダクトが本当にその問題を解決するかを確かめ、<br>
+  証拠を持ってきます — そして、それが実際に役に立ったかを伝えます。
 </p>
 
 <p align="center">
-  <strong><a href="https://getuser.io/">ウェブサイト</a> · <a href="#クイックスタート">ドキュメント</a> · <a href="#distribution-as-code">getuser.yaml</a> · <a href="#最初の会話">デモ</a> · <a href="channels/README.md">チャネル</a> · <a href="#コマンド">コマンド</a> · <a href="#アクティベーションを測る">計測</a></strong>
+  <a href="https://www.npmjs.com/package/getuser-cli"><img alt="npm バージョン" src="https://img.shields.io/npm/v/getuser-cli?style=flat-square&color=1c3cf5&label=npm&logo=npm&logoColor=white"></a>
+  <a href="https://www.npmjs.com/package/getuser-cli"><img alt="npm ダウンロード数" src="https://img.shields.io/npm/dm/getuser-cli?style=flat-square&color=1c3cf5&label=downloads"></a>
+  <a href="https://github.com/polymerix-labs/getuser-cli/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/polymerix-labs/getuser-cli/ci.yml?branch=main&style=flat-square&label=CI&color=0b0f18"></a>
+  <a href="#your-ci-is-green-what-about-your-distribution"><img alt="Getuser による継続的ディストリビューション" src="https://img.shields.io/badge/continuous_distribution-getuser-1c3cf5?style=flat-square&labelColor=0b0f18"></a>
+  <a href="#install"><img alt="Node.js 20+" src="https://img.shields.io/badge/node-%E2%89%A520-0b0f18?style=flat-square&logo=nodedotjs&logoColor=white"></a>
+  <a href="LICENSE"><img alt="MIT ライセンス" src="https://img.shields.io/badge/license-MIT-0b0f18?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/getuser-cli"><img alt="最新 npm バージョン" src="https://img.shields.io/npm/v/getuser-cli?color=14765c&amp;logo=npm"></a>
-  <a href="#クイックスタート"><img alt="Node.js 20+" src="https://img.shields.io/badge/Node.js-20%2B-317243?logo=nodedotjs&amp;logoColor=white"></a>
-  <a href="https://github.com/polymerix-labs/getuser-cli/actions/workflows/ci.yml"><img alt="CI ステータス" src="https://github.com/polymerix-labs/getuser-cli/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="../LICENSE"><img alt="MIT ライセンス" src="https://img.shields.io/badge/license-MIT-14765c"></a>
-  <a href="https://github.com/polymerix-labs/getuser-cli/issues"><img alt="GitHub Issues" src="https://img.shields.io/badge/GitHub-Issues-25292e?logo=github"></a>
-  <a href="https://github.com/polymerix-labs/getuser-web#readme"><img alt="アクティベーション計測用 Web SDK" src="https://img.shields.io/badge/Web_SDK-アクティベーション計測-126f82"></a>
+  <a href="https://www.producthunt.com/products/getuser"><img alt="Product Hunt の Getuser" src="https://img.shields.io/badge/Product_Hunt-Getuser-da552f?style=for-the-badge&logo=producthunt&logoColor=white"></a>
+  <a href="https://www.youtube.com/@getuser"><img alt="YouTube の Getuser" src="https://img.shields.io/badge/YouTube-@getuser-ff0000?style=for-the-badge&logo=youtube&logoColor=white"></a>
+  <a href="https://getuser.io"><img alt="getuser.io" src="https://img.shields.io/badge/getuser.io-Website-1c3cf5?style=for-the-badge&labelColor=0b0f18"></a>
 </p>
 
 <p align="center">
-  <a href="https://www.youtube.com/results?search_query=%22getuser-cli%22"><img alt="YouTube で getuser-cli を検索" src="https://img.shields.io/badge/YouTube-Search-c51b1b?logo=youtube&amp;logoColor=white"></a>
-  <a href="https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fpolymerix-labs%2Fgetuser-cli&amp;title=Getuser%20%E2%80%94%20Distribution%20as%20Code"><img alt="Reddit で Getuser を共有" src="https://img.shields.io/badge/Reddit-Share-d83b01?logo=reddit&amp;logoColor=white"></a>
-  <a href="https://www.producthunt.com/search?q=getuser"><img alt="Product Hunt で Getuser を検索" src="https://img.shields.io/badge/Product_Hunt-Search-da552f?logo=producthunt&amp;logoColor=white"></a>
+  <a href="https://getuser.io"><strong>ウェブサイト</strong></a> ·
+  <a href="https://getuser.io/manifesto"><strong>マニフェスト</strong></a> ·
+  <a href="#install"><strong>インストール</strong></a> ·
+  <a href="#the-commands"><strong>コマンド</strong></a> ·
+  <a href="#distribution-as-code"><strong>getuser.yaml</strong></a> ·
+  <a href="https://www.youtube.com/@getuser"><strong>動画を見る</strong></a>
 </p>
+
+<p align="center">
+  <sub>
+    <a href="../README.md">English</a> ·
+    <a href="README.fr.md">Français</a> ·
+    <a href="README.es.md">Español</a> ·
+    <a href="README.de.md">Deutsch</a> ·
+    <a href="README.pt.md">Português</a> ·
+    <strong><a href="README.ja.md">日本語</a></strong> ·
+    <a href="README.ko.md">한국어</a> ·
+    <a href="README.zh.md">中文</a> ·
+    <a href="README.hi.md">हिन्दी</a> ·
+    <a href="README.ar.md">العربية</a>
+  </sub>
+</p>
+
+<br>
 
 ```sh
-npm install -g getuser-cli@latest
-getuser
+$ git push            ✓
+$ vercel deploy       ✓
+$ getuser             ← 欠けていたステップ
 ```
 
-**Node.js 20+** · プロジェクト内で実行。[プライベートリポジトリ？ まずこれを読んでください。](#クイックスタート)
+<br>
 
-ログインは一度だけ。投稿アカウント、トラッキング SDK、広告予算なしで始められます。
+## インストール
 
-## Distribution as Code
-
-**機能と、その最初のユーザーを見つける実験を、同じプルリクエストでリリースする。**
-
-Getuser はプロジェクトに `getuser.yaml` を作成します。生成された ID と SDK 設定はそのままに。ルールはコードと同じようにレビューします：
-
-```yaml
-# getuser.yaml
-project: prj_example
-distribution:
-  approval: required  # まずレビュー
-  budget:
-    monthly: 0        # EUR 0
-  test: true          # チャネルを比較
+```sh
+npm install -g getuser-cli && getuser
 ```
 
-`test: true` で、手動レビューと **0 ユーロの予算**を保ちながら対象チャネルを比較できます。[アクティベーション計測](#アクティベーションを測る)があれば、「どの投稿がいいねを多く集めたか？」より良い問いに答えられます。**どれが、機能を実際に使った人を連れてきたか？**
+**Node.js 20+。** プロジェクトのフォルダ内で実行します。広告予算は不要。事前に書くものもなく、あなたが許可しない限り何も送信されません。
 
-| いまの状況 | まずここから | 得られるもの |
-| --- | --- | --- |
-| アイデアを検証したい | `getuser discover` | 人々が問題を表現する言葉。 |
-| OSS プロジェクトをローンチ | `getuser inbox` | 答えられる具体的な質問と、レビュー用ドラフト。 |
-| SaaS を運営中 | `getuser learn` | [計測](#アクティベーションを測る)が整った後、どの流入元がアクティベーションにつながるかの証拠。 |
+これがすべてのセットアップです。GitHub で一度サインインし、フォローするプロダクトを確認すれば、同じコマンドが毎日の帰還地点になります。
 
-<details>
-<summary><strong>ルールの検証・同期・変更方法</strong></summary>
+### CI はグリーン。ディストリビューションは？
 
-`getuser validate` と `git diff -- getuser.yaml` で設定を確認します。
+あなたは継続的に統合し、継続的にデプロイする。**いまや、継続的にディストリビューションする。**
 
-| 設定 | 変わること |
+[![Getuser による継続的ディストリビューション](https://img.shields.io/badge/continuous_distribution-getuser-1c3cf5?style=flat-square&labelColor=0b0f18)](https://getuser.io)
+
+あなたの仕事がデプロイの先にあることを示しましょう。README で CI の隣にこのバッジを置いてください：
+
+```md
+[![Continuous Distribution with Getuser](https://img.shields.io/badge/continuous_distribution-getuser-1c3cf5?style=flat-square&labelColor=0b0f18)](https://getuser.io)
+```
+
+<br>
+
+---
+
+## ソフトウェアの創造は加速している。人間の注意力は違う。
+
+AI により、誰でも午後ひとつでアイデアを動くソフトウェアに変えられるようになった。開発者、創業者、インディーハッカー、デザイナー、アイデアを持つ学生 — 世界はかつてない量のソフトウェアを生み出している。
+
+それを求める人々を見つけるのは、依然として別の職業を要する。
+
+素晴らしいプロダクトが消えていくのは — **動かないからではなく、正しい人々がそれを聞いたことがないからだ。** 作るのに午後ひとつ。見つけてもらうのは、いまだにローンチの日か、運のいい投稿か、あなたが持たないオーディエンス頼みだ。
+
+ディストリビューションはソフトウェアにおける最大のボトルネックのひとつになった。**Getuser はそれを取り除くためにある。**
+
+<br>
+
+## 同じ問題を持つ二人の人がいる。彼らは出会わない。
+
+> **日曜日、23:47。** Maya は **Pinefind** — ローカルコード検索 CLI — をリリースした。
+> 月曜日、彼女は npm のページを見つめる。`212 downloads · 0 conversations`。誰かに必要とされたのか、分からない。
+>
+> **同じ週。** あるチームが GitHub スレッド `#128` を開く：*「社内ネットワークを出られないコード検索が必要だ。」*
+> 14 件のコメント。答えはない。彼らは Pinefind を聞いたこともない。
+
+片方は解決策を作った。もう片方はそれを探している — 前者が決して検索しない言葉で。
+
+Maya は Pinefind を *semantic indexing engine* と呼ぶ。チームは「インデックス」を一言も言わない。彼らは言う：*うちのコードはオフィスから出られない*。キーワードツールは "Pinefind" や "semantic indexing" を探し、何も見つけない。**Getuser は人が必要としていることを理解し、あなたのプロダクトが本当にそれを果たすかを確かめる：**
+
+| 彼らの言葉 | あなたのプロダクト |
 | --- | --- |
-| `distribution.approval` | レビューがデフォルト。`auto` は対象となる無料アクションを確認なしで公開できます。 |
-| `distribution.budget.monthly` | EUR の支出上限。引き上げてもウォレットには入金されません。 |
-| `distribution.test` | `true` は比較を要求。実際の宛先はチャネルの機能とアクセス次第。 |
-| `distribution.history` | 過去の投稿のコンテキストを提供。URL はアカウントを認可しません。 |
-| `users.known` | 確認済みの役割と課題を記録。個人情報は入れない。 |
+| *「うちのソースコードはオフィスから出せない。」* | インデックスと推論が 100% ローカルで動く |
+| *「関数の名前が分からない。」* | 名前ではなく、コードが何をするかで検索 |
+| *「リポジトリが 40 個ある。」* | 全リポジトリを横断する一つのクエリ |
 
-秘密鍵は Git に保存せず、接続はコンソールで管理します。
+**出会うべきだった二人が、今出会う。** Getuser はその人を見つけ、なぜフィットするかを説明し、正直な最初の返信を下書きする — そしてあなたが許可しない限り何も送らない。
 
-</details>
+<br>
 
-## 最初の会話
+## デプロイはインフラになった。ディストリビューションが次だ。
 
-**「双方向カレンダー同期」**をリリースしたばかり。今夜をローンチ投稿の執筆に使ってもいい。あるいは、この質問を見つけてもいい：
+あなたはワークフローを離れずに、構築し、世界中に出荷し、支払いを受け取り、本番を見守れる。ところがユーザー探しは第二の仕事になり、別の場所で、別の種類の人によって行われる。
 
-> クライアントからの予約が重なってしまいます。相手に他のクライアントが見えないように、2 つのカレンダー両方で時間をブロックできますか？
+ソフトウェアを出荷するすべてのステップにインフラができた。ひとつを除いて。
 
-そのフリーランサーは*双方向同期*を探しているわけではない。クライアントとの関係を守ろうとしている。
-
-`getuser inbox`
-
-> Try sharing availability only. Create an event called “Private test” and check the second calendar as a guest. Can you see the title or the meeting link, or just “Busy”?
-
-ドラフトにリンクすら必要ありません。元のスレッドを読み、コミュニティのルールを確認し、そのカレンダーにアドバイスが当てはまるか確かめましょう。ツールに言及するなら、自分が作ったと明記します。
-
-返信を想像してみてください：*「リスケされたとき、ミーティングリンクも隠れますか？」*
-
-それは回帰テストであり、ドキュメントの一文であり、リリース時にその人へ戻る理由です。動作を検証できれば、トップページの最初の一文すら変わるかもしれません：
-
-```diff
-- Two-way calendar sync for professionals.
-+ Stop double bookings without telling one client who the other is.
+```text
+✓ Source control          git push
+✓ Continuous integration  ci: test & build
+✓ Deployment              vercel deploy
+✓ Authentication          auth: sessions
+✓ Payments                checkout: live
+✓ Observability           logs · traces · alerts
+▸ Distribution            getuser
 ```
 
-**一つの会話が、テストケースと、より良いピッチと、フォローアップすべき相手をくれました。**
+私たちは、ディストリビューションがソフトウェアの**ネイティブな性質**であるべきだと考える — プログラム可能で、継続的で、測定可能で、バージョン管理でき、開発ライフサイクルの一部であるべきだ。`package.json` や `Dockerfile` や CI ファイルと同じくらい自然に。
 
-## クイックスタート
+**あなたが作る。あなたが動かす。あなたがディストリビューションする。**
 
-### 1. Getuser が何を理解したか確認する
+<br>
 
-`getuser --url https://example.com`
+---
 
-`getuser` を実行し、ブラウザでログイン。Getuser はローカルのプロジェクトメタデータを読み、`getuser.yaml` でフォルダを紐付け、プロダクトの理解を表示します。
+## ローンチではない。リリースごとに回るループ。
 
-プロファイルの確認では、**`y` で確定、`e` で修正のため一時停止、Enter で終了**。再開は `getuser` を再度実行。チャネル設定はいまはスキップできます。
+ローンチは一日の出来事だ。Getuser はループだ。すべてのリリースがオーディエンスを解放しうる。すべての異議が将来の機会になりうる。すべての学びが次に作るものを形作る。
 
-```sh
-getuser product       # できること・制約・未検証の主張
-getuser discover      # 直近のスキャンとシグナル
-getuser inbox --unread
+```text
+  Build ─▶ Release ─▶ Understand ─▶ Discover ─▶ Match ─▶ Demonstrate ─▶ Distribute ─▶ Learn ─▶ Build better
+   you       you        getuser       getuser    getuser     getuser          you        getuser       you
 ```
 
-カレンダーツールの場合、重要な区別は「ミーティングの詳細をコピーするか、時間を Busy とだけ記すか」。ドラフトを信用する前に確認しましょう。
-
-### 2. 実際にある時間だけ渡す
-
-`getuser` で今日の概要を開きます。
-
-### 3. 返信に値するか決める
-
-```sh
-getuser inbox
-getuser inbox --json
-```
-
-対話型の受信トレイで宛先、アカウント、内容を確認します。承認は配信の証明ではありません。
-
-## アクティベーションを測る
-
-カレンダーツールの最初の勝利は、**プライベートな詳細を見せずに Busy ブロックが同期されること**。投稿へのリアクションではそれは分かりません。[Getuser Web SDK](https://github.com/polymerix-labs/getuser-web#readme) でその瞬間を記録できます。
-
-```sh
-getuser sdk       # このプロジェクトの設定を表示しイベント受信を確認
-getuser learn         # 計測済みの知見と仮説を分ける
-getuser learn --json  # 流入元別アトリビューションを含む
-```
-
-| 疑問 | どこを見る | 答えをどう使う |
+| ステップ | 担当 | 何が起こるか |
 | --- | --- | --- |
-| 機能は使われた？ | `getuser sdk` → `getuser learn` | アクティベーションがないと解釈する前に、イベントが届いているか確認。 |
-| 導入を妨げているのは？ | `getuser inbox` → `getuser learn` | 繰り返される反論を探す。一件の質問は兆候であって傾向ではない。 |
+| **Understand** | Getuser | コード、README、リリースノートを読む。プロダクトが実際に何をするか — そしてまだ何をしないか — の生きたプロファイルを構築する。 |
+| **Discover** | Getuser | GitHub、Reddit、Hacker News、Stack Overflow、Discord、X などの公開会話に耳を傾ける。問題を説明している人を見つける — プロダクト名を一度も挙げなくても。 |
+| **Match** | Getuser | 需要と実際の能力を比較する。フィットしないときはそう言い — その異議を保存する。 |
+| **Demonstrate** | Getuser | 具体的な疑問を決着させる証拠を提案する：ベンチマーク、最小限の例、ネットワークチェック。 |
+| **Distribute** | **あなた** | レビューし、編集し、承認し、拒否する。あなたの決定なしに何も送られない。 |
+| **Learn** | Getuser | どの会話が実際の利用につながり、どのソースがコンバートし、どれがノイズを生むかを追跡する。次のリリースにフィードバックする。 |
 
-<details>
-<summary><strong>Web アプリを気にする成果に接続する</strong></summary>
+### 昨日の「まだ」は、今日の答えになる
 
-[ブラウザ SDK](https://www.npmjs.com/package/getuser-web) を Web アプリに導入。`getuser sdk` はコードを編集しません。
+> **月曜日。** Getuser が GitHub `#128` を見つける：*「これを Ollama と一緒に使える？うちのソースコードはオフィスから出せない。」*
+> **判定：** 部分一致 — v1.7 ではリモート推論により**ブロック**。**送信されず保留。** 異議は保存される。
+>
+> **二週間後。** Maya が v1.8 で `feat: local inference with Ollama` をリリース。
+>
+> **Getuser が再接続。** 古い異議が新リリースによって解消される。マッチは今や**強い**。証拠付きの返信が下書きされ、Maya が承認する。
 
-```sh
-npm install getuser-web
-```
+チェンジログの一行が、それを書くために書かれた人を見つける。それが継続的ディストリビューションだ。
 
-```js
-import { init, track } from "getuser-web";
+<br>
 
-// 必要な同意を得てから初期化する。
-init({ id: "YOUR_PROJECT_ID", token: "YOUR_PUBLISHABLE_SDK_TOKEN" });
+## 七つの答え方。ピッチはひとつだけ。
 
-// Busy ブロックが確認されてからのみアプリが発行する。
-document.addEventListener("calendar:busy-block-confirmed", () => {
-  track("action", { name: "private_conflict_blocked" });
-});
-```
+メッセージ生成器はいつもメッセージを書く。**Getuser はまず決める — そして「何も言わない」は正常な結果だ。**
 
-イベントを記録することとアクティベーションとして数えることは別のステップです。この例のプロジェクトのアクティベーション定義は `{"kind":"action","name":"private_conflict_blocked"}` で、`PUT /v1/projects/{project_id}/activation` で設定します。
+| 決定 | Getuser がすること |
+| --- | --- |
+| **Help** | プロダクトに言及せず、診断コマンドを渡す。 |
+| **Ask** | 需要を明確にする — 「オフライン」はネット接続なしか、データを外に出さないか。 |
+| **Show** | 疑問を決着させる小さく再現可能な例を共有する。 |
+| **Recommend** | プロダクトを提案する — 利用可能な能力が需要を満たすとき**のみ**。*唯一のピッチ。* |
+| **Come back later** | 将来のリリースで消えうる制限に結びついた異議を保持する。 |
+| **Learn** | スレッドに踏み込まずに有用なことを記憶する。 |
+| **Ignore** | 表面的な一致や場違いな介入を捨てる。 |
 
-クライアント名・ミーティングリンク・イベント詳細はアナリティクスに入れないこと。URL とエラーも確認。ブラウザコードにログイントークンを使わないこと。
+## 正しい証拠は疑問によって違う。
 
-タグ付きリンクは利用と特定アクションを結びつけられます。リンクのない有用な返信もフィードバックを生み得ますが、証拠なしに後の登録をその成果に数えないこと。
+テストを提案すること、実行すること、その結果を知ることは三つの別のことだ。Getuser はそれらを区別する。
 
-</details>
+| 疑問 | 証拠 |
+| --- | --- |
+| *「速いの？」* | 手法と条件を明記したベンチマーク。 |
+| *「自分の環境で動く？」* | その環境での最小限の例。 |
+| *「データは外に出る？」* | 実際のネットワーク挙動のチェック。 |
+| *「どれくらい手間が省ける？」* | 実際のタスクでの before / after。 |
 
-### リリース時にループを閉じる
+<br>
 
-```sh
-getuser product --changes
-getuser inbox
-```
+---
 
 ## コマンド
 
+| コマンド | 何をするか |
+| --- | --- |
+| `getuser` | あなたが作っている間に起きたこと、そして今日重要なこと。 |
+| **Explore** | |
+| `getuser discover` | あなたのプロダクトを必要とする人を見つける — それが解決する問題を説明している人。 |
+| `getuser inbox` | 会話をレビューし、アクションを取る。読むだけでは何も公開されない。 |
+| `getuser product` | Getuser があなたのプロダクトについて知っていること、そして各主張の出所を確認する。 |
+| `getuser learn` | 市場が教えてくれることを見る — 観察、仮説、次のテストが分離されたまま。 |
+| `getuser progress` | ディストリビューションの進捗を見る — メッセージ量ではなく、意味のある仕事の経時変化。 |
+| **Setup** | |
+| `getuser sdk` | 任意：実際のプロダクト利用を測定する — クリックのあとのこと。 |
+| `getuser validate` | `getuser.yaml` をローカルでチェック — プルリクエストでレビューされるディストリビューションルール。 |
+| **Preferences** | |
+| `getuser notifications` | 毎日または毎週のダイジェストを設定する。 |
+| `getuser share` | 公開ページで進捗を共有する — いつでも取り消し可能。 |
+| `getuser logout` | サインアウト。 |
+
+`getuser --help` と `getuser <command> --help` は完全にオフラインで動作する：ヘルプを求めるだけでは認証もブラウザ起動もプロジェクト状態の読み取りも行わない。
+
+<details>
+<summary><strong><code>getuser discover</code></strong> — あなたのプロダクトに照合された需要</summary>
+
+<br>
+
+```text
+$ getuser discover
+Discover · Pinefind                                        ● Listening
+84 relevant signals · 8 worth reviewing · 4 blocked
+──────────────────────────────────────────────────────────────────────
+● Strong match      GitHub · #104 · 8m
+  "I know what the function does. I have no idea what it's called.
+   How do I find it in 40 repos?"
+  Why it fits       Pinefind searches by intent.
+
+◐ Partial match     GitHub · #128 · 12m
+  "Can I use this with Ollama? Our source code can't leave the office."
+  Blocked by        Remote inference in v1.7
+  Saved for         A release that supports local inference
+```
+
 ```sh
-getuser
-getuser discover
-getuser inbox
-getuser learn
+getuser discover            # in a TTY: follows live — persisted view first, then new events
+getuser discover --once     # finite render from persisted data
+getuser discover --live     # explicit follow, even when piped
+getuser discover --json     # exactly one JSON document on stdout
+getuser discover --live --json   # a snapshot line, then typed NDJSON events
+```
+
+ライブモードは中断した場所から正確に再開する — ギャップも重複もなく、再接続をまたいでも。ターミナルを閉じても、`q` や `Ctrl+C` でも、サーバーで実行中のスキャンは止まらない。
+
+</details>
+
+<details>
+<summary><strong><code>getuser inbox</code></strong> — 決定の場</summary>
+
+<br>
+
+受信トレイはディストリビューションの決定が行われる場所だ：あなたを必要とする会話、レビュー用に下書きされた返信、静かになったスレッドへのフォローアップ。
+
+項目を移動し、一つ開き、下書きを**承認**し、先に**編集**し、または**キャンセル**する。編集すると以前の承認は無効になる — 送られるのはあなたが最後に見たものだ。すべての変更には確認が求められる。裸の `getuser inbox` は何も書き込まない。
+
+```sh
+getuser inbox          # interactive review
+getuser inbox --json   # inspect drafts and conversations from a script
+```
+
+> スクリプトによる一項目の決定（`review`、`approve`、`edit`、`cancel`）は、このバージョンでは**利用できません**。承認をあなたがレビューした正確なリビジョンに紐付けられるようになるまで。対話型の受信トレイを使ってください。
+
+</details>
+
+<details>
+<summary><strong><code>getuser product</code></strong> — 生きていて、修正できるプロファイル</summary>
+
+<br>
+
+Getuser が需要のマッチングに使う主張、各主張の背後にある証拠、学んだ制限 — そして現在どの会話がどの制限によってブロックされているかを見る。
+
+```sh
 getuser product
-getuser progress
-getuser sdk
-getuser validate
-getuser notifications
-getuser share
-getuser logout
+getuser product --changes
+getuser product correct <capability> --status <status> --reason "<why>"
 ```
 
-<details>
-<summary><strong>需要を見つけ、証拠を確かめる</strong></summary>
-
-| コマンド | 用途 |
-| --- | --- |
-| `getuser discover --live` | シグナル到着を観察。静かなスキャンは確認済みソースの説明のみ。 |
-| `getuser inbox --channel reddit` | 1 チャネルの会話に集中。 |
-| `getuser learn` | 誰が必要とし、なぜ定着しないか、何が利用を生んだか、次に試すこと。 |
+修正はまず diff をプレビューし、あなたが実際に見たリビジョンに対して送信される。バージョンの競合は再読み込みを意味し、静かな上書きではない。
 
 </details>
 
 <details>
-<summary><strong>習慣化・ダイジェスト・進捗共有</strong></summary>
+<summary><strong><code>getuser learn</code></strong> — 市場が教えること</summary>
 
-`getuser progress` は 10 週間カレンダーと 28 日の Distribution Score を説明します。成果は別途レポート。スコアが高いのはやった作業の話であり、獲得顧客数ではありません。
+<br>
+
+どの返信が会話になり、どの会話がアクティベーションになり、どのソースがコンバートする需要を生み、どれがノイズを生むか。観察、仮説、次のテストは分離されたまま。
 
 ```sh
-getuser notifications                         # 設定と最新ダイジェスト
-getuser notifications --weekly --hour 9 --tz Europe/Paris
-getuser notifications --off                   # ダイジェスト無効化
+getuser learn
+getuser learn act <learning>
+getuser learn reject <learning> --reason "<why>"
 ```
 
-共有にはまずコンソールでプロジェクトの公開スペースを有効化。`getuser share` は進捗ページ・ソーシャルカード・README バッジのリンクを出力。可視性は設定可能：`getuser share --on calendar --off score,outcomes` でカレンダーを公開しつつスコアと成果は非公開のまま。
-
 </details>
 
 <details>
-<summary><strong>有料リーチを考える前にコストを理解する</strong></summary>
+<summary><strong><code>getuser progress</code> &amp; <code>getuser share</code></strong> — 動くスコア</summary>
 
-**有料プレースメントは現在サンドボックス**であり、実在庫やリーチ保証の提供ではありません。実プレースメントには契約済みパートナーと、上限額の個別承認が必要です。予約は資金を拘束し、ドラフトは配信証明ではありません。不確かな注文は再試行前に突合が必要です。
+<br>
 
-</details>
-
-<details>
-<summary><strong>プロダクト間のオプトイン・レコメンドを探る</strong></summary>
-
-マッチは提案です。どちら側もレコメンドを拒否・停止できます。スポンサー付きプレースメントはラベル表示され、アトリビューションはプロダクト間でユーザー ID を渡さず不透明なリファラルキーを使います。
-
-</details>
-
-<details>
-<summary><strong>スクリプトや既存プロジェクトで CLI を使う</strong></summary>
+`getuser progress` はディストリビューションスコア、前のウィンドウとの差分、トレンドを示す。`getuser share` はそれを公開ページに公開する — いつでも取り消し可能で、キャッシュされないため取り消しは本物だ。
 
 ```sh
-getuser validate              # ローカル検証；不正な設定は終了コード 2
-getuser --json
-getuser inbox --json
+getuser share --on calendar,score
+getuser share --off outcomes
 ```
-
-対応コマンドでは `--json` がデータを stdout に出力。**ドライランではありません。** `getuser validate --json` では返却の `errors` 配列を確認。プレーンなログには `NO_COLOR=1`。
 
 </details>
 
-## ヘルプ
+<details>
+<summary><strong><code>getuser notifications</code></strong> — ダイジェスト</summary>
 
-| 見えているもの | 試すこと |
-| --- | --- |
-| `getuser` に `serve` と `migrate` しかない | シェルが Python サーバーを見つけています。`npx getuser-cli@latest --help` 実行か Python 環境を無効化。 |
-| Git remote がない | セットアップ時に `getuser --url https://example.com` を公開プロジェクト URL で。 |
-| `Could not reach Getuser` | ヘルプと検証はローカルで動作。ログイン・探索・レポートはサービスが必要。`GETUSER_API` の既定は `https://api.getuser.io`。トークンを預けられるエンドポイントのみ使用。 |
+<br>
 
-## さっきリリースした機能で試してみる
+```sh
+getuser notifications --daily --hour 9 --tz Europe/London
+getuser notifications --weekly
+getuser notifications --off
+```
 
-機能が答えられる質問を一つ選ぶ。プロジェクトで `getuser`、次に `getuser discover`。人々が使う言葉が README の言葉より良ければ、そこから始めよう。
+</details>
 
-[CLI を入手](https://www.npmjs.com/package/getuser-cli) · [チャネルガイド](channels/README.md) · [Web SDK](https://github.com/polymerix-labs/getuser-web#readme) · [貢献](../CONTRIBUTING.md) · [Issue を報告](https://github.com/polymerix-labs/getuser-cli/issues) · [MIT](../LICENSE)
+<br>
+
+## Distribution as Code
+
+ディストリビューションのルールはリポジトリに、`getuser.yaml` に住む。あなたのチームはソフトウェアの残りと同じように、プルリクエストで議論する。
+
+```yaml
+# getuser.yaml
+project: prj_8xk2
+url: https://github.com/maya/pinefind
+
+distribution:
+  trigger: release        # release | manual — when distribution work starts
+  approval: required      # required | auto — nothing is sent without you by default
+  budget:
+    monthly: 0            # free-only distribution; third-party fees can still apply
+
+privacy:
+  mode: anonymous         # anonymous | consented — for usage measured with the SDK
+```
+
+```sh
+$ getuser validate
+✓ getuser.yaml is valid locally
+```
+
+`getuser validate` は完全にオフラインで実行され、サービスと同じルールを適用し、エラー時は非ゼロで終了する — そのまま CI に組み込める。また、型は正しいが意味をなさないファイルも検出する：`approval: auto` にゼロ予算は自己矛盾するため拒否される。
+
+設定は明示的に同期される。二台目のマシンでの pull がローカルの編集を静かに上書きすることはない — 競合は表面化し、自分で解決されることはない。
+
+<br>
+
+## 聞く場所。答えられる場所。
+
+Getuser はビルダーとユーザーが実際に話す公開会話に耳を傾ける — **GitHub、Reddit、Hacker News、Stack Overflow、Discord、X** など。
+
+答えは属する場所へ行く：会話の中の答え、公開物の中のウォークスルー、既存ユーザーがすでに更新を読む場所の移行警告。アダプターは開発者コミュニティ（GitHub Discussions、DEV、Hashnode、Lemmy、Reddit）、ソーシャル・フェデレーテッドネットワーク、メッセージング・チームスペース、フォーラム、ブログをカバーする。
+
+**チャネルごとのガイドを読む → [`docs/channels`](docs/channels/README.md)**
+
+プロバイダのポリシー、ローカルモデレーター、アカウント権限は常に優先される。ガイドはアダプターを説明するものであり — すべてのプロバイダが有効で、すべてのアカウントが公開できるという約束ではない。
+
+<br>
+
+## 機械のためにも作られている
+
+装飾的なものは `stdout` に決して届かない。人間向けの物語は `stderr` にあり、`stdout` はあなたのスクリプトのためのものだ。
+
+- データを生成するすべてのコマンドに `--json` — 正確に一つの JSON ドキュメント。
+- `--live --json` は型付き NDJSON をストリームする：`snapshot`、`stream_cursor`、`event`、`resync`、`revoked`、`error`。
+- 正直な終了コード：`0` 成功 · `2` 無効な入力またはバリデーションエラー · 非ゼロは常に失敗を意味する。
+- 無効なフラグの組み合わせは**ネットワークアクセスの前に**拒否される。
+- 読み取りは決して変更しない。書き込みは常に確認する。
+- `GETUSER_API` で別のサーバーを対象にできる。
+
+すべてのビューは三つの状態を区別する：**まだデータがない**、**データを取得中**、**サービスに到達できない**。空の受信トレイは壊れた受信トレイではない。永遠のスピナーも、捏造された数字もない。
+
+**完全な契約 → [`docs/exit-codes.md`](docs/exit-codes.md)**
+
+<br>
+
+---
+
+### これからの方向
+
+ソフトウェアが作られる場所 — 開発環境、リポジトリ、創造プラットフォーム、AI エージェント — に組み込まれたディストリビューション。今日のデプロイと同じくらい自然に。
+
+```text
+✓ Application created
+✓ Database configured
+✓ Authentication connected
+✓ Payments integrated
+✓ Application deployed
+
+? Would you like me to find your first users?
+  › Yes, with my permission
+    Not now
+```
+
+*これは方向であって、機能ではない。*
+
+<br>
+
+---
+
+## 継続的ディストリビューションの十の原則
+
+1. **ソフトウェアは、それを求める人々に届くべきだ。** 最も届きやすい人ではなく。彼らの日々が良くなる人々に。
+2. **ディストリビューションはローンチイベントではなく、継続的であるべきだ。** すべてのリリースが見つけてもらう — あるいは再び見つけてもらう — 新しいチャンスだ。
+3. **実際のユーザーの理解がプロダクト開発を導くべきだ。** 人々が求めるもの、彼らを止めるものは、プロダクトへのインプットだ。
+4. **リーチより関連性が重要だ。** ひとつの正しい会話は、千のインプレッションに勝る。
+5. **実演は宣伝より強力だ。** 検証可能なものを見せよう。人々にその主張を確かめてもらおう。
+6. **意味のある成果は虚栄の指標より重要だ。** 誰かが実際に使ったか？それ以外はすべてノイズだ。
+7. **ビルダーは主導権を保つべきだ。** あなたの決定なしに何も送られ、公開され、購入されない。
+8. **すべてのリリースは学び、再接続する機会だ。** 昨日の「まだ」は今日の答えになりうる。
+9. **プロダクト開発とディストリビューションはともに進化すべきだ。** 二つの部署ではなく、ひとつのフィードバックループ。
+10. **ディストリビューションはソフトウェアの創造にネイティブであるべきだ。** `package.json`、`Dockerfile`、CI ファイルと同じくらい自然に。
+
+すべてのマッチ、すべての下書き、すべての推奨の前に、Getuser はひとつの問いを立てる：***これがうまくいけば、誰の生活が良くなるのか？*** 正直な答えが「まだ」のときもある — そのとき私たちは、それを変えるリリースを待つ。
+
+**マニフェストを読む → [getuser.io/manifesto](https://getuser.io/manifesto)**
+
+<br>
+
+## Getuser が存在する理由
+
+> *「ディストリビューションはソフトウェアの性質であるべきで、すでにオーディエンスを持つ者の特権ではない。」*
+
+仕事はソフトウェアが本番で動いたときに終わらない。本当の問いは、それがそれを求める人々に届き — 彼らのために何かを良くするかどうかだ。
+
+> *「私たちは誰でもソフトウェアを作れる世界に入ろうとしている。誰でもユーザーを見つけられるようにしたい。」*
+>
+> — **Daryl Eyinga**、Getuser 創業者 · シニア DevOps エンジニア
+
+<br>
+
+---
+
+## FAQ
+
+<details>
+<summary><strong>これはスパムボットですか？</strong></summary>
+
+<br>
+
+いいえ。Getuser は書く前に決め、何も言わないことは正常な結果です。一斉送信はなく、あなたの承認なしに何も送られず、`getuser.yaml` では `approval` はデフォルトで `required`、コミュニティのルールとプロバイダのポリシーは常に優先されます。
+
+</details>
+
+<details>
+<summary><strong>オーディエンス、広告予算、マーケティング経験が必要ですか？</strong></summary>
+
+<br>
+
+いいえ。それがこのツールの意味です。Getuser はあなたがすでに持っているもの — コード、README、リリースノート — から始め、あなたが解決した問題をすでに説明している人々を見つけます。
+
+</details>
+
+<details>
+<summary><strong>SDK をインストールする必要がありますか？</strong></summary>
+
+<br>
+
+いいえ。SDK は任意です。なくても Getuser はプロダクトを理解し、需要を見つけ、返信を下書きします。あれば（`getuser sdk`）、ループが証拠で閉じます：この返信がこのユーザーを連れてきて、このことをした。
+
+</details>
+
+<details>
+<summary><strong>ターミナルを閉じると何が起きますか？</strong></summary>
+
+<br>
+
+作業はサーバー側で、あなたが設定した制限と予算の範囲内で続きます。次に `getuser` を実行したとき、ブリーフがあなたが作っている間に起きたことを見せます。
+
+</details>
+
+<details>
+<summary><strong>見つけた人ごとに課金されますか？</strong></summary>
+
+<br>
+
+いいえ。連絡先ごとの課金はなく、ユーザー・コンバージョン・収益の約束もありません。検索が何も見つけないことも、あなたのプロダクトがまだフィットしないという結論に至ることもあります — それも仕事であり、正直な結果です。
+
+</details>
+
+<details>
+<summary><strong>バックグラウンドの利用を制御できますか？</strong></summary>
+
+<br>
+
+できます：クレジットの1日あたりの作業上限、プロジェクトごとの消費トラッキング、一時停止スイッチ、アラート。自動チャージは明示的に許可する別の権限で、月額支出上限付きです。
+
+</details>
+
+<br>
+
+## コミュニティ &amp; サポート
+
+- **実際の動作を見る** — [YouTube · @getuser](https://www.youtube.com/@getuser)
+- **ローンチを応援する** — [Product Hunt](https://www.producthunt.com/products/getuser)
+- **バグと機能リクエスト** — [GitHub Issues](https://github.com/polymerix-labs/getuser-cli/issues)
+- **短いツアー、オフラインで** — `getuser --help`
+- **セットアップに不安がある** — `getuser validate`
+- **貢献する** — [CONTRIBUTING.md](CONTRIBUTING.md) · **リリース** — [CHANGELOG.md](CHANGELOG.md)
+- **ブランド素材** — [getuser.io/brand](https://getuser.io/brand)
+
+Getuser があなたのリリースのひとつで、それを書くために書かれた人を見つける手助けをしたなら、**[リポジトリにスターを](https://github.com/polymerix-labs/getuser-cli)** — それが他のビルダーにも見つけてもらう方法です。
+
+<br>
+
+## ライセンス
+
+[MIT](LICENSE) © Polymerix Labs Ltd
+
+<br>
+
+<p align="center">
+  <a href="https://getuser.io">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://getuser.io/brand/getuser-logo-dark.svg">
+      <img alt="getuser" src="https://getuser.io/brand/getuser-logo-light.svg" height="28">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <strong>あなたが作る。あなたが動かす。あなたがディストリビューションする。</strong><br>
+  <sub>すべての素晴らしいプロダクトは、ユーザーを見つけるチャンスに値する。</sub>
+</p>
+
+<p align="center">
+  <code>npm install -g getuser-cli && getuser</code>
+</p>

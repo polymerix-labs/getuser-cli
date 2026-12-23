@@ -365,7 +365,7 @@ test("validate --remote is honest: nonzero, explicit unavailability, zero HTTP",
 
 test("README and the documentation index teach only the public surface as primary", () => {
   const readme = readFileSync(join(process.cwd(), "README.md"), "utf8");
-  const commands = readme.split("## Commands")[1]?.split("## Help")[0] ?? "";
+  const commands = readme.split("## The commands")[1]?.split("\n## ")[0] ?? "";
   assert.ok(commands, "README commands section missing");
   for (const pub of ["discover", "inbox", "learn", "product", "progress",
     "sdk", "validate", "notifications", "share", "logout"])

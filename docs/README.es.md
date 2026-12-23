@@ -1,274 +1,549 @@
 <p align="center">
-  <a href="../README.md">🇬🇧 English</a> · <a href="README.fr.md">🇫🇷 Français</a> · <b>🇪🇸 Español</b> · <a href="README.pt.md">🇧🇷 Português</a> · <a href="README.de.md">🇩🇪 Deutsch</a><br>
+  <a href="../README.md">🇬🇧 English</a> · <b>🇪🇸 Español</b> · <a href="README.fr.md">🇫🇷 Français</a> · <a href="README.pt.md">🇧🇷 Português</a> · <a href="README.de.md">🇩🇪 Deutsch</a><br>
   <a href="README.ja.md">🇯🇵 日本語</a> · <a href="README.zh.md">🇨🇳 简体中文</a> · <a href="README.ko.md">🇰🇷 한국어</a> · <a href="README.hi.md">🇮🇳 हिन्दी</a> · <a href="README.ar.md">🇸🇦 العربية</a>
 </p>
 
 <p align="center">
-  <a href="https://getuser.io/"><img src="getuser.svg" width="460" alt="Getuser — Distribution as Code"></a>
+  <a href="https://getuser.io">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://getuser.io/brand/getuser-logo-dark.svg">
+      <img alt="getuser" src="https://getuser.io/brand/getuser-logo-light.svg" height="56">
+    </picture>
+  </a>
 </p>
 
-<h1 align="center">Encuentra a las personas que ya piden lo que construiste.</h1>
+<h1 align="center">Mientras construyes, Getuser encuentra a tus usuarios.</h1>
 
 <p align="center">
-  <strong>Distribución para desarrolladores, desde la terminal.</strong><br>
-  Getuser encuentra preguntas relevantes, redacta respuestas para tu revisión y muestra qué conversaciones llevan al uso del producto.
-</p>
-
-<p align="center">
-  <strong><a href="https://getuser.io/">Sitio web</a> · <a href="#inicio-rápido">Documentación</a> · <a href="#distribution-as-code">getuser.yaml</a> · <a href="#la-primera-conversación">Demo</a> · <a href="channels/README.md">Canales</a> · <a href="#comandos">Comandos</a> · <a href="#medir-la-activación">Medición</a></strong>
-</p>
-
-<p align="center">
-  <a href="https://www.npmjs.com/package/getuser-cli"><img alt="Última versión npm" src="https://img.shields.io/npm/v/getuser-cli?color=14765c&amp;logo=npm"></a>
-  <a href="#inicio-rápido"><img alt="Node.js 20+" src="https://img.shields.io/badge/Node.js-20%2B-317243?logo=nodedotjs&amp;logoColor=white"></a>
-  <a href="https://github.com/polymerix-labs/getuser-cli/actions/workflows/ci.yml"><img alt="Estado de CI" src="https://github.com/polymerix-labs/getuser-cli/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="../LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/license-MIT-14765c"></a>
-  <a href="https://github.com/polymerix-labs/getuser-cli/issues"><img alt="Issues de GitHub" src="https://img.shields.io/badge/GitHub-Issues-25292e?logo=github"></a>
-  <a href="https://github.com/polymerix-labs/getuser-web#readme"><img alt="SDK web para medir la activación" src="https://img.shields.io/badge/Web_SDK-Medir_la_activacion-126f82"></a>
+  <strong>Distribución Continua para quienes construyen.</strong><br>
+  El comando que faltaba después del despliegue.
 </p>
 
 <p align="center">
-  <a href="https://www.youtube.com/results?search_query=%22getuser-cli%22"><img alt="Buscar getuser-cli en YouTube" src="https://img.shields.io/badge/YouTube-Search-c51b1b?logo=youtube&amp;logoColor=white"></a>
-  <a href="https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fpolymerix-labs%2Fgetuser-cli&amp;title=Getuser%20%E2%80%94%20Distribution%20as%20Code"><img alt="Compartir Getuser en Reddit" src="https://img.shields.io/badge/Reddit-Share-d83b01?logo=reddit&amp;logoColor=white"></a>
-  <a href="https://www.producthunt.com/search?q=getuser"><img alt="Buscar Getuser en Product Hunt" src="https://img.shields.io/badge/Product_Hunt-Search-da552f?logo=producthunt&amp;logoColor=white"></a>
+  Desplegaste. En algún lugar, alguien quiere exactamente lo que construiste.<br>
+  Getuser los encuentra, comprueba que tu producto realmente resuelve su problema,<br>
+  te ayuda a llevar pruebas — y te dice si de verdad sirvió.
 </p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/getuser-cli"><img alt="versión de npm" src="https://img.shields.io/npm/v/getuser-cli?style=flat-square&color=1c3cf5&label=npm&logo=npm&logoColor=white"></a>
+  <a href="https://www.npmjs.com/package/getuser-cli"><img alt="descargas de npm" src="https://img.shields.io/npm/dm/getuser-cli?style=flat-square&color=1c3cf5&label=downloads"></a>
+  <a href="https://github.com/polymerix-labs/getuser-cli/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/polymerix-labs/getuser-cli/ci.yml?branch=main&style=flat-square&label=CI&color=0b0f18"></a>
+  <a href="#tu-ci-está-en-verde-¿y-tu-distribución"><img alt="Distribución Continua con Getuser" src="https://img.shields.io/badge/continuous_distribution-getuser-1c3cf5?style=flat-square&labelColor=0b0f18"></a>
+  <a href="#instalación"><img alt="Node.js 20+" src="https://img.shields.io/badge/node-%E2%89%A520-0b0f18?style=flat-square&logo=nodedotjs&logoColor=white"></a>
+  <a href="../LICENSE"><img alt="licencia MIT" src="https://img.shields.io/badge/license-MIT-0b0f18?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="https://www.producthunt.com/products/getuser"><img alt="Getuser en Product Hunt" src="https://img.shields.io/badge/Product_Hunt-Getuser-da552f?style=for-the-badge&logo=producthunt&logoColor=white"></a>
+  <a href="https://www.youtube.com/@getuser"><img alt="Getuser en YouTube" src="https://img.shields.io/badge/YouTube-@getuser-ff0000?style=for-the-badge&logo=youtube&logoColor=white"></a>
+  <a href="https://getuser.io"><img alt="getuser.io" src="https://img.shields.io/badge/getuser.io-Website-1c3cf5?style=for-the-badge&labelColor=0b0f18"></a>
+</p>
+
+<p align="center">
+  <a href="https://getuser.io"><strong>Sitio web</strong></a> ·
+  <a href="https://getuser.io/manifesto"><strong>Manifiesto</strong></a> ·
+  <a href="#instalación"><strong>Instalar</strong></a> ·
+  <a href="#los-comandos"><strong>Comandos</strong></a> ·
+  <a href="#distribution-as-code"><strong>getuser.yaml</strong></a> ·
+  <a href="https://www.youtube.com/@getuser"><strong>Ver</strong></a>
+</p>
+
+<br>
 
 ```sh
-npm install -g getuser-cli@latest
-getuser
+$ git push            ✓
+$ vercel deploy       ✓
+$ getuser             ← the step that was missing
 ```
 
-**Node.js 20+** · Ejecuta dentro de tu proyecto. [¿Repositorio privado? Lee esto primero.](#inicio-rápido)
+<br>
 
-Inicia sesión una vez para explorar la demanda. No necesitas cuenta de publicación, SDK de seguimiento ni presupuesto de anuncios para empezar.
+## Instalación
+
+```sh
+npm install -g getuser-cli && getuser
+```
+
+**Node.js 20+.** Ejecútalo dentro de la carpeta de tu proyecto. Sin presupuesto de anuncios, nada que escribir por adelantado, nada se envía sin ti.
+
+Eso es todo el montaje. Un inicio de sesión con GitHub, confirma el producto a seguir, y el mismo comando se convierte en tu punto de retorno diario.
+
+### Tu CI está en verde. ¿Y tu distribución?
+
+Integras continuamente. Despliegas continuamente. **Ahora distribuyes continuamente.**
+
+[![Distribución Continua con Getuser](https://img.shields.io/badge/continuous_distribution-getuser-1c3cf5?style=flat-square&labelColor=0b0f18)](https://getuser.io)
+
+Muestra que tu trabajo va más allá del despliegue. Pon esta insignia junto a la de CI en tu README:
+
+```md
+[![Continuous Distribution with Getuser](https://img.shields.io/badge/continuous_distribution-getuser-1c3cf5?style=flat-square&labelColor=0b0f18)](https://getuser.io)
+```
+
+<br>
+
+---
+
+## La creación de software se acelera. La atención humana, no.
+
+La IA permite a cualquiera convertir una idea en software funcional en una tarde. Desarrolladores, fundadores, indie hackers, diseñadores, estudiantes con una idea — el mundo produce más software que nunca.
+
+Encontrar a las personas que lo quieren sigue siendo una profesión distinta.
+
+Grandes productos siguen desapareciendo — **no porque no funcionen, sino porque las personas adecuadas nunca se enteran de ellos.** Construir ya cuesta una tarde. Ser encontrado sigue siendo un día de lanzamiento, un post con suerte o una audiencia que no tienes.
+
+La distribución se ha convertido en uno de los mayores cuellos de botella del software. **Getuser existe para eliminarlo.**
+
+<br>
+
+## Dos personas con el mismo problema. Nunca se encuentran.
+
+> **Domingo, 23:47.** Maya publica **Pinefind**, una CLI de búsqueda de código local.
+> El lunes, mira fijamente su página de npm. `212 descargas · 0 conversaciones`. No puede saber si alguien la necesitaba.
+>
+> **La misma semana.** Un equipo abre el hilo `#128` en GitHub: *"Necesitamos una búsqueda de código que nunca salga de nuestra red."*
+> 14 comentarios. Sin respuesta. Nunca han oído hablar de Pinefind.
+
+Una construyó la solución. La otra la está buscando — con palabras que la primera nunca usaría para buscar.
+
+Maya llama a Pinefind un *motor de indexación semántica*. El equipo nunca dice "indexación". Dice *su código no puede salir de la oficina*. Las herramientas de palabras clave buscan "Pinefind" o "indexación semántica" y no encuentran nada. **Getuser entiende lo que la persona necesita y comprueba que tu producto realmente lo hace:**
+
+| Sus palabras | Tu producto |
+| --- | --- |
+| *"Nuestro código fuente no puede salir de la oficina."* | La indexación y la inferencia se ejecutan 100% en local |
+| *"No sé cómo se llama la función."* | Búsqueda por lo que hace el código, no por su nombre |
+| *"Tenemos 40 repositorios."* | Una consulta en todos los repos |
+
+**Deberían haberse conocido. Ahora lo hacen.** Getuser encuentra a la persona, explica por qué encaja, redacta una primera respuesta honesta — y no envía nada sin ti.
+
+<br>
+
+## El despliegue se volvió infraestructura. La distribución es lo siguiente.
+
+Puedes construir, publicar en todo el mundo, cobrar y vigilar producción sin salir de tu flujo de trabajo. Luego, encontrar usuarios se convierte en un segundo trabajo, hecho en otro lugar, por otro tipo de persona.
+
+Cada paso de la publicación de software tuvo su infraestructura. Menos uno.
+
+```text
+✓ Source control          git push
+✓ Continuous integration  ci: test & build
+✓ Deployment              vercel deploy
+✓ Authentication          auth: sessions
+✓ Payments                checkout: live
+✓ Observability           logs · traces · alerts
+▸ Distribution            getuser
+```
+
+Creemos que la distribución debería ser una **propiedad nativa del software** — programable, continua, medible, versionable y parte del ciclo de desarrollo. Tan natural como un `package.json`, un `Dockerfile` o un archivo de CI.
+
+**Lo construyes. Lo ejecutas. Lo distribuyes.**
+
+<br>
+
+---
+
+## No un lanzamiento. Un bucle que corre con cada release.
+
+Un lanzamiento es un solo día. Getuser es un bucle. Cada release puede desbloquear una audiencia. Cada objeción puede convertirse en una oportunidad futura. Cada aprendizaje da forma a lo que construyes después.
+
+```text
+  Build ─▶ Release ─▶ Understand ─▶ Discover ─▶ Match ─▶ Demonstrate ─▶ Distribute ─▶ Learn ─▶ Build better
+   you       you        getuser       getuser    getuser     getuser          you        getuser       you
+```
+
+| Paso | Quién | Qué ocurre |
+| --- | --- | --- |
+| **Understand** | Getuser | Lee tu código, tu README y tus notas de versión. Construye un perfil vivo de lo que el producto realmente hace — y de lo que aún no. |
+| **Discover** | Getuser | Escucha conversaciones públicas en GitHub, Reddit, Hacker News, Stack Overflow, Discord, X y más. Encuentra personas que describen el problema — aunque nunca nombren tu producto. |
+| **Match** | Getuser | Compara la necesidad con capacidades reales. Lo dice cuando no encaja — y guarda la objeción. |
+| **Demonstrate** | Getuser | Propone la prueba que resuelve la duda concreta: un benchmark, un ejemplo mínimo, una verificación de red. |
+| **Distribute** | **Tú** | Revisas, editas, apruebas o rechazas. Nada se envía sin tu decisión. |
+| **Learn** | Getuser | Sigue qué conversaciones llevaron a uso real, qué fuentes convierten y cuáles producen ruido. Lo devuelve a tu siguiente release. |
+
+### El «todavía no» de ayer se convierte en la respuesta de hoy
+
+> **Lunes.** Getuser encuentra GitHub `#128`: *"¿Puedo usarlo con Ollama? Nuestro código fuente no puede salir de la oficina."*
+> **Veredicto:** coincidencia parcial — **bloqueado** por la inferencia remota en v1.7. **Guardado, no enviado.** La objeción queda registrada.
+>
+> **Dos semanas después.** Maya publica `feat: local inference with Ollama` en v1.8.
+>
+> **Getuser reconecta.** La antigua objeción queda resuelta por la nueva versión. La coincidencia ahora es **fuerte**. Se redacta una respuesta con la prueba. Maya la aprueba.
+
+Una línea del changelog encuentra a la persona para la que fue escrita. Eso es la Distribución Continua.
+
+<br>
+
+## Siete formas de responder. Solo una es un pitch.
+
+Un generador de mensajes siempre escribe un mensaje. **Getuser decide primero — y no decir nada es un resultado normal.**
+
+| Decisión | Qué hace Getuser |
+| --- | --- |
+| **Help** | Da un comando de diagnóstico sin mencionar tu producto. |
+| **Ask** | Aclara la necesidad — ¿"offline" significa sin internet, o sin que salgan datos? |
+| **Show** | Comparte un pequeño ejemplo reproducible que resuelve la pregunta. |
+| **Recommend** | Sugiere el producto — **solo** cuando una capacidad disponible satisface la necesidad. *El único pitch.* |
+| **Come back later** | Guarda una objeción ligada a un límite que puede desaparecer en una versión futura. |
+| **Learn** | Recuerda algo útil sin meterse en el hilo. |
+| **Ignore** | Descarta una coincidencia superficial o una intervención fuera de lugar. |
+
+## La prueba correcta depende de la duda.
+
+Sugerir un test, ejecutarlo y conocer su resultado son tres cosas distintas. Getuser las mantiene separadas.
+
+| La duda | La prueba |
+| --- | --- |
+| *"¿Es más rápido?"* | Un benchmark, con método y condiciones. |
+| *"¿Funciona en mi entorno?"* | Un ejemplo mínimo en ese entorno. |
+| *"¿Salen mis datos?"* | Una comprobación del comportamiento de red real. |
+| *"¿Cuánto trabajo ahorra?"* | Un antes / después en una tarea real. |
+
+<br>
+
+---
+
+## Los comandos
+
+| Comando | Qué hace |
+| --- | --- |
+| `getuser` | Lo que pasó mientras construías y lo que importa hoy. |
+| **Explorar** | |
+| `getuser discover` | Encuentra personas que necesitan tu producto — personas que describen problemas que resuelve. |
+| `getuser inbox` | Revisa conversaciones y actúa. Leer no publica nada. |
+| `getuser product` | Mira lo que Getuser sabe de tu producto y de dónde sale cada afirmación. |
+| `getuser learn` | Mira lo que el mercado te está enseñando — observaciones, hipótesis y el siguiente test, separados. |
+| `getuser progress` | Mira tu progreso de distribución — trabajo con sentido a lo largo del tiempo, no volumen de mensajes. |
+| **Configuración** | |
+| `getuser sdk` | Opcional: mide el uso real del producto — lo que pasa después del clic. |
+| `getuser validate` | Comprueba `getuser.yaml` en local — reglas de distribución revisadas en una pull request. |
+| **Preferencias** | |
+| `getuser notifications` | Configura tu resumen diario o semanal. |
+| `getuser share` | Comparte tu progreso en una página pública — revocable en cualquier momento. |
+| `getuser logout` | Cierra sesión. |
+
+`getuser --help` y `getuser <command> --help` funcionan completamente sin conexión: pedir ayuda nunca autentica, abre un navegador ni lee el estado del proyecto.
+
+<details>
+<summary><strong><code>getuser discover</code></strong> — demanda, cualificada contra tu producto</summary>
+
+<br>
+
+```text
+$ getuser discover
+Discover · Pinefind                                        ● Listening
+84 relevant signals · 8 worth reviewing · 4 blocked
+──────────────────────────────────────────────────────────────────────
+● Strong match      GitHub · #104 · 8m
+  "I know what the function does. I have no idea what it's called.
+   How do I find it in 40 repos?"
+  Why it fits       Pinefind searches by intent.
+
+◐ Partial match     GitHub · #128 · 12m
+  "Can I use this with Ollama? Our source code can't leave the office."
+  Blocked by        Remote inference in v1.7
+  Saved for         A release that supports local inference
+```
+
+```sh
+getuser discover            # in a TTY: follows live — persisted view first, then new events
+getuser discover --once     # finite render from persisted data
+getuser discover --live     # explicit follow, even when piped
+getuser discover --json     # exactly one JSON document on stdout
+getuser discover --live --json   # a snapshot line, then typed NDJSON events
+```
+
+El modo en vivo se reanuda exactamente donde lo dejó — sin huecos, sin duplicados, incluso tras una reconexión. Cerrar la terminal, `q` o `Ctrl+C` nunca detiene un escaneo que corre en el servidor.
+
+</details>
+
+<details>
+<summary><strong><code>getuser inbox</code></strong> — el espacio de decisión</summary>
+
+<br>
+
+La bandeja es donde ocurren las decisiones de distribución: conversaciones que te necesitan, respuestas redactadas para tu revisión, seguimientos en hilos que se quedaron en silencio.
+
+Recorre los elementos, abre uno, **aprueba** el borrador, **edítalo** primero o **cancélalo**. Editar invalida la aprobación anterior — lo que se envía es lo último que viste. Cada mutación pide confirmación. Un `getuser inbox` a secas nunca escribe nada.
+
+```sh
+getuser inbox          # interactive review
+getuser inbox --json   # inspect drafts and conversations from a script
+```
+
+> Las decisiones de un solo elemento desde scripts (`review`, `approve`, `edit`, `cancel`) **no están disponibles en esta versión** hasta que una aprobación pueda vincularse a la revisión exacta que revisaste. Usa la bandeja interactiva.
+
+</details>
+
+<details>
+<summary><strong><code>getuser product</code></strong> — un perfil vivo y corregible</summary>
+
+<br>
+
+Mira las afirmaciones que Getuser usa para emparejar demanda, la evidencia detrás de cada afirmación, los límites que ha aprendido — y qué conversaciones están bloqueadas ahora mismo por qué límite.
+
+```sh
+getuser product
+getuser product --changes
+getuser product correct <capability> --status <status> --reason "<why>"
+```
+
+Una corrección muestra primero el diff y se envía contra la revisión que realmente viste. Un conflicto de versión significa releer, nunca una sobrescritura silenciosa.
+
+</details>
+
+<details>
+<summary><strong><code>getuser learn</code></strong> — lo que el mercado enseña</summary>
+
+<br>
+
+Qué respuestas se convirtieron en conversaciones, qué conversaciones se convirtieron en activación, qué fuentes producen demanda que convierte — y cuáles producen ruido. Observaciones, hipótesis y el siguiente test se mantienen separados.
+
+```sh
+getuser learn
+getuser learn act <learning>
+getuser learn reject <learning> --reason "<why>"
+```
+
+</details>
+
+<details>
+<summary><strong><code>getuser progress</code> &amp; <code>getuser share</code></strong> — la puntuación que se mueve</summary>
+
+<br>
+
+`getuser progress` muestra tu puntuación de distribución, su delta contra la ventana anterior y la tendencia. `getuser share` la publica en una página pública — revocable en cualquier momento, sin caché, para que la revocación sea real.
+
+```sh
+getuser share --on calendar,score
+getuser share --off outcomes
+```
+
+</details>
+
+<details>
+<summary><strong><code>getuser notifications</code></strong> — el resumen</summary>
+
+<br>
+
+```sh
+getuser notifications --daily --hour 9 --tz Europe/London
+getuser notifications --weekly
+getuser notifications --off
+```
+
+</details>
+
+<br>
 
 ## Distribution as Code
 
-**Entrega una funcionalidad y el experimento para encontrar a sus primeros usuarios en la misma pull request.**
-
-Getuser crea `getuser.yaml` en tu proyecto. Conserva tu ID generado y la configuración del SDK. Revisa las reglas como código:
+Tus reglas de distribución viven en el repositorio, en `getuser.yaml`. Tu equipo discute sobre ellas en una pull request, como el resto del software.
 
 ```yaml
 # getuser.yaml
-project: prj_example
+project: prj_8xk2
+url: https://github.com/maya/pinefind
+
 distribution:
-  approval: required  # Revisar primero
+  trigger: release        # release | manual — when distribution work starts
+  approval: required      # required | auto — nothing is sent without you by default
   budget:
-    monthly: 0        # EUR 0
-  test: true          # Comparar canales
+    monthly: 0            # free-only distribution; third-party fees can still apply
+
+privacy:
+  mode: anonymous         # anonymous | consented — for usage measured with the SDK
 ```
 
-Con `test: true` puedes comparar canales elegibles manteniendo la revisión manual y un **presupuesto de 0 €**. Con el [seguimiento de activación](#medir-la-activación), respondes una pregunta mejor que "¿Qué post tuvo más likes?" **¿Cuál trajo gente que usó la funcionalidad?**
+```sh
+$ getuser validate
+✓ getuser.yaml is valid locally
+```
 
-| Dónde estás | Empieza por | Un resultado útil |
-| --- | --- | --- |
-| Validando una idea | `getuser discover` | Las palabras que la gente usa para describir el problema. |
-| Lanzando un proyecto open source | `getuser inbox` | Una pregunta concreta que puedes responder, con un borrador para revisar. |
-| Operando un SaaS | `getuser learn` | Evidencia sobre qué fuentes llevan a la activación, con la [medición](#medir-la-activación) en marcha. |
+`getuser validate` se ejecuta completamente sin conexión, aplica las mismas reglas que el servicio y sale con código distinto de cero ante errores — así que entra directamente en CI. También detecta archivos bien tipados pero que no significan nada: `approval: auto` con presupuesto cero se rechaza, porque se contradice a sí mismo.
+
+La configuración se sincroniza de forma explícita. Un pull en una segunda máquina nunca sobrescribe silenciosamente las ediciones locales — los conflictos salen a la superficie, no se resuelven solos.
+
+<br>
+
+## Dónde escucha. Dónde puede responder.
+
+Getuser escucha conversaciones públicas donde builders y usuarios realmente hablan — **GitHub, Reddit, Hacker News, Stack Overflow, Discord, X** y más.
+
+Las respuestas van donde corresponde: una respuesta en una conversación, un tutorial en una publicación, una advertencia de migración donde los usuarios existentes ya leen novedades. Los adaptadores cubren comunidades de desarrolladores (GitHub Discussions, DEV, Hashnode, Lemmy, Reddit), redes sociales y federadas, mensajería y espacios de equipo, foros y blogs.
+
+**Lee las guías por canal → [`docs/channels`](docs/channels/README.md)**
+
+Las políticas de los proveedores, los moderadores locales y los permisos de cuenta siempre tienen precedencia. Una guía describe un adaptador — no una promesa de que cada proveedor esté activado o de que cada cuenta pueda publicar.
+
+<br>
+
+## Hecho también para las máquinas
+
+Nada decorativo llega jamás a `stdout`. La historia humana vive en `stderr`; `stdout` es para tus scripts.
+
+- `--json` en cada comando que produce datos — exactamente un documento JSON.
+- `--live --json` transmite NDJSON tipado: `snapshot`, `stream_cursor`, `event`, `resync`, `revoked`, `error`.
+- Códigos de salida honestos: `0` éxito · `2` entrada inválida o errores de validación · distinto de cero siempre significa fallo.
+- Las combinaciones de flags inválidas se rechazan **antes de cualquier acceso a la red**.
+- Leer nunca muta. Escribir siempre confirma.
+- `GETUSER_API` apunta a otro servidor.
+
+Cada vista distingue tres estados: **aún sin datos**, **datos en camino** y **servicio inalcanzable**. Una bandeja vacía no es una bandeja rota. Nunca un spinner eterno, nunca un número fabricado.
+
+**Contrato completo → [`docs/exit-codes.md`](docs/exit-codes.md)**
+
+<br>
+
+---
+
+### A dónde vamos
+
+Distribución integrada en los lugares donde se crea software — entornos de desarrollo, repositorios, plataformas de creación y agentes de IA — tan natural como el despliegue lo es hoy.
+
+```text
+✓ Application created
+✓ Database configured
+✓ Authentication connected
+✓ Payments integrated
+✓ Application deployed
+
+? Would you like me to find your first users?
+  › Yes, with my permission
+    Not now
+```
+
+*Esto es una dirección, no una funcionalidad.*
+
+<br>
+
+---
+
+## Diez principios para la Distribución Continua
+
+1. **El software debería llegar a las personas que lo quieren.** No a las más fáciles de alcanzar. A las que tienen un día mejor.
+2. **La distribución debería ser continua, no un evento de lanzamiento.** Cada release es una nueva oportunidad de ser encontrado — o de ser encontrado otra vez.
+3. **Comprender a los usuarios reales debería guiar el desarrollo del producto.** Lo que la gente pide, y lo que la frena, es información de producto.
+4. **La relevancia importa más que el alcance.** Una conversación acertada vale más que mil impresiones.
+5. **Demostrar es más poderoso que promocionar.** Muestra algo verificable. Deja que la gente compruebe la afirmación.
+6. **Los resultados con sentido importan más que las métricas vanidosas.** ¿Alguien lo usó de verdad? Todo lo demás es ruido.
+7. **Quienes construyen deberían mantener el control.** Nada se envía, publica o compra sin tu decisión.
+8. **Cada release es una oportunidad de aprender y reconectar.** El «todavía no» de ayer puede convertirse en la respuesta de hoy.
+9. **El desarrollo del producto y la distribución deberían evolucionar juntos.** Un bucle de feedback, no dos departamentos.
+10. **La distribución debería ser nativa a la creación de software.** Tan natural como un `package.json`, un `Dockerfile` o un archivo de CI.
+
+Antes de cada coincidencia, cada borrador y cada recomendación, Getuser se hace una pregunta: ***¿a quién le mejora la vida si esto funciona?*** A veces la respuesta honesta es "todavía no" — y entonces esperamos la versión que lo cambia.
+
+**Lee el manifiesto → [getuser.io/manifesto](https://getuser.io/manifesto)**
+
+<br>
+
+## Por qué existe Getuser
+
+> *"La distribución debería ser una propiedad del software, no un privilegio de quienes ya tienen una audiencia."*
+
+El trabajo no termina cuando el software funciona en producción. La pregunta real es si llega a las personas que lo quieren — y les mejora algo.
+
+> *"Estamos entrando en un mundo donde cualquiera puede construir software. Quiero asegurarme de que cualquiera pueda encontrar usuarios también."*
+>
+> — **Daryl Eyinga**, fundador de Getuser · Senior DevOps Engineer
+
+<br>
+
+---
+
+## Preguntas frecuentes
 
 <details>
-<summary><strong>Cómo validar, sincronizar y cambiar tus reglas</strong></summary>
+<summary><strong>¿Es esto un bot de spam?</strong></summary>
 
-Revisa el archivo con `getuser validate` y `git diff -- getuser.yaml`.
+<br>
 
-| Opción | Qué cambia |
-| --- | --- |
-| `distribution.approval` | La revisión es el valor por defecto. `auto` puede publicar acciones gratuitas elegibles sin otra confirmación. |
-| `distribution.budget.monthly` | El techo de gasto en EUR. Subirlo no financia tu monedero. |
-| `distribution.test` | `true` solicita una comparación. Los destinos reales dependen de las capacidades de los canales y del acceso. |
-| `distribution.history` | Da contexto sobre posts anteriores. Una URL no autoriza una cuenta. |
-| `users.known` | Registra roles y problemas confirmados. Omites datos personales. |
-
-Mantén las claves privadas fuera de Git. Gestiona las conexiones en la consola.
-
-</details>
-
-## La primera conversación
-
-Acabas de entregar **"sincronización bidireccional de calendarios"**. Podrías pasar la noche escribiendo un post de lanzamiento. O encontrar esta pregunta:
-
-> Mis clientes me reservan a la misma hora. ¿Puedo bloquear tiempo en ambos calendarios sin que ningún cliente vea para quién más trabajo?
-
-El freelance no busca *sincronización bidireccional*. Intenta proteger una relación con un cliente.
-
-`getuser inbox`
-
-> Try sharing availability only. Create an event called “Private test” and check the second calendar as a guest. Can you see the title or the meeting link, or just “Busy”?
-
-El borrador ni siquiera necesita un enlace. Lee el hilo original, revisa las reglas de la comunidad y asegúrate de que el consejo funcione para esos calendarios. Si mencionas tu herramienta, di que la construiste.
-
-Ahora imagina la réplica: *"¿También oculta el enlace de la reunión cuando alguien la reprograma?"*
-
-Eso es un test de regresión, una línea para tu documentación y una razón para volver a esa persona cuando lo entregues. Una vez verificado el comportamiento, podría incluso cambiar la primera frase de tu página:
-
-```diff
-- Two-way calendar sync for professionals.
-+ Stop double bookings without telling one client who the other is.
-```
-
-**Una conversación te acaba de dar un caso de prueba, un mejor argumento y alguien a quien hacer seguimiento.**
-
-## Inicio rápido
-
-### 1. Comprueba qué entendió Getuser
-
-`getuser --url https://example.com`
-
-Ejecuta `getuser` e inicia sesión en el navegador. Getuser lee los metadatos locales del proyecto, vincula la carpeta mediante `getuser.yaml` y muestra su comprensión de tu producto.
-
-En la pregunta del perfil, **`y` confirma, `e` pausa para correcciones, Enter detiene**. Ejecuta `getuser` de nuevo para reanudar. Puedes omitir la conexión de canales por ahora.
-
-```sh
-getuser product       # Capacidades, limitaciones y afirmaciones sin verificar
-getuser discover      # Último escaneo y señales recientes
-getuser inbox --unread
-```
-
-Para nuestra herramienta de calendario, la distinción clave es si copia los detalles de la reunión o solo marca el tiempo como ocupado. Verifícalo antes de confiar en un borrador.
-
-### 2. Dale el tiempo que realmente tienes
-
-Abre el resumen diario con `getuser`.
-
-### 3. Decide qué merece una respuesta
-
-```sh
-getuser inbox
-getuser inbox --json
-```
-
-Revisa el destino, la cuenta y el contenido en la bandeja interactiva. Aprobar no demuestra la entrega.
-
-## Medir la activación
-
-Para la herramienta de calendario, la primera victoria es **un bloque ocupado sincronizado sin revelar datos privados**. Una reacción en un post no puede decirte si eso ocurrió. El [SDK web de Getuser](https://github.com/polymerix-labs/getuser-web#readme) te permite registrar ese momento.
-
-```sh
-getuser sdk       # Imprime la configuración del proyecto y verifica eventos
-getuser learn         # Separa hallazgos medidos de hipótesis
-getuser learn --json  # Incluye atribución por fuente
-```
-
-| Pregunta | Dónde mirar | Qué hacer con la respuesta |
-| --- | --- | --- |
-| ¿Alguien usó la funcionalidad? | `getuser sdk` → `getuser learn` | Comprueba que llegan eventos antes de interpretar la falta de activaciones. |
-| ¿Qué frena la adopción? | `getuser inbox` → `getuser learn` | Busca objeciones repetidas. Una pregunta es una pista, no una tendencia. |
-
-<details>
-<summary><strong>Conectar una app web al resultado que te importa</strong></summary>
-
-Instala el [SDK de navegador](https://www.npmjs.com/package/getuser-web) en tu app web. `getuser sdk` no edita tu código.
-
-```sh
-npm install getuser-web
-```
-
-```js
-import { init, track } from "getuser-web";
-
-// Inicializa solo tras obtener el consentimiento requerido.
-init({ id: "YOUR_PROJECT_ID", token: "YOUR_PUBLISHABLE_SDK_TOKEN" });
-
-// Tu app emite esto solo cuando el bloque ocupado está confirmado.
-document.addEventListener("calendar:busy-block-confirmed", () => {
-  track("action", { name: "private_conflict_blocked" });
-});
-```
-
-Registrar un evento y contarlo como activación son pasos distintos. En este ejemplo, la definición de activación del proyecto es `{"kind":"action","name":"private_conflict_blocked"}` mediante `PUT /v1/projects/{project_id}/activation`.
-
-Mantén nombres de clientes, enlaces de reuniones y detalles de eventos fuera del analytics. Revisa también URLs y errores. No uses un token de sesión en código del navegador.
-
-Los enlaces etiquetados pueden conectar el uso con una acción concreta. Una respuesta útil sin enlace aún puede generar feedback, pero no cuentes un registro posterior como su resultado sin evidencia.
-
-</details>
-
-### Cierra el ciclo cuando entregues
-
-```sh
-getuser product --changes
-getuser inbox
-```
-
-## Comandos
-
-```sh
-getuser
-getuser discover
-getuser inbox
-getuser learn
-getuser product
-getuser progress
-getuser sdk
-getuser validate
-getuser notifications
-getuser share
-getuser logout
-```
-
-<details>
-<summary><strong>Encontrar demanda y verificar la evidencia</strong></summary>
-
-| Comando | Para |
-| --- | --- |
-| `getuser discover --live` | Ver llegar las señales. Un escaneo tranquilo solo describe las fuentes revisadas. |
-| `getuser inbox --channel reddit` | Centrarse en las conversaciones de un canal. |
-| `getuser learn` | Quién necesita el producto, por qué algunos no adoptan, qué llevó al uso y qué probar después. |
+No. Getuser decide antes de escribir, y no decir nada es un resultado normal. No hay difusión masiva, nada se envía sin tu aprobación, la aprobación es `required` por defecto en `getuser.yaml`, y las reglas de las comunidades y las políticas de los proveedores siempre tienen precedencia.
 
 </details>
 
 <details>
-<summary><strong>Crear un hábito, recibir un digest, compartir progreso</strong></summary>
+<summary><strong>¿Necesito una audiencia, un presupuesto de anuncios o formación en marketing?</strong></summary>
 
-`getuser progress` muestra un calendario de diez semanas y explica el Distribution Score de 28 días. Los resultados se reportan aparte. Un score mayor habla del trabajo hecho, no de clientes ganados.
+<br>
 
-```sh
-getuser notifications                         # Preferencias y último digest
-getuser notifications --weekly --hour 9 --tz Europe/Paris
-getuser notifications --off                   # Desactivar digests
-```
-
-Para compartir tu trabajo, activa primero el espacio público del proyecto en la consola. `getuser share` imprime la página de progreso, la tarjeta social y los enlaces de badges para el README. La visibilidad es configurable: `getuser share --on calendar --off score,outcomes` hace público el calendario manteniendo ocultos score y resultados.
+No. Ese es el punto. Getuser parte de lo que ya tienes — tu código, tu README, tus notas de versión — y encuentra a las personas que ya están describiendo el problema que resolviste.
 
 </details>
 
 <details>
-<summary><strong>Entender los costes antes del alcance de pago</strong></summary>
+<summary><strong>¿Tengo que instalar un SDK?</strong></summary>
 
-**Los placements de pago son actualmente un sandbox**, no una oferta de inventario real ni alcance garantizado. Un placement real exige un partner contratado y la aprobación separada de un importe máximo. Una reserva bloquea fondos; un borrador no es prueba de entrega. Una orden incierta necesita reconciliación antes de otro intento.
+<br>
 
-</details>
-
-<details>
-<summary><strong>Explorar recomendaciones opt-in entre productos</strong></summary>
-
-Los emparejamientos son propuestas. Cualquiera de las partes puede rechazar o suspender una recomendación. Los placements patrocinados están etiquetados, y la atribución usa claves de referencia opacas en lugar de pasar identidades de usuarios entre productos.
+No. El SDK es opcional. Sin él, Getuser sigue entendiendo tu producto, encuentra demanda y redacta respuestas. Con él (`getuser sdk`), el bucle se cierra con evidencia: esta respuesta llevó a este usuario que hizo esta cosa.
 
 </details>
 
 <details>
-<summary><strong>Usar la CLI en scripts o en un proyecto existente</strong></summary>
+<summary><strong>¿Qué pasa cuando cierro mi terminal?</strong></summary>
 
-```sh
-getuser validate              # Comprobación local; config inválida sale con 2
-getuser --json
-getuser inbox --json
-```
+<br>
 
-En los comandos soportados, `--json` escribe datos en stdout. **No** es un dry run. Para `getuser validate --json`, revisa el array `errors` devuelto. Usa `NO_COLOR=1` para logs planos.
+El trabajo continúa en el servidor, dentro de los límites y el presupuesto que fijaste. La próxima vez que ejecutes `getuser`, el resumen te muestra lo que pasó mientras construías.
 
 </details>
 
-## Ayuda
+<details>
+<summary><strong>¿Pago por cada persona encontrada?</strong></summary>
 
-| Lo que ves | Qué probar |
-| --- | --- |
-| `getuser` solo ofrece `serve` y `migrate` | Tu shell encontró el servidor Python. Ejecuta `npx getuser-cli@latest --help` o desactiva el entorno Python. |
-| Sin remote de Git | `getuser --url https://example.com` con la URL pública de tu proyecto. |
-| `Could not reach Getuser` | Ayuda y validación funcionan en local. Sesión, descubrimiento e informes requieren el servicio. `GETUSER_API` apunta a `https://api.getuser.io` por defecto; usa solo un endpoint al que confíes tu token. |
+<br>
 
-## Pruébalo con la funcionalidad que acabas de entregar
+No. No hay cargo por contacto ni promesa de usuarios, conversiones o ingresos. Una búsqueda puede no encontrar nada, o concluir que tu producto aún no encaja — eso también es trabajo, y un resultado honesto.
 
-Elige una pregunta que tu funcionalidad responda. Ejecuta `getuser` en el proyecto y luego `getuser discover`. Si las palabras que usa la gente son mejores que las de tu README, empieza por ahí.
+</details>
 
-[Conseguir la CLI](https://www.npmjs.com/package/getuser-cli) · [Guías de canales](channels/README.md) · [SDK web](https://github.com/polymerix-labs/getuser-web#readme) · [Contribuir](../CONTRIBUTING.md) · [Reportar un issue](https://github.com/polymerix-labs/getuser-cli/issues) · [MIT](../LICENSE)
+<details>
+<summary><strong>¿Puedo controlar el uso en segundo plano?</strong></summary>
+
+<br>
+
+Sí: un tope diario de trabajo en créditos, seguimiento del consumo por proyecto, un interruptor de pausa y alertas. La recarga automática es un permiso aparte que concedes explícitamente, con un techo de gasto mensual.
+
+</details>
+
+<br>
+
+## Comunidad y soporte
+
+- **Míralo en acción** — [YouTube · @getuser](https://www.youtube.com/@getuser)
+- **Apoya el lanzamiento** — [Product Hunt](https://www.producthunt.com/products/getuser)
+- **Errores y peticiones de funcionalidad** — [GitHub Issues](https://github.com/polymerix-labs/getuser-cli/issues)
+- **El tour corto, sin conexión** — `getuser --help`
+- **Dudas sobre tu configuración** — `getuser validate`
+- **Contribuir** — [CONTRIBUTING.md](../CONTRIBUTING.md) · **Versiones** — [CHANGELOG.md](../CHANGELOG.md)
+- **Recursos de marca** — [getuser.io/brand](https://getuser.io/brand)
+
+Si Getuser ayudó a que una de tus versiones encontrara a la persona para la que fue escrita, **[dale una estrella al repo](https://github.com/polymerix-labs/getuser-cli)** — así es como otros builders también lo encuentran.
+
+<br>
+
+## Licencia
+
+[MIT](../LICENSE) © Polymerix Labs Ltd
+
+<br>
+
+<p align="center">
+  <a href="https://getuser.io">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://getuser.io/brand/getuser-logo-dark.svg">
+      <img alt="getuser" src="https://getuser.io/brand/getuser-logo-light.svg" height="28">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <strong>Lo construyes. Lo ejecutas. Lo distribuyes.</strong><br>
+  <sub>Todo gran producto merece una oportunidad de encontrar a sus usuarios.</sub>
+</p>
+
+<p align="center">
+  <code>npm install -g getuser-cli && getuser</code>
+</p>

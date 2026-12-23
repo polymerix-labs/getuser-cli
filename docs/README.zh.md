@@ -1,274 +1,549 @@
 <p align="center">
-  <a href="../README.md">🇬🇧 English</a> · <a href="README.fr.md">🇫🇷 Français</a> · <a href="README.es.md">🇪🇸 Español</a> · <a href="README.pt.md">🇧🇷 Português</a> · <a href="README.de.md">🇩🇪 Deutsch</a><br>
-  <a href="README.ja.md">🇯🇵 日本語</a> · <b>🇨🇳 简体中文</b> · <a href="README.ko.md">🇰🇷 한국어</a> · <a href="README.hi.md">🇮🇳 हिन्दी</a> · <a href="README.ar.md">🇸🇦 العربية</a>
+  <a href="../README.md">🇬🇧 English</a> · <a href="README.fr.md">🇫🇷 Français</a> · <a href="README.es.md">🇪🇸 Español</a> · <a href="README.pt.md">🇧🇷 Português</a> · <a href="README.de.md">🇩🇪 Deutsch</a> · <a href="README.ja.md">🇯🇵 日本語</a><br>
+  <b>🇨🇳 简体中文</b> · <a href="README.ko.md">🇰🇷 한국어</a> · <a href="README.hi.md">🇮🇳 हिन्दी</a> · <a href="README.ar.md">🇸🇦 العربية</a>
 </p>
 
 <p align="center">
-  <a href="https://getuser.io/"><img src="getuser.svg" width="460" alt="Getuser — Distribution as Code"></a>
+  <a href="https://getuser.io">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://getuser.io/brand/getuser-logo-dark.svg">
+      <img alt="getuser" src="https://getuser.io/brand/getuser-logo-light.svg" height="56">
+    </picture>
+  </a>
 </p>
 
-<h1 align="center">找到那些已经在寻找你所构建之物的人。</h1>
+<h1 align="center">你在构建的时候，Getuser 在寻找你的用户。</h1>
 
 <p align="center">
-  <strong>面向开发者的分发，就在终端里。</strong><br>
-  Getuser 找到相关问题，为你草拟待审回复，并展示哪些对话带来了产品使用。
-</p>
-
-<p align="center">
-  <strong><a href="https://getuser.io/">官网</a> · <a href="#快速开始">文档</a> · <a href="#distribution-as-code">getuser.yaml</a> · <a href="#第一次对话">演示</a> · <a href="channels/README.md">渠道</a> · <a href="#命令">命令</a> · <a href="#衡量激活">度量</a></strong>
-</p>
-
-<p align="center">
-  <a href="https://www.npmjs.com/package/getuser-cli"><img alt="最新 npm 版本" src="https://img.shields.io/npm/v/getuser-cli?color=14765c&amp;logo=npm"></a>
-  <a href="#快速开始"><img alt="Node.js 20+" src="https://img.shields.io/badge/Node.js-20%2B-317243?logo=nodedotjs&amp;logoColor=white"></a>
-  <a href="https://github.com/polymerix-labs/getuser-cli/actions/workflows/ci.yml"><img alt="CI 状态" src="https://github.com/polymerix-labs/getuser-cli/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="../LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/badge/license-MIT-14765c"></a>
-  <a href="https://github.com/polymerix-labs/getuser-cli/issues"><img alt="GitHub Issues" src="https://img.shields.io/badge/GitHub-Issues-25292e?logo=github"></a>
-  <a href="https://github.com/polymerix-labs/getuser-web#readme"><img alt="用于衡量激活的 Web SDK" src="https://img.shields.io/badge/Web_SDK-衡量激活-126f82"></a>
+  <strong>面向开发者的持续分发。</strong><br>
+  部署之后缺失的那条命令。
 </p>
 
 <p align="center">
-  <a href="https://www.youtube.com/results?search_query=%22getuser-cli%22"><img alt="在 YouTube 搜索 getuser-cli" src="https://img.shields.io/badge/YouTube-Search-c51b1b?logo=youtube&amp;logoColor=white"></a>
-  <a href="https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fpolymerix-labs%2Fgetuser-cli&amp;title=Getuser%20%E2%80%94%20Distribution%20as%20Code"><img alt="在 Reddit 分享 Getuser" src="https://img.shields.io/badge/Reddit-Share-d83b01?logo=reddit&amp;logoColor=white"></a>
-  <a href="https://www.producthunt.com/search?q=getuser"><img alt="在 Product Hunt 搜索 Getuser" src="https://img.shields.io/badge/Product_Hunt-Search-da552f?logo=producthunt&amp;logoColor=white"></a>
+  你上线了。在某个地方，有人想要的正是你构建的东西。<br>
+  Getuser 找到他们，验证你的产品确实解决了他们的问题，<br>
+  帮你带上证据——并告诉你它到底有没有帮助。
 </p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/getuser-cli"><img alt="npm 版本" src="https://img.shields.io/npm/v/getuser-cli?style=flat-square&color=1c3cf5&label=npm&logo=npm&logoColor=white"></a>
+  <a href="https://www.npmjs.com/package/getuser-cli"><img alt="npm 下载量" src="https://img.shields.io/npm/dm/getuser-cli?style=flat-square&color=1c3cf5&label=downloads"></a>
+  <a href="https://github.com/polymerix-labs/getuser-cli/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/polymerix-labs/getuser-cli/ci.yml?branch=main&style=flat-square&label=CI&color=0b0f18"></a>
+  <a href="#你的-ci-是绿的你的分发呢"><img alt="用 Getuser 实现持续分发" src="https://img.shields.io/badge/continuous_distribution-getuser-1c3cf5?style=flat-square&labelColor=0b0f18"></a>
+  <a href="#安装"><img alt="Node.js 20+" src="https://img.shields.io/badge/node-%E2%89%A520-0b0f18?style=flat-square&logo=nodedotjs&logoColor=white"></a>
+  <a href="../LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/badge/license-MIT-0b0f18?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="https://www.producthunt.com/products/getuser"><img alt="Getuser on Product Hunt" src="https://img.shields.io/badge/Product_Hunt-Getuser-da552f?style=for-the-badge&logo=producthunt&logoColor=white"></a>
+  <a href="https://www.youtube.com/@getuser"><img alt="Getuser on YouTube" src="https://img.shields.io/badge/YouTube-@getuser-ff0000?style=for-the-badge&logo=youtube&logoColor=white"></a>
+  <a href="https://getuser.io"><img alt="getuser.io" src="https://img.shields.io/badge/getuser.io-Website-1c3cf5?style=for-the-badge&labelColor=0b0f18"></a>
+</p>
+
+<p align="center">
+  <a href="https://getuser.io"><strong>官网</strong></a> ·
+  <a href="https://getuser.io/manifesto"><strong>宣言</strong></a> ·
+  <a href="#安装"><strong>安装</strong></a> ·
+  <a href="#命令"><strong>命令</strong></a> ·
+  <a href="#distribution-as-code"><strong>getuser.yaml</strong></a> ·
+  <a href="https://www.youtube.com/@getuser"><strong>观看</strong></a>
+</p>
+
+<br>
 
 ```sh
-npm install -g getuser-cli@latest
-getuser
+$ git push            ✓
+$ vercel deploy       ✓
+$ getuser             ← 缺失的那一步
 ```
 
-**Node.js 20+** · 在你的项目中运行。[私有仓库？先读这里。](#快速开始)
+<br>
 
-登录一次即可探索需求。开始不需要发布账号、追踪 SDK 或广告预算。
+## 安装
 
-## Distribution as Code
-
-**在同一个 pull request 里，交付一个功能和寻找它第一批用户的实验。**
-
-Getuser 在你的项目中创建 `getuser.yaml`。保留生成的 ID 和 SDK 设置。像审查代码一样审查规则：
-
-```yaml
-# getuser.yaml
-project: prj_example
-distribution:
-  approval: required  # 先审核
-  budget:
-    monthly: 0        # EUR 0
-  test: true          # 对比渠道
+```sh
+npm install -g getuser-cli && getuser
 ```
 
-`test: true` 让你在保留人工审核和 **€0 预算**的前提下对比符合条件的渠道。有了[激活追踪](#衡量激活)，你能回答一个比"哪条帖子点赞更多？"更好的问题：**哪条带来了真正用过功能的人？**
+**Node.js 20+。** 在你的项目文件夹里运行。没有广告预算、无需提前撰写任何内容、没有你的允许什么都不会被发送。
 
-| 你所处的阶段 | 从这里开始 | 有用的结果 |
-| --- | --- | --- |
-| 验证一个想法 | `getuser discover` | 人们用来描述问题的措辞。 |
-| 发布开源项目 | `getuser inbox` | 一个你能回答的具体问题，附带待审草稿。 |
-| 运营 SaaS | `getuser learn` | 在[度量](#衡量激活)就绪后，关于哪些来源带来激活的证据。 |
+这就是全部设置。用 GitHub 登录一次，确认要跟踪的产品，同一条命令就会成为你每天的回访起点。
 
-<details>
-<summary><strong>如何验证、同步和修改规则</strong></summary>
+### 你的 CI 是绿的。你的分发呢？
 
-使用 `getuser validate` 和 `git diff -- getuser.yaml` 检查配置。
+你持续集成。你持续部署。**现在，你持续分发。**
 
-| 设置 | 改变什么 |
+[![用 Getuser 实现持续分发](https://img.shields.io/badge/continuous_distribution-getuser-1c3cf5?style=flat-square&labelColor=0b0f18)](https://getuser.io)
+
+展示你的工作不止于部署。把这个徽章放在 README 的 CI 旁边：
+
+```md
+[![用 Getuser 实现持续分发](https://img.shields.io/badge/continuous_distribution-getuser-1c3cf5?style=flat-square&labelColor=0b0f18)](https://getuser.io)
+```
+
+<br>
+
+---
+
+## 软件的创造正在加速。人类的注意力并没有。
+
+AI 让任何人都能在一个下午把想法变成能用的软件。开发者、创始人、独立开发者、设计师、有想法的学生——这个世界正在生产前所未有的大量软件。
+
+找到想要它的人，仍然是另一门职业。
+
+伟大的产品不断消失——**不是因为它们不好用，而是因为合适的人从未听说过它们。** 构建只需要一个下午。被发现仍然要靠一个发布日、一条幸运的帖子，或者一群你本来没有的受众。
+
+分发已经成为软件中最大的瓶颈之一。**Getuser 的存在就是为了消除它。**
+
+<br>
+
+## 两个人有同样的问题。他们永远不会相遇。
+
+> **周日，23:47。** Maya 发布了 **Pinefind**，一款本地代码搜索 CLI。
+> 周一，她盯着自己的 npm 页面。`212 次下载 · 0 个对话`。她无法判断是否有人需要它。
+>
+> **同一周。** 一个团队打开了 GitHub 帖子 `#128`：*"我们需要一款从不离开我们内网的代码搜索。"*
+> 14 条评论。没有答案。他们从没听说过 Pinefind。
+
+一个人构建了解法。另一个人在找它——用的是前者永远不会去搜的措辞。
+
+Maya 把 Pinefind 称作*语义索引引擎*。那个团队从不说"索引"。他们说的是*我们的代码不能离开办公室*。关键词工具去找"Pinefind"或"语义索引"，一无所获。**Getuser 理解这个人真正需要什么，并验证你的产品确实能做到：**
+
+| 他们的措辞 | 你的产品 |
 | --- | --- |
-| `distribution.approval` | 审核是默认。`auto` 可不经再次确认发布符合条件的免费动作。 |
-| `distribution.budget.monthly` | EUR 支出上限。提高它不会给钱包充值。 |
-| `distribution.test` | `true` 请求对比。实际目标取决于渠道能力和访问权限。 |
-| `distribution.history` | 提供过往帖子的上下文。URL 不等于授权账号。 |
-| `users.known` | 记录已确认的角色和问题。不要写入个人信息。 |
+| *"我们的源代码不能离开办公室。"* | 索引和推理 100% 在本地运行 |
+| *"我不知道这个函数叫什么。"* | 按代码做的事搜索，而不是按名字 |
+| *"我们有 40 个仓库。"* | 一次查询覆盖所有仓库 |
 
-不要把密钥提交到 Git。请在控制台管理连接。
+**你们本该相遇。现在你们遇到了。** Getuser 找到这个人，解释为什么他们合适，草拟一封诚实的首条回复——没有你同意，什么都不会发送。
 
-</details>
+<br>
 
-## 第一次对话
+## 部署成了基础设施。分发是下一个。
 
-你刚发布了**"双向日历同步"**。你可以花一个晚上写发布帖。或者，找到这个问题：
+你可以在不离开工作流的情况下构建、向全世界发布、收款、观察生产环境。然后，找用户变成了第二份工作，在别处完成，由另一类人来做。
 
-> 客户总在同一时间段约我。能不能在两个日历上都占住时间，又不让任何一方看到我还在为谁工作？
+软件发布的每一步都获得了它的基础设施。除了唯一的一步。
 
-这位自由职业者要找的不是*双向同步*。他/她想保护一段客户关系。
-
-`getuser inbox`
-
-> Try sharing availability only. Create an event called “Private test” and check the second calendar as a guest. Can you see the title or the meeting link, or just “Busy”?
-
-草稿甚至不需要链接。读原帖，确认社区规则，并确保建议对那些日历确实成立。如果提到你的工具，说明是你做的。
-
-现在想象后续追问：*"有人改期时，它也会隐藏会议链接吗？"*
-
-这就是一个回归测试、文档里的一行字、以及交付后回访那个人的理由。验证过行为之后，它甚至可能改变你主页的第一句话：
-
-```diff
-- Two-way calendar sync for professionals.
-+ Stop double bookings without telling one client who the other is.
+```text
+✓ Source control          git push
+✓ Continuous integration  ci: test & build
+✓ Deployment              vercel deploy
+✓ Authentication          auth: sessions
+✓ Payments                checkout: live
+✓ Observability           logs · traces · alerts
+▸ Distribution            getuser
 ```
 
-**一次对话刚刚给了你：一个测试用例、一个更好的卖点、一个值得回访的人。**
+我们认为分发应该是软件的一个**原生属性**——可编程、持续、可度量、可版本化，并且是开发生命周期的一部分。就像 `package.json`、`Dockerfile` 或 CI 文件一样自然。
 
-## 快速开始
+**你构建它。你运行它。你分发它。**
 
-### 1. 确认 Getuser 理解了什么
+<br>
 
-`getuser --url https://example.com`
+---
 
-运行 `getuser` 并在浏览器中登录。Getuser 读取本地项目元数据，通过 `getuser.yaml` 关联目录，并展示它对你产品的理解。
+## 不是一次发布。是一个随每次发布运行的循环。
 
-在档案确认时，**`y` 确认，`e` 暂停以便修正，回车停止**。再运行 `getuser` 即可继续。渠道设置暂时可以跳过。
+发布是单独的一天。Getuser 是一个循环。每次发布都可能解锁一个受众。每一个异议都可能成为未来的机会。每一次学习都在塑造你接下来构建什么。
 
-```sh
-getuser product       # 能力、限制与未经验证的声明
-getuser discover      # 最近一次扫描与最新信号
-getuser inbox --unread
+```text
+  Build ─▶ Release ─▶ Understand ─▶ Discover ─▶ Match ─▶ Demonstrate ─▶ Distribute ─▶ Learn ─▶ Build better
+   你        你          getuser       getuser    getuser     getuser          你        getuser       你
 ```
 
-对我们的日历工具来说，关键区别在于它是复制会议详情，还是只把时间标记为忙碌。相信草稿之前先确认这一点。
-
-### 2. 给它你真正拥有的时间
-
-用 `getuser` 查看每日简报。
-
-### 3. 决定什么值得回复
-
-```sh
-getuser inbox
-getuser inbox --json
-```
-
-在交互式收件箱中核对目标、账号和内容。批准不代表已送达。
-
-## 衡量激活
-
-对日历工具来说，第一个胜利是**在不泄露私密细节的情况下同步了一个忙碌块**。帖子上的反应无法告诉你它是否发生了。[Getuser Web SDK](https://github.com/polymerix-labs/getuser-web#readme) 让你记录这一刻。
-
-```sh
-getuser sdk       # 打印本项目的接入方式并检查事件上报
-getuser learn         # 区分已测量的发现与假设
-getuser learn --json  # 包含按来源的归因
-```
-
-| 问题 | 看哪里 | 怎么用答案 |
+| 步骤 | 谁来做 | 发生什么 |
 | --- | --- | --- |
-| 有人用了功能吗？ | `getuser sdk` → `getuser learn` | 在解读激活缺失之前，先确认事件在到达。 |
-| 什么在阻碍采用？ | `getuser inbox` → `getuser learn` | 找反复出现的异议。一个问题是线索，不是趋势。 |
+| **Understand（理解）** | Getuser | 阅读你的代码、README 和发布说明。为产品实际做的事——以及尚未做的事——建立一个活的档案。 |
+| **Discover（发现）** | Getuser | 倾听 GitHub、Reddit、Hacker News、Stack Overflow、Discord、X 等平台上的公开对话。找到正在描述这个问题的人——即使他们从不提及你的产品。 |
+| **Match（匹配）** | Getuser | 把需求与真实能力对比。不合适时如实说明——并保留那个异议。 |
+| **Demonstrate（证明）** | Getuser | 提出能消除具体疑虑的证据：基准测试、最小示例、网络检查。 |
+| **Distribute（分发）** | **你** | 你审查、编辑、批准或拒绝。没有你的决定，什么都不会发送。 |
+| **Learn（学习）** | Getuser | 跟踪哪些对话带来了真实使用、哪些来源能转化、哪些只产生噪音。将结果反馈进你的下一个版本。 |
 
-<details>
-<summary><strong>把 Web 应用接到你关心的结果上</strong></summary>
+### 昨天的"还不行"变成今天的答案
 
-在 Web 应用中安装[浏览器 SDK](https://www.npmjs.com/package/getuser-web)。`getuser sdk` 不会改你的代码。
+> **周一。** Getuser 找到 GitHub `#128`：*"我能用 Ollama 吗？我们的源代码不能离开办公室。"*
+> **结论：** 部分匹配——被 v1.7 中的远程推理**阻塞**。**保留，未发送。** 异议被保存下来。
+>
+> **两周后。** Maya 在 v1.8 中发布了 `feat: local inference with Ollama`。
+>
+> **Getuser 重新连接。** 旧的异议被新版本解决。匹配度现在是**强**。一条回复附带证据被草拟出来。Maya 批准了它。
 
-```sh
-npm install getuser-web
-```
+一行变更日志找到了它为之而写的那个人。这就是持续分发。
 
-```js
-import { init, track } from "getuser-web";
+<br>
 
-// 只在获得必要同意之后初始化。
-init({ id: "YOUR_PROJECT_ID", token: "YOUR_PUBLISHABLE_SDK_TOKEN" });
+## 七种回答方式。只有一种是推销。
 
-// 只在忙碌块确认后由你的应用发出。
-document.addEventListener("calendar:busy-block-confirmed", () => {
-  track("action", { name: "private_conflict_blocked" });
-});
-```
+消息生成器总是会写一条消息。**Getuser 先做决定——而"什么都不说"是一个正常的结果。**
 
-记录事件和把它计为激活是两步。本例中项目的激活定义是 `{"kind":"action","name":"private_conflict_blocked"}`，通过 `PUT /v1/projects/{project_id}/activation` 设置。
+| 决定 | Getuser 做什么 |
+| --- | --- |
+| **Help（帮助）** | 给出一条诊断命令，不提及你的产品。 |
+| **Ask（询问）** | 澄清需求——"离线"是指没有网络，还是没有数据外流？ |
+| **Show（展示）** | 分享一个可复现的小示例，解决那个问题。 |
+| **Recommend（推荐）** | 建议该产品——**仅当**某个可用能力满足需求时。*唯一的推销。* |
+| **Come back later（稍后再来）** | 把一个可能在未来版本中消失的限制对应的异议保留下来。 |
+| **Learn（学习）** | 记住有用的信息，不介入帖子讨论。 |
+| **Ignore（忽略）** | 丢弃表面匹配或不合时宜的介入。 |
 
-客户名、会议链接和事件细节不要进分析。URL 和报错也要检查。浏览器代码里不要用登录令牌。
+## 正确的证据取决于疑虑。
 
-带标记的链接可以把使用归因到具体动作。没有链接的有用回复仍可能带来反馈，但没有证据就不要把之后的注册算作它的成果。
+建议一个测试、运行它、知道它的结果，是三件不同的事。Getuser 把它们分开。
 
-</details>
+| 疑虑 | 证据 |
+| --- | --- |
+| *"它更快吗？"* | 一个带有方法和条件的基准测试。 |
+| *"它在我的环境里能用吗？"* | 一个在该环境中的最小示例。 |
+| *"我的数据会外流吗？"* | 一次对真实网络行为的检查。 |
+| *"它能省多少工作？"* | 一个在真实任务上的前后对比。 |
 
-### 交付时闭环
+<br>
 
-```sh
-getuser product --changes
-getuser inbox
-```
+---
 
 ## 命令
 
+| 命令 | 它做什么 |
+| --- | --- |
+| `getuser` | 你构建期间发生了什么，以及今天什么重要。 |
+| **Explore（探索）** | |
+| `getuser discover` | 找到需要你产品的人——正在描述它所解决问题的人。 |
+| `getuser inbox` | 审查对话并采取行动。阅读不会发布任何内容。 |
+| `getuser product` | 查看 Getuser 对你产品的了解，以及每个声明的来源。 |
+| `getuser learn` | 查看市场教给你的东西——观察、假设和下一个测试，分开保存。 |
+| `getuser progress` | 查看你的分发进展——随时间积累的有意义工作，而不是消息量。 |
+| **Setup（设置）** | |
+| `getuser sdk` | 可选：度量真实的产品使用——点击之后发生了什么。 |
+| `getuser validate` | 本地检查 `getuser.yaml`——在 pull request 中审查的分发规则。 |
+| **Preferences（偏好）** | |
+| `getuser notifications` | 配置你的每日或每周摘要。 |
+| `getuser share` | 在公开页面分享你的进展——随时可撤销。 |
+| `getuser logout` | 退出登录。 |
+
+`getuser --help` 和 `getuser <command> --help` 完全离线可用：请求帮助永远不会进行认证、打开浏览器或读取项目状态。
+
+<details>
+<summary><strong><code>getuser discover</code></strong>——需求，对照你的产品做资质评估</summary>
+
+<br>
+
+```text
+$ getuser discover
+Discover · Pinefind                                        ● Listening
+84 relevant signals · 8 worth reviewing · 4 blocked
+──────────────────────────────────────────────────────────────────────
+● Strong match      GitHub · #104 · 8m
+  "I know what the function does. I have no idea what it's called.
+   How do I find it in 40 repos?"
+  Why it fits       Pinefind searches by intent.
+
+◐ Partial match     GitHub · #128 · 12m
+  "Can I use this with Ollama? Our source code can't leave the office."
+  Blocked by        Remote inference in v1.7
+  Saved for         A release that supports local inference
+```
+
 ```sh
-getuser
-getuser discover
-getuser inbox
-getuser learn
+getuser discover            # 在 TTY 中：实时跟随——先显示已持久化视图，再显示新事件
+getuser discover --once     # 从持久化数据生成一次性渲染
+getuser discover --live     # 显式跟随，即使在管道中也一样
+getuser discover --json     # stdout 上恰好一个 JSON 文档
+getuser discover --live --json   # 一行快照，然后是带类型的 NDJSON 事件
+```
+
+实时模式从上次离开的地方精确恢复——没有缺口、没有重复，即使跨越重连。关闭终端、`q` 或 `Ctrl+C` 都不会停止在服务器上运行的扫描。
+
+</details>
+
+<details>
+<summary><strong><code>getuser inbox</code></strong>——决策空间</summary>
+
+<br>
+
+收件箱是分发决策发生的地方：需要你的对话、为你审查草拟的回复、对渐渐安静的帖子进行的跟进。
+
+在条目间移动，打开一个，**批准**草稿、先**编辑**它，或**取消**它。编辑会使之前的批准失效——发出的就是你最后看到的内容。每次修改都会要求确认。裸的 `getuser inbox` 永远不会写入任何东西。
+
+```sh
+getuser inbox          # 交互式审查
+getuser inbox --json   # 从脚本中检查草稿和对话
+```
+
+> 脚本化的单条目决策（`review`、`approve`、`edit`、`cancel`）在**本版本中不可用**，直到批准能够绑定到你审查的确切版本。请使用交互式收件箱。
+
+</details>
+
+<details>
+<summary><strong><code>getuser product</code></strong>——一个活的、可纠正的档案</summary>
+
+<br>
+
+查看 Getuser 用于匹配需求的声明、每个声明背后的证据、它学到的限制——以及当前哪些对话被哪个限制阻塞。
+
+```sh
 getuser product
-getuser progress
-getuser sdk
-getuser validate
-getuser notifications
-getuser share
-getuser logout
+getuser product --changes
+getuser product correct <capability> --status <status> --reason "<why>"
 ```
 
-<details>
-<summary><strong>发现需求并核对证据</strong></summary>
-
-| 命令 | 用途 |
-| --- | --- |
-| `getuser discover --live` | 观察信号到达。安静的扫描只说明检查了哪些来源。 |
-| `getuser inbox --channel reddit` | 聚焦单一渠道的会话。 |
-| `getuser learn` | 谁需要产品、为什么有人不采用、什么带来了使用、下一步测什么。 |
+纠正会先预览 diff，并针对你实际看到的版本发送。版本冲突意味着需要重新读取，绝不会静默覆盖。
 
 </details>
 
 <details>
-<summary><strong>养成习惯、收取摘要、分享进度</strong></summary>
+<summary><strong><code>getuser learn</code></strong>——市场教给你的东西</summary>
 
-`getuser progress` 展示十周日历并解释 28 天 Distribution Score。成果单独报告。更高的分数说明的是你做过的工作，不是赢来的客户数。
+<br>
+
+哪些回复变成了对话，哪些对话变成了激活，哪些来源产生了能转化的需求——哪些只产生噪音。观察、假设和下一个测试分开保存。
 
 ```sh
-getuser notifications                         # 偏好与最新摘要
-getuser notifications --weekly --hour 9 --tz Europe/Paris
-getuser notifications --off                   # 关闭摘要
+getuser learn
+getuser learn act <learning>
+getuser learn reject <learning> --reason "<why>"
 ```
 
-要分享成果，先在控制台启用项目的公开空间。`getuser share` 输出进度页、社交卡片和 README 徽章链接。可见性可配置：`getuser share --on calendar --off score,outcomes` 公开日历但隐藏分数和成果。
-
 </details>
 
 <details>
-<summary><strong>在考虑付费触达之前先弄清成本</strong></summary>
+<summary><strong><code>getuser progress</code> &amp; <code>getuser share</code></strong>——会动的分数</summary>
 
-**付费 placements 目前是沙盒**，不是真实库存或保证触达的报价。真实 placement 需要已签约的合作伙伴，并对最高金额单独批准。预留会冻结资金；草稿不是交付证明。状态不确定的订单必须先核对再重试。
+<br>
 
-</details>
-
-<details>
-<summary><strong>探索产品间的选择性推荐</strong></summary>
-
-匹配只是提议。任一方都可拒绝或暂停推荐。赞助 placements 会有标注，归因使用不透明的引荐密钥，而不是在产品之间传递用户身份。
-
-</details>
-
-<details>
-<summary><strong>在脚本或现有项目中使用 CLI</strong></summary>
+`getuser progress` 显示你的分发分数、相对上一窗口的增量和趋势。`getuser share` 把它发布到一个公开页面——随时可撤销，且不缓存，因此撤销是真实的。
 
 ```sh
-getuser validate              # 本地检查；配置无效时以 2 退出
-getuser --json
-getuser inbox --json
+getuser share --on calendar,score
+getuser share --off outcomes
 ```
-
-在支持的命令上，`--json` 把数据写到 stdout。它**不是** dry run。`getuser validate --json` 请检查返回的 `errors` 数组。纯文本日志用 `NO_COLOR=1`。
 
 </details>
 
-## 帮助
+<details>
+<summary><strong><code>getuser notifications</code></strong>——摘要</summary>
 
-| 你看到什么 | 试试 |
-| --- | --- |
-| `getuser` 只有 `serve` 和 `migrate` | shell 找到的是 Python 服务端。运行 `npx getuser-cli@latest --help`，或停用 Python 环境。 |
-| 没有 Git remote | 安装时用 `getuser --url https://example.com`（你的公开项目 URL）。 |
-| `Could not reach Getuser` | 帮助和验证在本地可用。登录、发现和报告需要服务。`GETUSER_API` 默认为 `https://api.getuser.io`；只把你信任的端点用于令牌。 |
+<br>
 
-## 在你刚交付的功能上试试
+```sh
+getuser notifications --daily --hour 9 --tz Europe/London
+getuser notifications --weekly
+getuser notifications --off
+```
 
-选一个你的功能能回答的问题。在项目里运行 `getuser`，然后 `getuser discover`。如果人们的措辞比你 README 里的更好，就从那里开始。
+</details>
 
-[获取 CLI](https://www.npmjs.com/package/getuser-cli) · [渠道指南](channels/README.md) · [Web SDK](https://github.com/polymerix-labs/getuser-web#readme) · [参与贡献](../CONTRIBUTING.md) · [报告问题](https://github.com/polymerix-labs/getuser-cli/issues) · [MIT](../LICENSE)
+<br>
+
+## Distribution as Code
+
+你的分发规则存放在仓库里，存放在 `getuser.yaml` 中。你的团队像审查软件的其余部分一样，在 pull request 中讨论它们。
+
+```yaml
+# getuser.yaml
+project: prj_8xk2
+url: https://github.com/maya/pinefind
+
+distribution:
+  trigger: release        # release | manual — 何时开始分发工作
+  approval: required      # required | auto — 默认没有你什么都不会被发送
+  budget:
+    monthly: 0            # 仅免费分发；第三方费用仍可能适用
+
+privacy:
+  mode: anonymous         # anonymous | consented — 用于 SDK 度量的使用情况
+```
+
+```sh
+$ getuser validate
+✓ getuser.yaml is valid locally
+```
+
+`getuser validate` 完全离线运行，应用与服务相同的规则，并在出错时以非零码退出——因此可以直接放进 CI。它还能抓住类型正确但毫无意义的文件：`approval: auto` 配零预算会被拒绝，因为它自相矛盾。
+
+配置是显式同步的。在第二台机器上拉取永远不会静默覆盖本地修改——冲突会浮现出来，它们不会自己解决。
+
+<br>
+
+## 它倾听的地方。它能回答的地方。
+
+Getuser 倾听开发者和用户真正交流的公开对话——**GitHub、Reddit、Hacker News、Stack Overflow、Discord、X** 等等。
+
+回答会出现在它们该在的地方：对话中的回答、发布物中的教程、现有用户已经阅读更新的地方的迁移警告。适配器覆盖开发者社区（GitHub Discussions、DEV、Hashnode、Lemmy、Reddit）、社交和联邦网络、消息与团队空间、论坛和博客。
+
+**阅读各渠道指南 → [`channels`](channels/README.md)**
+
+提供商政策、本地版主和账号权限始终优先。指南描述的是一个适配器——而不是一个承诺，承诺每个提供商都已启用或每个账号都能发布。
+
+<br>
+
+## 为机器而生
+
+任何装饰性的内容都永远不会到达 `stdout`。人类可读的故事在 `stderr` 上；`stdout` 是留给你的脚本的。
+
+- 每个产出数据的命令都有 `--json`——恰好一个 JSON 文档。
+- `--live --json` 流式传输带类型的 NDJSON：`snapshot`、`stream_cursor`、`event`、`resync`、`revoked`、`error`。
+- 诚实的退出码：`0` 成功 · `2` 输入无效或验证错误 · 非零总是意味着失败。
+- 无效的标志组合在**任何网络访问之前**就被拒绝。
+- 读取永远不会修改。写入总是会确认。
+- `GETUSER_API` 可以指定另一个服务器。
+
+每个视图都区分三种状态：**还没有数据**、**正在获取数据**和**服务不可达**。空收件箱不是坏掉的收件箱。永远不会有永远转圈的加载动画，也永远不会有编造的数字。
+
+**完整契约 → [`docs/exit-codes.md`](exit-codes.md)**
+
+<br>
+
+---
+
+### 我们要去的方向
+
+把分发内建到软件被创造的地方——开发环境、仓库、创作平台和 AI 智能体——就像今天的部署一样自然。
+
+```text
+✓ Application created
+✓ Database configured
+✓ Authentication connected
+✓ Payments integrated
+✓ Application deployed
+
+? Would you like me to find your first users?
+  › Yes, with my permission
+    Not now
+```
+
+*这是一个方向，不是一个功能。*
+
+<br>
+
+---
+
+## 持续分发的十条原则
+
+1. **软件应该到达想要它的人手中。** 不是最容易触达的人。是让他们的一天变得更好的人。
+2. **分发应该是持续的，而不是一次发布事件。** 每次发布都是被发现——或再次被发现——的新机会。
+3. **理解真实用户应该指导产品开发。** 人们要求什么、是什么阻止了他们，这都是产品输入。
+4. **相关性比触达更重要。** 一次正确的对话胜过一千次曝光。
+5. **展示比推广更有力量。** 展示可以验证的东西。让人们自己检查这个声明。
+6. **有意义的结果比虚荣指标更重要。** 是否真的有人用了？其余的都是噪音。
+7. **开发者应该保持控制。** 没有你的决定，什么都不会被发送、发布或购买。
+8. **每次发布都是学习和重新连接的机会。** 昨天的"还不行"可以变成今天的答案。
+9. **产品开发和分发应该一起演进。** 一个反馈循环，而不是两个部门。
+10. **分发应该是软件创造的原生组成部分。** 就像 `package.json`、`Dockerfile` 或 CI 文件一样自然。
+
+在每一次匹配、每一份草稿和每一条推荐之前，Getuser 都会问一个问题：***如果这件事成功了，谁的生活会变得更好？*** 有时诚实的答案是"还不行"——然后我们等待那个改变它的版本。
+
+**阅读宣言 → [getuser.io/manifesto](https://getuser.io/manifesto)**
+
+<br>
+
+## Getuser 为什么存在
+
+> *"分发应该是软件的属性，而不是已经拥有受众之人的特权。"*
+
+当软件在生产环境中跑通时，工作并没有结束。真正的问题是它是否到达了想要它的人手中——并且为他们改善了什么。
+
+> *"我们正在进入一个任何人都能构建软件的世界。我希望确保任何人也能找到用户。"*
+>
+> —— **Daryl Eyinga**，Getuser 创始人 · 高级 DevOps 工程师
+
+<br>
+
+---
+
+## 常见问题
+
+<details>
+<summary><strong>这是个垃圾信息机器人吗？</strong></summary>
+
+<br>
+
+不是。Getuser 先做决定再动笔，而"什么都不说"是一个正常的结果。没有群发触达，未经你批准什么都不会发送，`getuser.yaml` 中批准默认为 `required`，社区规则和提供商政策始终优先。
+
+</details>
+
+<details>
+<summary><strong>我需要受众、广告预算或营销背景吗？</strong></summary>
+
+<br>
+
+不需要。这正是重点。Getuser 从你已经拥有的东西开始——你的代码、你的 README、你的发布说明——找到那些已经在描述你所解决问题的人。
+
+</details>
+
+<details>
+<summary><strong>我必须安装 SDK 吗？</strong></summary>
+
+<br>
+
+不必。SDK 是可选的。没有它，Getuser 仍然能理解你的产品、找到需求并草拟回复。有了它（`getuser sdk`），循环就在证据上闭合：这条回复带来了这个做了这件事的用户。
+
+</details>
+
+<details>
+<summary><strong>我关闭终端会发生什么？</strong></summary>
+
+<br>
+
+工作会在服务器端继续进行，在你设定的限制和预算之内。下次你运行 `getuser` 时，简报会告诉你在你构建期间发生了什么。
+
+</details>
+
+<details>
+<summary><strong>每找到一个人我都要付费吗？</strong></summary>
+
+<br>
+
+不。没有按联系人收费，也没有用户、转化或收入的承诺。一次搜索可能一无所获，或者得出结论说你的产品还不合适——那仍然是工作，是一个诚实的结果。
+
+</details>
+
+<details>
+<summary><strong>我能控制后台用量吗？</strong></summary>
+
+<br>
+
+能：按积分的每日工作上限、按项目的消耗跟踪、暂停开关和告警。自动充值是一个你显式授予的单独权限，带有月度支出上限。
+
+</details>
+
+<br>
+
+## 社区与支持
+
+- **看它实际运作** — [YouTube · @getuser](https://www.youtube.com/@getuser)
+- **支持发布** — [Product Hunt](https://www.producthunt.com/products/getuser)
+- **Bug 和功能请求** — [GitHub Issues](https://github.com/polymerix-labs/getuser-cli/issues)
+- **离线短途导览** — `getuser --help`
+- **对你的设置有疑问** — `getuser validate`
+- **参与贡献** — [CONTRIBUTING.md](../CONTRIBUTING.md) · **发布说明** — [CHANGELOG.md](../CHANGELOG.md)
+- **品牌素材** — [getuser.io/brand](https://getuser.io/brand)
+
+如果 Getuser 帮助你的一次发布找到了它为之而写的那个人，**[给仓库点个星](https://github.com/polymerix-labs/getuser-cli)**——这是其他开发者找到它的方式。
+
+<br>
+
+## 许可证
+
+[MIT](../LICENSE) © Polymerix Labs Ltd
+
+<br>
+
+<p align="center">
+  <a href="https://getuser.io">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://getuser.io/brand/getuser-logo-dark.svg">
+      <img alt="getuser" src="https://getuser.io/brand/getuser-logo-light.svg" height="28">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <strong>你构建它。你运行它。你分发它。</strong><br>
+  <sub>每一个伟大的产品都值得有机会找到它的用户。</sub>
+</p>
+
+<p align="center">
+  <code>npm install -g getuser-cli && getuser</code>
+</p>
