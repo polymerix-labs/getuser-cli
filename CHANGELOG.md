@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.2](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.27.1...getuser-cli-v0.27.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* require explicit yes before self-update ([#113](https://github.com/polymerix-labs/getuser-cli/issues/113)) ([70ab568](https://github.com/polymerix-labs/getuser-cli/commit/70ab5682df1bb028cf78dc049f8d481eaa06f5c7))
+
 ## [0.27.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.27.0...getuser-cli-v0.27.1) (2026-12-23)
 
 
