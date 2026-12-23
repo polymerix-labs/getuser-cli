@@ -26,7 +26,7 @@ type Progress = {
 const MARK = [" ", "░", "▒", "▓", "█", "█", "█"];
 
 export async function progress(argv: string[]): Promise<void> {
-  const pid = needProject();
+  const { pid } = await needProject();
   const p = await api(`/v1/projects/${pid}/progress`) as Progress;
   if (isJson(argv)) return printJson(p);
 

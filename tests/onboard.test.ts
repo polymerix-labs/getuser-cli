@@ -82,6 +82,10 @@ test("onboard: full run walks repo → project → profile → done", async () =
     ] },
     "GET /v1/connections": { connections: [] },
     "POST /v1/projects/prj_1/discovery/scan": { run_id: "dr_1" },
+    // needProject verifies the written link before discover runs.
+    "GET /v1/me": { user_id: "usr_1", orgs: [{ org_id: "org_1", role: "owner" }] },
+    "GET /v1/projects/prj_1/sdk": { state: "receiving" },
+    "GET /v1/projects": { projects: [{ id: "prj_1", org_id: "org_1" }] },
   };
   // advance returns the next step in order.
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {

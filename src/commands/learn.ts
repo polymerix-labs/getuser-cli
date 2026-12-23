@@ -61,7 +61,7 @@ const QUESTIONS: { title: string; kinds: string[]; empty: string }[] = [
 ];
 
 export async function learn(argv: string[]): Promise<void> {
-  const pid = needProject();
+  const { pid } = await needProject();
   const [sub, id] = pos("learn", argv);
 
   // Reject — the reason feeds learning, the row is never deleted.
@@ -161,7 +161,7 @@ async function mergeLearn(state: { data: LearningsResponse }): Promise<void> {
   if (mergingLearn) return;
   mergingLearn = true;
   try {
-    const pid = needProject();
+    const { pid } = await needProject();
     const fresh = await api(`/v1/projects/${pid}/learnings`) as LearningsResponse;
     state.data = fresh;
   } catch { /* the old render stays — never blank on a failed refresh */ }

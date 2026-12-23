@@ -1,17 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PID, run, seen } from "./fixtures/routing.js";
+import { PID, run, seen, stripProbes } from "./fixtures/routing.js";
 
 test("learn reject dismisses; learn act drafts one action", async () => {
   const rej = run(["learn", "reject", "lrn_1", "--reason", "no"]);
   assert.equal(rej.status, 0, rej.stderr);
-  let s = await seen();
+  let s = stripProbes(await seen());
   assert.deepEqual(s.map((x) => `${x.method} ${x.url}`),
     [`POST /v1/projects/${PID}/learnings/lrn_1/dismiss`]);
 
   const act = run(["learn", "act", "lrn_1"]);
   assert.equal(act.status, 0, act.stderr);
-  s = await seen();
+  s = stripProbes(await seen());
   assert.deepEqual(s.map((x) => `${x.method} ${x.url}`), [
     `GET /v1/projects/${PID}/learnings`,
     `POST /v1/projects/${PID}/actions`,

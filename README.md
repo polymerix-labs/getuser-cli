@@ -27,7 +27,7 @@ npm install -g getuser-cli
 getuser
 ```
 
-**Node.js 20+** · Run inside your project folder. One sign-in, no publishing account, no tracking SDK, no ad budget needed to start.
+**Node.js 20+** · Works from any folder — a project folder, an empty directory, your home. One sign-in, no publishing account, no tracking SDK, no ad budget needed to start.
 
 The memory belongs to the project, not to your terminal session. Close every window — the search continues, and the next time you open a terminal, Getuser shows you what happened while you were building.
 
@@ -37,11 +37,12 @@ Two commands to understand what this is:
 
 ```sh
 npm install -g getuser-cli
-cd your-project
 getuser
 ```
 
-The first run walks you through linking the folder: sign in with the device flow, confirm the repository URL (or correct it — Getuser never guesses), and let the first scan read your product. Nothing is published, nothing is written to strangers, ever, without your explicit approval.
+The first run walks you through setup: sign in with the device flow, confirm the repository or product URL (or correct it — Getuser never guesses), and let the first scan read your product. Nothing is published, nothing is written to strangers, ever, without your explicit approval.
+
+`getuser.yaml` is written only when it makes sense: inside a real project folder, and only with your consent. From a generic folder — your home, `~/projects`, an empty directory — Getuser keeps the active project in your private account config (`~/.config/getuser`) instead, and every command (`discover`, `inbox`, `learn`, `product`, …) targets that same project from anywhere. An existing `getuser.yaml` that points somewhere you can't go — an old project, another account — is diagnosed and offered choices, never an error you have to fix by hand; your file's bytes stay untouched unless you explicitly choose a repair (which always backs up first).
 
 Then, the daily habit:
 
@@ -115,6 +116,8 @@ distribution:
 ```
 
 `getuser validate` checks the file without touching the network. Configuration syncs explicitly, and a pull on a second machine never silently overwrites local edits — conflicts surface, they don't resolve themselves.
+
+Not every folder gets this file. Your **active project** — the one `getuser`, `discover`, `inbox` and friends target — lives in `~/.config/getuser/workspace.json`, keyed to your account, organization and API origin; it is a preference, never proof of access (every target is re-verified before use). To change project, run `getuser` and pick another one, or run it inside the other project's folder. To come back to a folder's own `getuser.yaml` link after choosing to ignore it, edit the file — the exception was scoped to its exact bytes — or pick "keep the link" when asked. Repairs keep a private byte-exact backup under `~/.config/getuser/backups/`; rules, comments and unknown fields survive a same-product repair, while keys and budgets never travel to a different product.
 
 ## Honest states, everywhere
 

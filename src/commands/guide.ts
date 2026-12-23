@@ -1,6 +1,7 @@
 import { api, ApiError } from "../api.js";
 import { readToken } from "../creds.js";
 import { localLink, FILE } from "../yaml.js";
+import { needProject } from "./project.js";
 import { isJson, printJson, info, say, speak, note, next, banner, dim, bold, fail } from "../out.js";
 import type { Run } from "../types.js";
 
@@ -89,36 +90,15 @@ export async function guide(argv: string[]): Promise<void> {
     throw err;
   }
   if (!flow.done) return runFlow(flow, argv);
-  const link = localLink();
-  if (link.state === "invalid") {
-    fail(4, `${FILE} is here but I can't read it — I left every byte untouched.`
-      + ` Fix the YAML or move the file aside, then run getuser again.`);
-  }
-  if (link.state === "unlinked") {
-    fail(4, `${FILE} already exists here without a project link — I left it untouched.`
-      + ` Move it aside or add the project id yourself, then run getuser again.`);
-  }
-  let pid = link.state === "linked" ? link.project : null;
-  if (!pid) {
-    // SWE-93 — a finished flow never hands its project to this folder:
-    // resolve THIS folder's own identity, or stop when there is none.
-    // A refusal writes nothing and sends no request.
-    const { linkUnlinkedFolder } = await import("./onboard.js");
-    pid = await linkUnlinkedFolder(argv);
-  }
-  if (!pid) {
-    banner();
-    info("");
-    await speak("This folder isn't linked to a project — and there's nothing to resume.");
-    next([["getuser --url <repo-or-site>", "link this folder to a project"]]);
-    info("");
-    return;
-  }
+  // allowLink: bare `getuser` inside a real repo is the consent that
+  // attaches THIS folder to its resolved project — other commands never
+  // write getuser.yaml implicitly.
+  const { pid, linked } = await needProject(argv, { allowLink: true });
   // SWE-72 — every linked `getuser` run is the authorized local occasion
   // to reconcile the rules file: compare, push edits, or surface the
   // divergence — never a blind rewrite, never silently stale.
   const { syncConfig, reportSync } = await import("./project.js");
-  reportSync(await syncConfig(pid));
+  if (linked) reportSync(await syncConfig(pid));
   const [sdk, engines, inbox, pending, runs, day] = await Promise.all([
     api(`/v1/projects/${pid}/sdk`) as Promise<{ state: string }>,
     api(`/v1/projects/${pid}/engines`) as Promise<Engines>,

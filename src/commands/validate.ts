@@ -27,7 +27,7 @@ export function validateCmd(argv: string[]): void {
     }
     fail(2, message);
   }
-  if (!existsSync(FILE)) fail(2, `No ${FILE} here — run "getuser" — it creates it on first launch.`);
+  if (!existsSync(FILE)) fail(2, `No ${FILE} here — run "getuser"; it links this folder when appropriate.`);
   let errors: { path: string; message: string }[];
   try {
     errors = validate(readConfig());

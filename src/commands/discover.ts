@@ -223,7 +223,7 @@ export async function discover(
   argv: string[],
   view: { returnOnQuit?: boolean } = {},
 ): Promise<void> {
-  const pid = needProject();
+  const { pid } = await needProject();
   await runView<State>(argv, {
     base: BASE, project: pid, engine: "discover",
     shortcuts: "q quit — scan continues server-side",

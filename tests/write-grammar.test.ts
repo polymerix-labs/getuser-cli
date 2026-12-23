@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PID, run, seen } from "./fixtures/routing.js";
+import { PID, run, seen, stripProbes } from "./fixtures/routing.js";
 
 async function expectRejected(args: string[]): Promise<void> {
   await seen(); // drain requests left by the previous scenario
@@ -9,7 +9,7 @@ async function expectRejected(args: string[]): Promise<void> {
     `${args.join(" ")} — stderr: ${r.stderr.slice(0, 240)}`);
   assert.match(r.stderr, /usage|unknown option|unexpected argument|requires|mutually exclusive/i);
   assert.equal(r.stdout, "");
-  const journal = await seen();
+  const journal = stripProbes(await seen());
   assert.deepEqual(journal, [],
     `${args.join(" ")} must not reach the API — got ${JSON.stringify(journal)}`);
 }
@@ -53,7 +53,7 @@ for (const decision of ["review", "approve", "edit", "cancel"] as const) {
   test(`inbox filter value ${decision} stays a read`, async () => {
     const r = run(["inbox", "--kind", decision, "--json"]);
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(await seen(), [
+    assert.deepEqual(stripProbes(await seen()), [
       { method: "GET", url: `/v1/projects/${PID}/inbox?kind=${decision}&limit=50`, body: null },
     ]);
   });
@@ -78,7 +78,7 @@ test("notifications configuration writes exactly one PUT with decoded values", a
   const r = run(["notifications", "--daily", "--hour", "8", "--tz", "Europe/Paris",
     "--categories", "replies,tasks"]);
   assert.equal(r.status, 0, r.stderr);
-  const journal = await seen();
+  const journal = stripProbes(await seen());
   assert.deepEqual(journal.map((x) => `${x.method} ${x.url}`), [
     `GET /v1/projects/${PID}/notifications/prefs`,
     `PUT /v1/projects/${PID}/notifications/prefs`,
@@ -93,7 +93,7 @@ test("share toggles write exactly one PUT with decoded values", async () => {
   await seen();
   const r = run(["share", "--on", "calendar,score", "--off", "outcomes"]);
   assert.equal(r.status, 0, r.stderr);
-  const journal = await seen();
+  const journal = stripProbes(await seen());
   assert.deepEqual(journal.map((x) => `${x.method} ${x.url}`), [
     `PUT /v1/projects/${PID}/public-space/progress`,
   ]);
@@ -104,7 +104,7 @@ test("learn act writes exactly one drafted action after reading the learning", a
   await seen();
   const r = run(["learn", "act", "lrn_1", "--channel", "devto"]);
   assert.equal(r.status, 0, r.stderr);
-  const journal = await seen();
+  const journal = stripProbes(await seen());
   assert.deepEqual(journal.map((x) => `${x.method} ${x.url}`), [
     `GET /v1/projects/${PID}/learnings`,
     `POST /v1/projects/${PID}/actions`,
@@ -120,7 +120,7 @@ test("inbox filtered consultation is a read and never a mutation", async () => {
   const r = run(["inbox", "--json", "--unread", "--kind", "reply",
     "--channel", "devto", "--no-interactive"]);
   assert.equal(r.status, 0, r.stderr);
-  const journal = await seen();
+  const journal = stripProbes(await seen());
   assert.equal(journal.length, 1);
   assert.equal(journal[0].method, "GET");
   assert.match(journal[0].url, new RegExp(`^/v1/projects/${PID}/inbox\\?`));

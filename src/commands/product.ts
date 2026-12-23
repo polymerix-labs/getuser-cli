@@ -318,7 +318,10 @@ async function mergeProfile(state: State, pid: string): Promise<void> {
 }
 
 export async function product(argv: string[]): Promise<void> {
-  const pid = needProject();
+  // Invalid argv fails before ANY request — needProject's destination
+  // probes must not fire for a command that cannot run anyway.
+  if (pos("product", argv)[0] === "correct") validateCorrectArgs(argv);
+  const { pid } = await needProject();
 
   if (pos("product", argv)[0] === "correct") return correct(pid, argv);
   if (argv.includes("--changes")) return showChanges(pid, argv);
@@ -444,17 +447,24 @@ async function showChanges(pid: string, argv: string[]): Promise<void> {
 const CORRECTABLE_STATUSES = ["available", "partial", "experimental",
   "planned", "unsupported", "unknown"];
 
-async function correct(pid: string, argv: string[]): Promise<void> {
+function validateCorrectArgs(argv: string[]): void {
   const query = pos("product", argv)[1];
   const status = flag(argv, "--status");
   const reason = flag(argv, "--reason");
-  const yes = argv.includes("--yes");
   if (!query || !status || !reason) {
     fail(2, "usage: getuser product correct <capability> --status <s> --reason <why> — a correction without a motif is not auditable");
   }
   if (!CORRECTABLE_STATUSES.includes(status!)) {
     fail(2, `usage: --status must be one of: ${CORRECTABLE_STATUSES.join(", ")}`);
   }
+}
+
+async function correct(pid: string, argv: string[]): Promise<void> {
+  validateCorrectArgs(argv);
+  const query = pos("product", argv)[1]!;
+  const status = flag(argv, "--status")!;
+  const reason = flag(argv, "--reason")!;
+  const yes = argv.includes("--yes");
   const profile = await api(`/v1/projects/${pid}/product`) as
     { capabilities: Capability[]; limitations: Capability[] };
   const caps = [...(profile.capabilities ?? []),

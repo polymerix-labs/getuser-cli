@@ -12,7 +12,7 @@ type Space = { slug?: string; enabled?: boolean };
 type Vis = { progress_visibility: Record<string, boolean> };
 
 export async function share(argv: string[]): Promise<void> {
-  const pid = needProject();
+  const { pid } = await needProject();
   const on = argv.includes("--on") ? argv[argv.indexOf("--on") + 1] : null;
   const off = argv.includes("--off") ? argv[argv.indexOf("--off") + 1] : null;
 

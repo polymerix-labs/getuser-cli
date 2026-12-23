@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs";
 import { parse, parseDocument } from "yaml";
 
 export const FILE = "getuser.yaml";
@@ -47,10 +47,19 @@ export type LocalLink =
   | { state: "absent" }
   | { state: "invalid" }
   | { state: "unlinked" }
+  | { state: "special" }
   | { state: "linked"; project: string };
 
 export function localLink(): LocalLink {
   if (!existsSync(FILE)) return { state: "absent" };
+  // A symlink or non-regular file is never read through nor written —
+  // it gets its own diagnosis so nothing follows it by accident.
+  try {
+    const st = lstatSync(FILE);
+    if (st.isSymbolicLink() || !st.isFile()) return { state: "special" };
+  } catch {
+    return { state: "special" };
+  }
   let cfg: GetuserYaml | null;
   try {
     cfg = readConfig();

@@ -34,7 +34,7 @@ const KIND_MARK: Record<string, string> = {
 };
 
 export async function inbox(argv: string[]): Promise<void> {
-  const pid = needProject();
+  const { pid } = await needProject();
   const qs = new URLSearchParams();
   if (argv.includes("--unread")) qs.set("unread", "true");
   const kind = flag(argv, "--kind");
