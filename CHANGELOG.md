@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.26.0...getuser-cli-v0.26.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **onboarding:** drive the analysis to a settled state, silently ([#103](https://github.com/polymerix-labs/getuser-cli/issues/103)) ([4400039](https://github.com/polymerix-labs/getuser-cli/commit/4400039386cc83f1722c62305b9ca771af30fda6))
+
 ## [0.26.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.25.2...getuser-cli-v0.26.0) (2026-12-22)
 
 
