@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.1](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.27.0...getuser-cli-v0.27.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **recette:** tolerate needProject read probes in write assertions ([#109](https://github.com/polymerix-labs/getuser-cli/issues/109)) ([456b53d](https://github.com/polymerix-labs/getuser-cli/commit/456b53db8bf7e9348b7636cb71ddea80635f934c))
+
 ## [0.27.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.26.2...getuser-cli-v0.27.0) (2026-12-23)
 
 
