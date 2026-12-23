@@ -77,8 +77,8 @@ test("onboard: full run walks repo → project → profile → done", async () =
     "GET /v1/projects/prj_1/config": { config: {}, revision: 0 },
     "POST /v1/projects/prj_1/config": { revision: 1 },
     "GET /v1/channels": { channels: [
-      { id: "hackernews", label: "HN", status: "ready", connect: { type: "none" }, capabilities: { can_discover: true } },
-      { id: "x", label: "X", status: "ready", connect: { type: "oauth" }, capabilities: { can_discover: true } },
+      { id: "hackernews", label: "HN", status: "ready", connect: { type: "oauth" }, capabilities: { can_discover: true, discovers_publicly: true } },
+      { id: "x", label: "X", status: "ready", connect: { type: "oauth" }, capabilities: { can_discover: true, discovers_publicly: false } },
     ] },
     "GET /v1/connections": { connections: [] },
     "POST /v1/projects/prj_1/discovery/scan": { run_id: "dr_1" },
@@ -104,6 +104,8 @@ test("onboard: full run walks repo → project → profile → done", async () =
 
   const advanced = calls.filter((c) => c.url === "/v1/onboarding/advance").map((c) => (c.body as { step: string }).step);
   assert.deepEqual(advanced, steps.slice(1));
+  assert.deepEqual(calls.find(c => (c.body as { step?: string })?.step === "discovery_explained")?.body,
+    { step: "discovery_explained", context: { queried: 1, skipped: ["x"] } });
   assert.ok(existsSync("getuser.yaml"), "yaml written");
 });
 
