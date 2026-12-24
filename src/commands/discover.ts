@@ -32,12 +32,14 @@ type Card = {
 };
 type Run = { id: string; trigger: string; status: string; scanned: number; recorded: number; finished_at?: string };
 
+type Journey = { phase?: string; detail?: string };
 type State = {
   summary: Summary | null;
   cards: Card[];
   runs: Run[];
   scanning: boolean;
   engine: Record<string, unknown>;
+  journey: Journey | null;
   novelties: Set<string>;
 };
 
@@ -87,7 +89,7 @@ async function load(pid: string): Promise<State> {
   return {
     summary, cards: cardsRes.cards, runs: runs.runs,
     scanning: !!last && !last.finished_at && last.status !== "failed",
-    engine: {}, novelties,
+    engine: {}, journey: null, novelties,
   };
 }
 
@@ -156,6 +158,22 @@ function counters(s: Summary): string {
   ].filter(Boolean).join(dim("  ·  "));
 }
 
+// F14/F15 — the journey phase explains an empty screen in the server's
+// own words: what is being waited for, what is missing, what was
+// explored. Never a invented market verdict.
+const PHASE_LINE: Record<string, string> = {
+  awaiting_sources: "Add your product sources — discovery matches against your product profile.",
+  insufficient_profile: "Your product profile is still being analyzed — early matches run on a provisional read.",
+  searching: "A search is in progress — results appear as they are evaluated.",
+  qualifying: "Collected signals are being qualified — cards appear when decisions land.",
+  budget_exhausted: "Today's search budget is spent — the next scan resumes at the next UTC day.",
+  source_unavailable: "Every source failed on the last pass — Getuser retries on schedule.",
+  degraded: "The last scan hit provider errors — retrying on schedule.",
+  finished_no_match: "Searches ran and nobody expressed a matching problem — an honest result, not a market verdict.",
+  watch_active: "Watching — new discussions are picked up on schedule.",
+  paused: "Discovery is paused.",
+};
+
 async function renderBody(state: State, live: boolean): Promise<void> {
   banner("Who's looking for what you built.");
   info("");
@@ -168,9 +186,22 @@ async function renderBody(state: State, live: boolean): Promise<void> {
     }
     info("");
   }
+  const phase = state.journey?.phase;
+  if (phase && PHASE_LINE[phase]) {
+    say(dim(`· ${PHASE_LINE[phase]}`));
+    info("");
+  }
   if (!state.cards.length) {
     await speak(state.scanning ? "Searching for discussions. Results will appear as they are evaluated."
-      : "No qualified demand yet — discovery runs between your sessions. A silent scan is not a verdict on the market.");
+      : phase === "awaiting_sources"
+        ? "Connect your product sources first — Getuser needs a profile to match demand against."
+        : phase === "insufficient_profile"
+          ? "Your product analysis is still running — the first wave already works from a provisional read."
+          : phase === "budget_exhausted"
+            ? "Today's search budget is spent. The next scan resumes automatically at the next UTC day — you can also wait for the schedule."
+            : phase === "finished_no_match"
+              ? "Searches ran and found no matching demand yet. That is an honest result — try a scan after your next release, or widen what the product does."
+              : "No qualified demand yet — discovery runs between your sessions. A silent scan is not a verdict on the market.");
     info("");
     return;
   }
@@ -195,6 +226,12 @@ function applyEvent(state: State, ev: StreamEvent): string | null {
       return ev.excerpt ? `signal: ${ev.excerpt.slice(0, 60)}` : "signal found";
     case "opportunity.qualified":
       return `opportunity qualified — ${ev.decision ?? "review"}`;
+    case "search.wave": {
+      if (ev.action === "continue" || ev.action === "admitted") {
+        return `wave ${ev.wave ?? "?"} ${ev.action === "admitted" ? "admitted" : "continues"}`;
+      }
+      return `wave chain stopped${ev.reason ? ` — ${ev.reason}` : ""}`;
+    }
     default:
       return null;
   }
@@ -250,8 +287,12 @@ export async function discover(
       line: `${DECISION_MARK[c.decision ?? ""] ?? dim("·")} ${excerptOf(c) || "(no excerpt)"}${state.novelties.has(c.id) ? hi(" new") : ""}`,
       open: cardLines(c, state.novelties.has(c.id)),
     })),
-    toJson: (state) => ({ summary: state.summary, cards: state.cards, runs: state.runs }),
-    engineStatus: (state, snap) => { state.engine = snap; if (snap.status === "running") state.scanning = true; },
+    toJson: (state) => ({ summary: state.summary, cards: state.cards, runs: state.runs, journey: state.journey }),
+    engineStatus: (state, snap) => {
+      state.engine = snap;
+      state.journey = (snap.journey as Journey | undefined) ?? null;
+      if (snap.status === "running") state.scanning = true;
+    },
     footer: footerFor,
   });
 }

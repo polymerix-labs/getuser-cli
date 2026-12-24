@@ -30,6 +30,10 @@ export type StreamEvent = {
   excerpt?: string;
   decision?: string | null;
   reason?: string | null;
+  // search.wave payload (F11) — merged into the event data by the
+  // server projection.
+  action?: string;
+  wave?: number;
   at: string;
 };
 
