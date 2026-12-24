@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.27.2...getuser-cli-v0.28.0) (2026-12-24)
+
+
+### Features
+
+* **discover:** surface journey phase and wave events (F15) ([#115](https://github.com/polymerix-labs/getuser-cli/issues/115)) ([3d4d7bd](https://github.com/polymerix-labs/getuser-cli/commit/3d4d7bdad6af7053f49b952435e6316040307691))
+
 ## [0.27.2](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.27.1...getuser-cli-v0.27.2) (2026-12-23)
 
 
