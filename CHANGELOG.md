@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.28.0...getuser-cli-v0.29.0) (2026-12-25)
+
+
+### Features
+
+* **discover:** surface early leads to confirm in discover output ([#118](https://github.com/polymerix-labs/getuser-cli/issues/118)) ([1aafb23](https://github.com/polymerix-labs/getuser-cli/commit/1aafb231c75d6ab510870f733a6e6b4a2e0e0128))
+
 ## [0.28.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.27.2...getuser-cli-v0.28.0) (2026-12-24)
 
 
