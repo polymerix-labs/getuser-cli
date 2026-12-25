@@ -31,20 +31,10 @@ type Card = {
   source_visibility?: string;
 };
 type Run = { id: string; trigger: string; status: string; scanned: number; recorded: number; finished_at?: string };
-// A15/A17 — reversible early leads: a real person + situation projected
-// from the provisional read, explicitly "to confirm". Never a card,
-// never a recommendation, no action attached.
-type Lead = {
-  id: string; signal_id?: string; participant?: string; channel?: string;
-  place?: string; excerpt?: string; motive?: string; basis?: string;
-  kind?: string; status?: string; created_at?: string; expires_at?: string;
-};
-
 type Journey = { phase?: string; detail?: string };
 type State = {
   summary: Summary | null;
   cards: Card[];
-  leads: Lead[];
   runs: Run[];
   scanning: boolean;
   engine: Record<string, unknown>;
@@ -81,7 +71,7 @@ function markVisit(pid: string): void {
 async function load(pid: string): Promise<State> {
   const [summary, cardsRes, runs] = await Promise.all([
     api(`/v1/projects/${pid}/discover/summary`).catch(() => null) as Promise<Summary | null>,
-    api(`/v1/projects/${pid}/discover/cards?limit=25`).catch(() => ({ cards: [] })) as Promise<{ cards: Card[]; leads?: Lead[] }>,
+    api(`/v1/projects/${pid}/discover/cards?limit=25`).catch(() => ({ cards: [] })) as Promise<{ cards: Card[] }>,
     api(`/v1/projects/${pid}/discovery`) as Promise<{ runs: Run[] }>,
   ]);
   const since = lastVisit(pid);
@@ -96,7 +86,7 @@ async function load(pid: string): Promise<State> {
   markVisit(pid);
   const last = runs.runs[0];
   return {
-    summary, cards: cardsRes.cards, leads: cardsRes.leads ?? [],
+    summary, cards: cardsRes.cards,
     runs: runs.runs,
     scanning: !!last && !last.finished_at && last.status !== "failed",
     engine: {}, journey: null, novelties,
@@ -158,22 +148,6 @@ function renderCard(c: Card, isNew: boolean): void {
   for (const l of cardLines(c, isNew)) say(l, 0);
 }
 
-function leadLines(l: Lead): string[] {
-  const kind = l.kind === "sourced" ? ok("sourced") : dim("exploratory");
-  const where = [l.channel, l.place].filter(Boolean).join(" · ");
-  const out = [
-    `  ${warn("◇")} ${bold(stripCtl(l.excerpt ?? l.motive ?? "(no excerpt)"))} ${dim("· to confirm")}`,
-    `    ${dim(where)}${l.participant ? ` ${dim("·")} ${l.participant}` : ""}  ${kind}`,
-  ];
-  if (l.motive && l.excerpt) out.push(`    ${dim(`why: ${l.motive}`)}`);
-  if (l.basis) out.push(`    ${dim(`capability: ${l.basis}`)}`);
-  return out;
-}
-
-function renderLead(l: Lead): void {
-  for (const line of leadLines(l)) say(line, 0);
-}
-
 function counters(s: Summary): string {
   return [
     counter(s.examined, "examined"),
@@ -217,13 +191,6 @@ async function renderBody(state: State, live: boolean): Promise<void> {
     say(dim(`· ${PHASE_LINE[phase]}`));
     info("");
   }
-  if (state.leads.length) {
-    head("Early leads — to confirm", dim("provisional read · awaiting your full product profile"));
-    for (const l of state.leads) {
-      renderLead(l);
-      info("");
-    }
-  }
   if (!state.cards.length) {
     await speak(state.scanning ? "Searching for discussions. Results will appear as they are evaluated."
       : phase === "awaiting_sources"
@@ -257,8 +224,6 @@ function applyEvent(state: State, ev: StreamEvent): string | null {
       return ev.source ? `${ev.source} scanned` : null;
     case "signal.found":
       return ev.excerpt ? `signal: ${ev.excerpt.slice(0, 60)}` : "signal found";
-    case "lead.projected":
-      return "early lead — to confirm";
     case "opportunity.qualified":
       return `opportunity qualified — ${ev.decision ?? "review"}`;
     case "search.wave": {
@@ -315,9 +280,6 @@ export async function discover(
       if (ev.type === "signal.found" && ev.excerpt) {
         return [`  ${ok("+")} ${bold(stripCtl(ev.excerpt).slice(0, 72))} ${dim(`· ${ev.source ?? "?"}`)}`];
       }
-      if (ev.type === "lead.projected") {
-        return [`  ${warn("◇")} ${bold("early lead — to confirm")} ${dim(`· ${ev.source ?? "?"}`)}`];
-      }
       return null;
     },
     items: (state) => state.cards.map((c) => ({
@@ -325,7 +287,7 @@ export async function discover(
       line: `${DECISION_MARK[c.decision ?? ""] ?? dim("·")} ${excerptOf(c) || "(no excerpt)"}${state.novelties.has(c.id) ? hi(" new") : ""}`,
       open: cardLines(c, state.novelties.has(c.id)),
     })),
-    toJson: (state) => ({ summary: state.summary, cards: state.cards, leads: state.leads, runs: state.runs, journey: state.journey }),
+    toJson: (state) => ({ summary: state.summary, cards: state.cards, runs: state.runs, journey: state.journey }),
     engineStatus: (state, snap) => {
       state.engine = snap;
       state.journey = (snap.journey as Journey | undefined) ?? null;
