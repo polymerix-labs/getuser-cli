@@ -22,12 +22,17 @@ type Summary = {
   qualified: Counter; opportunities: Counter; product_blockers: Counter;
   blocker_list: string[];
 };
+type MatchDetail = {
+  observed?: string; goal?: string; market_fit?: string; value?: string;
+  timing?: string; counterevidence?: string; next_step?: string;
+};
 type Card = {
   id: string; channel: string; community?: string; age?: string;
   excerpt?: string; link?: string; problem?: string; intent?: string;
   need?: string; decision?: string; fit?: string;
   matched_capabilities?: string[]; blocking_limitations?: string[];
   rationale?: string; confidence?: number; next_step?: string;
+  qualification?: string; match_detail?: MatchDetail;
   source_visibility?: string;
 };
 type Run = { id: string; trigger: string; status: string; scanned: number; recorded: number; finished_at?: string };
@@ -49,6 +54,11 @@ const DECISION_MARK: Record<string, string> = {
 const FIT_LABEL: Record<string, string> = {
   exact: ok("exact fit"), adjacent: warn("adjacent"), off_topic: dim("off topic"),
   undecided: dim("undecided"),
+};
+const QUALIFICATION_LABEL: Record<string, string> = {
+  very_strong: ok("very strong prospect"), strong: ok("strong prospect"),
+  weak: warn("weak prospect"), insufficient: dim("insufficient fit"),
+  off_target: dim("off target"),
 };
 
 // --- novelties since last visit — persisted per project ---------------
@@ -119,16 +129,26 @@ function counter(c: Counter | undefined, label: string): string | null {
 function cardLines(c: Card, isNew: boolean): string[] {
   const mark = DECISION_MARK[c.decision ?? ""] ?? dim("·");
   const fit = c.fit ? FIT_LABEL[c.fit] ?? c.fit : "";
+  const qual = c.qualification
+    ? `  ${QUALIFICATION_LABEL[c.qualification] ?? c.qualification}` : "";
   const fresh = isNew ? hi(" new") : "";
   const where = [c.channel, c.community].filter(Boolean).join(" · ");
   const out = [
     `  ${mark} ${bold(excerptOf(c) || "(no excerpt)")}${fresh}`,
-    `    ${dim(where)}${c.age ? ` ${dim("·")} ${ago(c.age)}` : ""}  ${fit}`,
+    `    ${dim(where)}${c.age ? ` ${dim("·")} ${ago(c.age)}` : ""}  ${fit}${qual}`,
   ];
   const lines: string[] = [];
   if (c.problem) lines.push(`problem: ${c.problem}`);
   if (c.intent) lines.push(`intent: ${c.intent}`);
   if (c.need) lines.push(`need: ${c.need}`);
+  const md = c.match_detail;
+  if (md?.observed) lines.push(`observed: ${md.observed}`);
+  if (md?.goal) lines.push(`goal: ${md.goal}`);
+  if (md?.market_fit && md.market_fit !== "none") {
+    lines.push(`market fit: ${md.market_fit}`);
+  }
+  if (md?.value) lines.push(`value: ${md.value}`);
+  if (md?.timing) lines.push(`timing: ${md.timing}`);
   if (lines.length) out.push(`    ${dim(lines.join("  ·  "))}`);
   const cmp: string[] = [];
   if (c.matched_capabilities?.length) cmp.push(`matches ${c.matched_capabilities.join(", ")}`);
