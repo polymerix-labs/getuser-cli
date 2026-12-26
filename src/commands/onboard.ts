@@ -486,7 +486,7 @@ function localScopeDir(flow: Flow): string | null {
   const d = detectProject();
   const repoUrl = String(flow.context.repo_url ?? "");
   if (!repoUrl || !d.repo) return null;
-  if (normalizeRepo(d.repo).toLowerCase() !== repoUrl.toLowerCase()) return null;
+  if (normalizeRepo(d.repo) !== normalizeRepo(repoUrl)) return null;
   const subpath = String(flow.context.subpath ?? d.subpath ?? "");
   if (d.root) return subpath ? `${d.root}/${subpath}` : d.root;
   return subpath === (d.subpath || "") ? process.cwd() : null;
