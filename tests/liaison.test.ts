@@ -62,7 +62,10 @@ beforeEach(async () => {
     else if (path.endsWith("/product")) value = { status: "ready", tagline: "A useful product", capabilities: [], audiences: [], sources: [] };
     else if (path.endsWith("/discovery/scan")) value = { run_id: "dr_test" };
     else if (path.endsWith("/discovery")) value = { runs: [] };
-    else if (path.endsWith("/discover/cards")) value = { cards: [] };
+    else if (path.endsWith("/discover/cards")) {
+      if (url.searchParams.get("review") === "true") calls.at(-1)!.path += "?review=true";
+      value = { cards: [] };
+    }
     else if (path.endsWith("/discover/summary")) value = { opportunities: 0 };
     else if (path === "/v1/channels") value = { channels: [] };
     else if (path === "/v1/connections") value = { connections: [] };
@@ -216,4 +219,11 @@ test("L22: discover and inbox target the selected project without YAML", async (
   const { discover } = await import("../src/commands/discover.js");
   await discover(["--json"]);
   assert.ok(calls.some(c => c.path === "/v1/projects/prj_new/inbox" || c.path === "/v1/projects/prj_new/discover/summary"));
+});
+
+test("discover review requests the separate server selection", async () => {
+  answers("3", "", "", "", ""); await guide();
+  const { discover } = await import("../src/commands/discover.js");
+  await discover(["--json", "--review"]);
+  assert.ok(calls.some(c => c.path === "/v1/projects/prj_new/discover/cards?review=true"));
 });

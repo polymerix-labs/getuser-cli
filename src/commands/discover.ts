@@ -22,17 +22,23 @@ type Summary = {
   qualified: Counter; opportunities: Counter; product_blockers: Counter;
   blocker_list: string[];
 };
+type MatchDetail = {
+  observed?: string; goal?: string; market_fit?: string; value?: string;
+  timing?: string; counterevidence?: string; next_step?: string;
+};
 type Card = {
-  id: string; channel: string; community?: string; age?: string;
+  id: string; channel: string; community?: string; age?: string; seen_at?: string; author?: string;
   excerpt?: string; link?: string; problem?: string; intent?: string;
   need?: string; decision?: string; fit?: string;
   matched_capabilities?: string[]; blocking_limitations?: string[];
   rationale?: string; confidence?: number; next_step?: string;
+  qualification?: string; match_detail?: MatchDetail;
   source_visibility?: string;
 };
 type Run = { id: string; trigger: string; status: string; scanned: number; recorded: number; finished_at?: string };
 type Journey = { phase?: string; detail?: string };
 type State = {
+  review: boolean;
   summary: Summary | null;
   cards: Card[];
   runs: Run[];
@@ -40,6 +46,7 @@ type State = {
   engine: Record<string, unknown>;
   journey: Journey | null;
   novelties: Set<string>;
+  announced: Set<string>;
 };
 
 const DECISION_MARK: Record<string, string> = {
@@ -49,6 +56,11 @@ const DECISION_MARK: Record<string, string> = {
 const FIT_LABEL: Record<string, string> = {
   exact: ok("exact fit"), adjacent: warn("adjacent"), off_topic: dim("off topic"),
   undecided: dim("undecided"),
+};
+const QUALIFICATION_LABEL: Record<string, string> = {
+  very_strong: ok("very strong prospect"), strong: ok("strong prospect"),
+  weak: warn("weak prospect"), insufficient: dim("insufficient fit"),
+  off_target: dim("off target"),
 };
 
 // --- novelties since last visit — persisted per project ---------------
@@ -68,28 +80,35 @@ function markVisit(pid: string): void {
   writeFileSync(visitsFile(), JSON.stringify(all, null, 2));
 }
 
-async function load(pid: string): Promise<State> {
-  const [summary, cardsRes, runs] = await Promise.all([
+async function fetchCards(pid: string, review: boolean): Promise<Card[]> {
+  const res = await api(`/v1/projects/${pid}/discover/cards?limit=25${review ? "&review=true" : ""}`) as { cards: Card[] };
+  return res.cards;
+}
+
+async function load(pid: string, review: boolean): Promise<State> {
+  const [summary, cards, runs] = await Promise.all([
     api(`/v1/projects/${pid}/discover/summary`).catch(() => null) as Promise<Summary | null>,
-    api(`/v1/projects/${pid}/discover/cards?limit=25`).catch(() => ({ cards: [] })) as Promise<{ cards: Card[] }>,
+    fetchCards(pid, review),
     api(`/v1/projects/${pid}/discovery`) as Promise<{ runs: Run[] }>,
   ]);
-  const since = lastVisit(pid);
+  const visitKey = review ? `${pid}:review` : pid;
+  const since = lastVisit(visitKey);
   const novelties = new Set<string>();
   if (since) {
-    for (const c of cardsRes.cards) {
-      if (c.age && new Date(c.age) > new Date(since)) novelties.add(c.id);
+    for (const c of cards) {
+      const seen = c.seen_at ?? c.age;
+      if (seen && new Date(seen) > new Date(since)) novelties.add(c.id);
     }
   } else {
-    for (const c of cardsRes.cards) novelties.add(c.id);
+    for (const c of cards) novelties.add(c.id);
   }
-  markVisit(pid);
+  markVisit(visitKey);
   const last = runs.runs[0];
   return {
-    summary, cards: cardsRes.cards,
+    summary, cards, review,
     runs: runs.runs,
     scanning: !!last && !last.finished_at && last.status !== "failed",
-    engine: {}, journey: null, novelties,
+    engine: {}, journey: null, novelties, announced: new Set<string>(),
   };
 }
 
@@ -119,16 +138,28 @@ function counter(c: Counter | undefined, label: string): string | null {
 function cardLines(c: Card, isNew: boolean): string[] {
   const mark = DECISION_MARK[c.decision ?? ""] ?? dim("·");
   const fit = c.fit ? FIT_LABEL[c.fit] ?? c.fit : "";
+  const qual = c.qualification
+    ? `  ${QUALIFICATION_LABEL[c.qualification] ?? c.qualification}` : "";
   const fresh = isNew ? hi(" new") : "";
-  const where = [c.channel, c.community].filter(Boolean).join(" · ");
+  const where = [c.author && stripCtl(c.author), c.channel, c.community].filter(Boolean).join(" · ");
   const out = [
     `  ${mark} ${bold(excerptOf(c) || "(no excerpt)")}${fresh}`,
-    `    ${dim(where)}${c.age ? ` ${dim("·")} ${ago(c.age)}` : ""}  ${fit}`,
+    `    ${dim(where)}${c.age ? ` ${dim("·")} ${ago(c.age)}` : ""}  ${fit}${qual}`,
   ];
   const lines: string[] = [];
   if (c.problem) lines.push(`problem: ${c.problem}`);
   if (c.intent) lines.push(`intent: ${c.intent}`);
   if (c.need) lines.push(`need: ${c.need}`);
+  const md = c.match_detail;
+  if (md?.observed) lines.push(`observed: ${md.observed}`);
+  if (md?.goal) lines.push(`goal: ${md.goal}`);
+  if (md?.market_fit && md.market_fit !== "none") {
+    lines.push(`market fit: ${md.market_fit}`);
+  }
+  if (md?.value) lines.push(`value: ${md.value}`);
+  if (md?.timing) lines.push(`timing: ${md.timing}`);
+  if (md?.counterevidence) lines.push(`limits: ${md.counterevidence}`);
+  if (md?.next_step) lines.push(`approach: ${md.next_step}`);
   if (lines.length) out.push(`    ${dim(lines.join("  ·  "))}`);
   const cmp: string[] = [];
   if (c.matched_capabilities?.length) cmp.push(`matches ${c.matched_capabilities.join(", ")}`);
@@ -175,7 +206,8 @@ const PHASE_LINE: Record<string, string> = {
 };
 
 async function renderBody(state: State, live: boolean): Promise<void> {
-  banner("Who's looking for what you built.");
+  banner(state.review ? "Possible fits and people to revisit." : "Who's looking for what you built.");
+  if (state.review) say(dim("These discussions do not count toward qualified results."));
   info("");
   const s = state.summary;
   if (s) {
@@ -192,6 +224,10 @@ async function renderBody(state: State, live: boolean): Promise<void> {
     info("");
   }
   if (!state.cards.length) {
+    if (state.review) {
+      say("No additional discussions to review.");
+      return;
+    }
     await speak(state.scanning ? "Searching for discussions. Results will appear as they are evaluated."
       : phase === "awaiting_sources"
         ? "Connect your product sources first — Getuser needs a profile to match demand against."
@@ -205,7 +241,7 @@ async function renderBody(state: State, live: boolean): Promise<void> {
     info("");
     return;
   }
-  head("Demand cards", state.novelties.size ? hi(`${state.novelties.size} new since your last visit`) : undefined);
+  head(state.review ? "For review" : "Demand cards", state.novelties.size ? hi(`${state.novelties.size} new since your last visit`) : undefined);
   for (const c of state.cards) {
     renderCard(c, state.novelties.has(c.id));
     info("");
@@ -266,15 +302,31 @@ export async function discover(
     shortcuts: "q quit — scan continues server-side",
     returnOnQuit: view.returnOnQuit,
   }, {
-    initial: () => load(pid),
+    initial: () => load(pid, argv.includes("--review")),
     apply: applyEvent,
     render: state => renderBody(state, resolveMode(argv) === "live" && !!process.stderr.isTTY),
     liveSummary: state => [state.summary ? counters(state.summary) : "Discussion counts unavailable"],
     refreshSummary: async state => {
       state.summary = await api(`/v1/projects/${pid}/discover/summary`).catch(() => null) as Summary | null;
     },
-    append: (_state, ev) => {
+    refreshItems: async (state, ev) => {
+      // A qualified opportunity must become a real card without a
+      // resync — reload only the bounded card projection.
+      if (ev.type !== "opportunity.qualified") return;
+      const fresh = await fetchCards(pid, state.review).catch(() => null);
+      if (!fresh) return;
+      const known = new Set(state.cards.map((c) => c.id));
+      for (const c of fresh) if (!known.has(c.id)) state.novelties.add(c.id);
+      state.cards = fresh;
+    },
+    append: (state, ev) => {
       if (ev.type === "opportunity.qualified") {
+        const card = ev.signal_id
+          ? state.cards.find((c) => c.id === ev.signal_id) : undefined;
+        if (card && !state.announced.has(card.id)) {
+          state.announced.add(card.id);
+          return cardLines(card, state.novelties.has(card.id));
+        }
         return [`  ${warn("★")} ${bold(`new opportunity — ${ev.decision ?? "review"}`)} ${dim("· just arrived")}`];
       }
       if (ev.type === "signal.found" && ev.excerpt) {
