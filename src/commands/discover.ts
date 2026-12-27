@@ -27,7 +27,7 @@ type MatchDetail = {
   timing?: string; counterevidence?: string; next_step?: string;
 };
 type Card = {
-  id: string; channel: string; community?: string; age?: string;
+  id: string; channel: string; community?: string; age?: string; seen_at?: string; author?: string;
   excerpt?: string; link?: string; problem?: string; intent?: string;
   need?: string; decision?: string; fit?: string;
   matched_capabilities?: string[]; blocking_limitations?: string[];
@@ -38,6 +38,7 @@ type Card = {
 type Run = { id: string; trigger: string; status: string; scanned: number; recorded: number; finished_at?: string };
 type Journey = { phase?: string; detail?: string };
 type State = {
+  review: boolean;
   summary: Summary | null;
   cards: Card[];
   runs: Run[];
@@ -78,25 +79,27 @@ function markVisit(pid: string): void {
   writeFileSync(visitsFile(), JSON.stringify(all, null, 2));
 }
 
-async function load(pid: string): Promise<State> {
+async function load(pid: string, review: boolean): Promise<State> {
   const [summary, cardsRes, runs] = await Promise.all([
     api(`/v1/projects/${pid}/discover/summary`).catch(() => null) as Promise<Summary | null>,
-    api(`/v1/projects/${pid}/discover/cards?limit=25`).catch(() => ({ cards: [] })) as Promise<{ cards: Card[] }>,
+    api(`/v1/projects/${pid}/discover/cards?limit=25${review ? "&review=true" : ""}`) as Promise<{ cards: Card[] }>,
     api(`/v1/projects/${pid}/discovery`) as Promise<{ runs: Run[] }>,
   ]);
-  const since = lastVisit(pid);
+  const visitKey = review ? `${pid}:review` : pid;
+  const since = lastVisit(visitKey);
   const novelties = new Set<string>();
   if (since) {
     for (const c of cardsRes.cards) {
-      if (c.age && new Date(c.age) > new Date(since)) novelties.add(c.id);
+      const seen = c.seen_at ?? c.age;
+      if (seen && new Date(seen) > new Date(since)) novelties.add(c.id);
     }
   } else {
     for (const c of cardsRes.cards) novelties.add(c.id);
   }
-  markVisit(pid);
+  markVisit(visitKey);
   const last = runs.runs[0];
   return {
-    summary, cards: cardsRes.cards,
+    summary, cards: cardsRes.cards, review,
     runs: runs.runs,
     scanning: !!last && !last.finished_at && last.status !== "failed",
     engine: {}, journey: null, novelties,
@@ -132,7 +135,7 @@ function cardLines(c: Card, isNew: boolean): string[] {
   const qual = c.qualification
     ? `  ${QUALIFICATION_LABEL[c.qualification] ?? c.qualification}` : "";
   const fresh = isNew ? hi(" new") : "";
-  const where = [c.channel, c.community].filter(Boolean).join(" · ");
+  const where = [c.author && stripCtl(c.author), c.channel, c.community].filter(Boolean).join(" · ");
   const out = [
     `  ${mark} ${bold(excerptOf(c) || "(no excerpt)")}${fresh}`,
     `    ${dim(where)}${c.age ? ` ${dim("·")} ${ago(c.age)}` : ""}  ${fit}${qual}`,
@@ -149,6 +152,8 @@ function cardLines(c: Card, isNew: boolean): string[] {
   }
   if (md?.value) lines.push(`value: ${md.value}`);
   if (md?.timing) lines.push(`timing: ${md.timing}`);
+  if (md?.counterevidence) lines.push(`limits: ${md.counterevidence}`);
+  if (md?.next_step) lines.push(`approach: ${md.next_step}`);
   if (lines.length) out.push(`    ${dim(lines.join("  ·  "))}`);
   const cmp: string[] = [];
   if (c.matched_capabilities?.length) cmp.push(`matches ${c.matched_capabilities.join(", ")}`);
@@ -195,7 +200,8 @@ const PHASE_LINE: Record<string, string> = {
 };
 
 async function renderBody(state: State, live: boolean): Promise<void> {
-  banner("Who's looking for what you built.");
+  banner(state.review ? "Possible fits and people to revisit." : "Who's looking for what you built.");
+  if (state.review) say(dim("These discussions do not count toward qualified results."));
   info("");
   const s = state.summary;
   if (s) {
@@ -212,6 +218,10 @@ async function renderBody(state: State, live: boolean): Promise<void> {
     info("");
   }
   if (!state.cards.length) {
+    if (state.review) {
+      say("No additional discussions to review.");
+      return;
+    }
     await speak(state.scanning ? "Searching for discussions. Results will appear as they are evaluated."
       : phase === "awaiting_sources"
         ? "Connect your product sources first — Getuser needs a profile to match demand against."
@@ -225,7 +235,7 @@ async function renderBody(state: State, live: boolean): Promise<void> {
     info("");
     return;
   }
-  head("Demand cards", state.novelties.size ? hi(`${state.novelties.size} new since your last visit`) : undefined);
+  head(state.review ? "For review" : "Demand cards", state.novelties.size ? hi(`${state.novelties.size} new since your last visit`) : undefined);
   for (const c of state.cards) {
     renderCard(c, state.novelties.has(c.id));
     info("");
@@ -286,7 +296,7 @@ export async function discover(
     shortcuts: "q quit — scan continues server-side",
     returnOnQuit: view.returnOnQuit,
   }, {
-    initial: () => load(pid),
+    initial: () => load(pid, argv.includes("--review")),
     apply: applyEvent,
     render: state => renderBody(state, resolveMode(argv) === "live" && !!process.stderr.isTTY),
     liveSummary: state => [state.summary ? counters(state.summary) : "Discussion counts unavailable"],
