@@ -46,6 +46,7 @@ type State = {
   engine: Record<string, unknown>;
   journey: Journey | null;
   novelties: Set<string>;
+  announced: Set<string>;
 };
 
 const DECISION_MARK: Record<string, string> = {
@@ -79,30 +80,35 @@ function markVisit(pid: string): void {
   writeFileSync(visitsFile(), JSON.stringify(all, null, 2));
 }
 
+async function fetchCards(pid: string, review: boolean): Promise<Card[]> {
+  const res = await api(`/v1/projects/${pid}/discover/cards?limit=25${review ? "&review=true" : ""}`) as { cards: Card[] };
+  return res.cards;
+}
+
 async function load(pid: string, review: boolean): Promise<State> {
-  const [summary, cardsRes, runs] = await Promise.all([
+  const [summary, cards, runs] = await Promise.all([
     api(`/v1/projects/${pid}/discover/summary`).catch(() => null) as Promise<Summary | null>,
-    api(`/v1/projects/${pid}/discover/cards?limit=25${review ? "&review=true" : ""}`) as Promise<{ cards: Card[] }>,
+    fetchCards(pid, review),
     api(`/v1/projects/${pid}/discovery`) as Promise<{ runs: Run[] }>,
   ]);
   const visitKey = review ? `${pid}:review` : pid;
   const since = lastVisit(visitKey);
   const novelties = new Set<string>();
   if (since) {
-    for (const c of cardsRes.cards) {
+    for (const c of cards) {
       const seen = c.seen_at ?? c.age;
       if (seen && new Date(seen) > new Date(since)) novelties.add(c.id);
     }
   } else {
-    for (const c of cardsRes.cards) novelties.add(c.id);
+    for (const c of cards) novelties.add(c.id);
   }
   markVisit(visitKey);
   const last = runs.runs[0];
   return {
-    summary, cards: cardsRes.cards, review,
+    summary, cards, review,
     runs: runs.runs,
     scanning: !!last && !last.finished_at && last.status !== "failed",
-    engine: {}, journey: null, novelties,
+    engine: {}, journey: null, novelties, announced: new Set<string>(),
   };
 }
 
@@ -303,8 +309,24 @@ export async function discover(
     refreshSummary: async state => {
       state.summary = await api(`/v1/projects/${pid}/discover/summary`).catch(() => null) as Summary | null;
     },
-    append: (_state, ev) => {
+    refreshItems: async (state, ev) => {
+      // A qualified opportunity must become a real card without a
+      // resync — reload only the bounded card projection.
+      if (ev.type !== "opportunity.qualified") return;
+      const fresh = await fetchCards(pid, state.review).catch(() => null);
+      if (!fresh) return;
+      const known = new Set(state.cards.map((c) => c.id));
+      for (const c of fresh) if (!known.has(c.id)) state.novelties.add(c.id);
+      state.cards = fresh;
+    },
+    append: (state, ev) => {
       if (ev.type === "opportunity.qualified") {
+        const card = ev.signal_id
+          ? state.cards.find((c) => c.id === ev.signal_id) : undefined;
+        if (card && !state.announced.has(card.id)) {
+          state.announced.add(card.id);
+          return cardLines(card, state.novelties.has(card.id));
+        }
         return [`  ${warn("★")} ${bold(`new opportunity — ${ev.decision ?? "review"}`)} ${dim("· just arrived")}`];
       }
       if (ev.type === "signal.found" && ev.excerpt) {
