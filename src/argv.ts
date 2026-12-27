@@ -62,7 +62,7 @@ const json = "--json";
 const NOTIFICATION_CATEGORIES = ["discoveries", "replies", "objections", "tasks", "progress", "outcomes"];
 const VISIBILITY_KEYS = ["calendar", "score", "outcomes"];
 
-const discoverUsage = usage(["getuser discover [--once | --live] [--json]"]);
+const discoverUsage = usage(["getuser discover [--once | --live] [--review] [--json]"]);
 const inboxUsage = usage([
   "getuser inbox [--json] [--unread] [--kind <kind>] [--channel <channel>] [--conversation <id>] [--no-interactive]",
 ]);
@@ -83,8 +83,8 @@ const learnForms = (): Form[] => [
 
 export const grammars: Record<string, Grammar> = {
   discover: {
-    options: options({ bool: [json, "--once", "--live"] }),
-    forms: [form([], [json, "--once", "--live"], discoverUsage, [], viewConflict)],
+    options: options({ bool: [json, "--once", "--live", "--review"] }),
+    forms: [form([], [json, "--once", "--live", "--review"], discoverUsage, [], viewConflict)],
   },
   inbox: {
     options: options({

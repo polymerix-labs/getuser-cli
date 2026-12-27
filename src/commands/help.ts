@@ -34,7 +34,7 @@ type CommandHelp = {
 // never authenticate, open a browser, read project state or mutate a
 // write command (SWE-91).
 const COMMAND_HELP: Record<string, CommandHelp> = {
-  discover: { usage: ["getuser discover [--once | --live] [--json]"] },
+  discover: { usage: ["getuser discover [--once | --live] [--review] [--json]"] },
   inbox: { usage: ["getuser inbox [--json]"],
     limits: "non-interactive review/approve/edit/cancel are temporarily unavailable until revision review is supported; use the interactive inbox" },
   learn: { usage: [
