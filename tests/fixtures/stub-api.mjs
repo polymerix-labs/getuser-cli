@@ -21,6 +21,10 @@ const FORCED = process.env.STUB_STATUS ? Number(process.env.STUB_STATUS) : 0;
 // still complete, proving that a refusal is not a terminal state.
 let exchanges = 0;
 let denyLogin = process.env.STUB_DENY_LOGIN === "1";
+// SWE-05 — set once the stream emits opportunity.qualified; the cards
+// endpoint then serves the late card, mirroring a verdict persisted
+// after the view's first load.
+let qualifiedSent = false;
 const LOGIN_ROUTES = [
   [/^POST \/v1\/sessions\/device$/, () => ({
     device_code: "dc_test", user_code: "UC-TEST",
@@ -129,7 +133,21 @@ const discoverV2 = [
     product_blockers: { count: 1, available: true },
     blocker_list: ["offline mode"],
   })],
-  [/^GET \/v1\/projects\/[^/]+\/discover\/cards/, () => ({
+  [/^GET \/v1\/projects\/[^/]+\/discover\/cards/, () => {
+    const late = qualifiedSent ? [{
+      id: "sig_late", channel: "hackernews", community: "askhn",
+      age: new Date(Date.now() - 600e3).toISOString(),
+      seen_at: new Date(Date.now() - 600e3).toISOString(),
+      excerpt: "Late signal that qualified while the view was open",
+      link: "https://news.ycombinator.com/item?id=9",
+      problem: "late qualified need", intent: "question", need: "late need",
+      decision: "help", fit: "adjacent", qualification: "strong",
+      matched_capabilities: ["cost-tracking"], blocking_limitations: [],
+      rationale: "qualified after the first load", confidence: 0.8,
+      next_step: "helpful_reply", conversation_id: "cnv_late",
+      conversation_state: "awaiting_review",
+    }] : [];
+    return {
     project_id: "prj_smoke",
     cards: [{
       id: "sig_c1", channel: "hackernews", community: "askhn",
@@ -157,8 +175,9 @@ const discoverV2 = [
       excerpt: "private excerpt that must never render",
       decision: "help", fit: "adjacent",
       source_visibility: "private",
-    }],
-  })],
+    }, ...late],
+    };
+  }],
 ];
 
 // SWE-106 — per-capability optimistic-lock revisions: every served claim
@@ -492,6 +511,13 @@ createServer((req, res) => {
         const excerpt = cfg.unicode_excerpt && seq === base + 1
           ? "café ☕  demand — \u001b[31minjected\u001b[0m"
           : `signal number ${n}`;
+        if (cfg.qualified_event && !qualifiedSent && seq === base + 1) {
+          qualifiedSent = true;
+          res.write(`event: opportunity.qualified\nid: v2.q${seq}\ndata: ${JSON.stringify({
+            uid: `sev_qual_${seq}`, engine, at: "2026-02-01T12:00:00Z",
+            decision: "help", signal_id: "sig_late",
+            source: "hackernews", ref: "ref_late" })}\n\n`);
+        }
         res.write(`event: signal.found\nid: v2.${seq}\ndata: ${JSON.stringify({
           uid: `sev_${engine}_${uidSeq}`, engine, at: "2026-02-01T12:00:00Z",
           excerpt, source: "hackernews", ref: `ref_${n}` })}\n\n`);

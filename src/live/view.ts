@@ -97,6 +97,10 @@ export type ViewHooks<S> = {
   // only): ↑/↓ move a selection anchored by id, Enter emits the item's
   // `open` lines into the permanent record, Esc drops the selection.
   items?: (state: S) => ViewItem[];
+  // Bounded reload of the item projection after an event — e.g. a newly
+  // qualified card must become navigable without waiting for a resync.
+  // Runs before syncItems; a failure keeps the last good projection.
+  refreshItems?: (state: S, event: StreamEvent) => Promise<void>;
   // JSON document for --json and the snapshot line of --live --json.
   toJson: (state: S) => unknown;
   // Engine status extracted from the snapshot frame — footer fodder.
@@ -360,6 +364,10 @@ export async function runView<S>(argv: string[], opts: Options, hooks: ViewHooks
         return;
       case "event": {
         const change = hooks.apply(state!, frame.event);
+        if (hooks.refreshItems) {
+          try { await hooks.refreshItems(state!, frame.event); }
+          catch { /* keep the last good projection */ }
+        }
         syncItems();
         if (mode === "live-json") {
           process.stdout.write(JSON.stringify({ type: "event", cursor: frame.cursor, event: frame.event }) + "\n");

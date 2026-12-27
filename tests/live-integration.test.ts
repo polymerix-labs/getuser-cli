@@ -223,6 +223,28 @@ test("--json carries summary and cards as one document", async () => {
   assert.equal(doc.cards[1].blocking_limitations[0], "offline mode");
 });
 
+test("--live reloads the card projection on opportunity.qualified", async () => {
+  // A verdict persisted while the view is open must surface as a real
+  // card — not only a "new opportunity" line — without a resync.
+  setControl({ stream: { events: 2, close_after: 3, qualified_event: true } });
+  const { cwd } = projectDir();
+  const child = spawn(bin, [...prefix, "discover", "--live"], {
+    cwd, env: env(), stdio: ["ignore", "pipe", "pipe"],
+  });
+  let stderr = "";
+  child.stderr!.on("data", (d: Buffer) => { stderr += d.toString(); });
+  await new Promise((r) => setTimeout(r, 4000));
+  child.kill("SIGTERM");
+  await new Promise((r) => setTimeout(r, 300));
+
+  assert.match(stderr, /Late signal that qualified while the view was open/,
+    "the qualified card itself must render, not just an event line");
+  const reqs = await seenRequests();
+  const cardReads = reqs.filter((r) => r.url.includes("/discover/cards"));
+  assert.ok(cardReads.length >= 2,
+    `expected the initial load plus a bounded reload, got ${cardReads.length}`);
+});
+
 test("novelties since last visit are marked, second visit drops the mark", async () => {
   // Isolated HOME: the very first visit ever marks everything as new.
   const freshHome = mkdtempSync(join(tmpdir(), "gu-novhome-"));
