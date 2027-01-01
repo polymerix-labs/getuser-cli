@@ -8,7 +8,7 @@ import { openUrl, sleep } from "../types.js";
 
 export async function ensureAuth(): Promise<void> {
   if (readToken()) return;
-  note("\nConnect this terminal to Getuser. Sign in with GitHub if prompted.");
+  note("\nConnect this terminal to Getuser. Sign in with Google if prompted.");
   await login();
 }
 

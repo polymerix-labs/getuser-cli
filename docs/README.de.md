@@ -82,7 +82,7 @@ npm install -g getuser-cli && getuser
 
 **Node.js 20+.** Führe es in deinem Projektordner aus. Kein Werbebudget, nichts, was du vorab schreiben musst, nichts wird ohne dich gesendet.
 
-Das ist die gesamte Einrichtung. Einmal mit GitHub anmelden, das Produkt bestätigen, dem gefolgt werden soll — und derselbe Befehl wird zu deinem täglichen Rückkehrpunkt.
+Das ist die gesamte Einrichtung. Einmal mit Google anmelden, das Produkt bestätigen, dem gefolgt werden soll — und derselbe Befehl wird zu deinem täglichen Rückkehrpunkt.
 
 ### Deine CI ist grün. Was ist mit deiner Distribution?
 

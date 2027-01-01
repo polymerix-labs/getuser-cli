@@ -67,7 +67,7 @@ npm install -g getuser-cli && getuser
 
 **Node.js 20+.** Ejecútalo dentro de la carpeta de tu proyecto. Sin presupuesto de anuncios, nada que escribir por adelantado, nada se envía sin ti.
 
-Eso es todo el montaje. Un inicio de sesión con GitHub, confirma el producto a seguir, y el mismo comando se convierte en tu punto de retorno diario.
+Eso es todo el montaje. Un inicio de sesión con Google, confirma el producto a seguir, y el mismo comando se convierte en tu punto de retorno diario.
 
 ### Tu CI está en verde. ¿Y tu distribución?
 
