@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.30.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.29.0...getuser-cli-v0.30.0) (2027-01-01)
+
+
+### Features
+
+* **discover:** drop early-lead rendering from discover output ([#120](https://github.com/polymerix-labs/getuser-cli/issues/120)) ([7d8bd28](https://github.com/polymerix-labs/getuser-cli/commit/7d8bd281433078454041b8481b2023993b380594))
+* **discover:** render qualified discover cards live and show match detail ([8f9284f](https://github.com/polymerix-labs/getuser-cli/commit/8f9284fb67e6c274d53d2b1022e8b10fdfa859de))
+
 ## [0.29.0](https://github.com/polymerix-labs/getuser-cli/compare/getuser-cli-v0.28.0...getuser-cli-v0.29.0) (2026-12-25)
 
 
