@@ -81,7 +81,7 @@ npm install -g getuser-cli && getuser
 
 **Node.js 20+.** Run it inside your project folder. No ad budget, nothing to write up front, nothing sent without you.
 
-That's the whole setup. One sign-in with GitHub, confirm the product to follow, and the same command becomes your daily return point.
+That's the whole setup. One sign-in with Google, confirm the product to follow, and the same command becomes your daily return point.
 
 ### Your CI is green. What about your distribution?
 
